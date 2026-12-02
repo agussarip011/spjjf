@@ -1,0 +1,383 @@
+<!-- ================================================================= -->
+<!-- MODUL 2: KONSUMSI & RAPAT (WORKSHEET ALA EXCEL + PRATINJAU LANGSUNG) -->
+<!-- ================================================================= -->
+<section id="mod-konsumsi" class="hidden space-y-4">
+    <!-- Bar Ribbon Hijau Excel + Navigasi Panah Rapat + Formula Bar -->
+    <div class="spj-card overflow-visible">
+        <div class="spj-ribbon bg-gradient-to-r from-[#0b5d31] via-[#107c41] to-[#0f766e] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2 pr-2.5 border-r border-white/25">
+                    <i class="fa-solid fa-file-excel text-lg text-emerald-200"></i>
+                    <span class="font-bold text-xs sm:text-sm tracking-tight">Administrasi Rapat &amp; Konsumsi</span>
+                </div>
+                <div class="flex items-center bg-black/20 rounded-lg p-1 border border-white/15">
+                    <button type="button" onclick="prevMeeting()" title="Rapat Sebelumnya (Panah Kiri)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <span id="nav-meeting-label" class="px-3 text-xs font-bold whitespace-nowrap">Rapat #1 / 2</span>
+                    <button type="button" onclick="nextMeeting()" title="Rapat Selanjutnya (Panah Kanan)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+                <select id="konsumsi-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-800 text-xs font-bold cursor-pointer border border-white/30 shadow-sm outline-none">
+                    <option value="F4">Kertas: F4 / Folio</option>
+                    <option value="A4">Kertas: A4</option>
+                    <option value="Legal">Kertas: Legal</option>
+                    <option value="Letter">Kertas: Letter</option>
+                </select>
+                <button type="button" onclick="printCurrentKonsumsiSheet()" class="px-3 py-1.5 rounded-lg bg-white text-[#107c41] hover:bg-emerald-50 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-print"></i><span>Cetak Lembar Ini</span>
+                </button>
+                <button type="button" onclick="openKonsumsiBatchModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-copy"></i><span>Cetak Banyak</span>
+                </button>
+                <button type="button" onclick="exportKonsumsiToExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-950/80 border border-white/20 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5" title="Ekspor Excel Lengkap (Kop, Logo, Border & Rumus Aktif)">
+                    <i class="fa-solid fa-download"></i><span>Excel (.xlsx)</span>
+                </button>
+                <button type="button" onclick="sendKonsumsiToSpjTx()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 border border-white/20 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm" title="Kirim daftar konsumsi rapat per BNU ke Transaksi SPJ untuk cetak Kwitansi, Model A2, Nota, BAST, dan Invoice">
+                    <i class="fa-solid fa-file-invoice-dollar"></i><span>Buat Kwitansi / SPJ</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bar Formula fx -->
+        <div class="bg-slate-50 text-slate-700 border-b border-slate-200 px-3 py-1.5 text-xs flex items-center gap-2 overflow-x-auto">
+            <span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-mono font-bold text-[#107c41] shrink-0">fx</span>
+            <div id="active-meeting-summary" class="whitespace-nowrap">Memuat data rapat...</div>
+        </div>
+
+        <!-- Bar Pilih Bulan Rapat & Konsumsi -->
+        <div class="bg-emerald-50/70 border-b border-emerald-200 px-3 py-2 flex flex-wrap items-center gap-2.5">
+            <span class="text-[11px] font-bold text-emerald-900 flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-calendar-days text-[#107c41]"></i>
+                <span>Bulan Tersimpan:</span>
+            </span>
+            <div id="konsumsi-month-bar" class="inline-flex items-center"></div>
+        </div>
+
+        <!-- 4 Tab Worksheet ala Excel -->
+        <div class="sheet-tab-strip spj-tab-scroller px-2 sm:px-3 pt-1.5 flex items-center gap-1 rounded-b-2xl">
+            <span class="text-[11px] font-bold text-slate-500 px-2 shrink-0 hidden sm:inline">SHEET:</span>
+            <button type="button" id="konsumsi-tab-master" onclick="switchKonsumsiSheet('master')" class="sheet-tab active px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-table-cells text-[#107c41]"></i><span>MASTER</span>
+            </button>
+            <button type="button" id="konsumsi-tab-hadir" onclick="switchKonsumsiSheet('hadir')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-clipboard-check text-amber-600"></i><span>DAFTAR_HADIR (Penerima Konsumsi)</span>
+            </button>
+            <button type="button" id="konsumsi-tab-konsumsi" onclick="switchKonsumsiSheet('konsumsi')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-users text-sky-600"></i><span>KONSUMSI (Daftar Hadir Kegiatan)</span>
+            </button>
+            <button type="button" id="konsumsi-tab-resume" onclick="switchKonsumsiSheet('resume')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-file-signature text-purple-600"></i><span>RESUME (Notulen)</span>
+            </button>
+            <button type="button" id="konsumsi-tab-foto" onclick="switchKonsumsiSheet('foto')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-camera-retro text-rose-600"></i><span>DOKUMENTASI (Kolase 4 Grid)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- SHEET 2.1: MASTER RAPAT & KONSUMSI -->
+    <div id="konsumsi-sheet-master" class="space-y-4">
+        <!-- Panel Smart Perhitungan Konsumsi (Auto-Link RKAS Tahunan + Guru & Tamu + Mode Cetak) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-[#107c41] flex items-center justify-center text-sm font-bold shrink-0">
+                        <i class="fa-solid fa-users-gear"></i>
+                    </span>
+                    <div>
+                        <div class="font-extrabold text-xs sm:text-sm text-slate-800">Smart Perhitungan Konsumsi RKAS (Auto-Link Daftar Guru + Tamu/Narasumber)</div>
+                        <p class="text-[11px] text-slate-500">Menghitung otomatis jumlah porsi dari nilai BKU &amp; standar RKAS (Makan <strong>Rp 30.000</strong> / Snack <strong>Rp 20.000</strong>). Jika porsi melebihi jumlah guru aktif (mis. <strong>11 porsi</strong> sedangkan guru <strong>10 orang</strong>), selisih <strong>1 orang</strong> otomatis ditautkan sebagai <strong>Tamu / Narasumber</strong>.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="recalculateAllMeetingsSmartKonsumsi(false)" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0d5da6] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition" title="Hitung ulang seluruh jumlah peserta & keterangan tamu dari nominal BKU & RKAS">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span>Sinkronkan Porsi RKAS &amp; Tamu</span>
+                    </button>
+                </div>
+            </div>
+            <div id="konsumsi-smart-calc-banner" class="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+            <div class="bg-slate-100 border-b border-slate-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
+                        <i class="fa-solid fa-calendar-days text-[#107c41] mr-1.5"></i>Daftar Rapat Multi-Tanggal (Klik Nomor # untuk Memilih Cetakan)
+                    </h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">
+                        Mengisi kolom pada baris <strong>Makan</strong> otomatis menyinkronkan baris <strong>Snack</strong> pasangannya.
+                        <button type="button" onclick="switchMainModule('profil')" class="text-[#107c41] font-bold hover:underline ml-1 cursor-pointer">
+                            (<span id="konsumsi-emp-hadir-info">10 Guru/PTK Hadir Aktif</span> — Kelola di Profil &amp; Pegawai)
+                        </button>
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="openKonsumsiArkasModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Smart Impor BKU ARKAS
+                    </button>
+                    <button type="button" onclick="openImportManualMeetingsModal()" class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-file-excel"></i> Impor Manual (Template)
+                    </button>
+                    <button type="button" onclick="addKonsumsiPair()" class="px-3 py-1.5 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> Tambah Rapat Baru (Makan + Snack)
+                    </button>
+                </div>
+            </div>
+            <div class="overflow-x-auto spj-table-contain">
+                <table class="w-full excel-grid text-xs">
+                    <thead>
+                        <tr class="excel-header text-center">
+                            <th class="py-2 px-2 w-14">Pilih</th>
+                            <th class="py-2 px-2 w-20">Nomor (BNU)</th>
+                            <th class="py-2 px-2 w-20">Program</th>
+                            <th class="py-2 px-2 w-28">Kode Rekening</th>
+                            <th class="py-2 px-2 w-26">Tgl. Kegiatan</th>
+                            <th class="py-2 px-2 w-26">Tgl. Lunas</th>
+                            <th class="py-2 px-2 w-24">Waktu</th>
+                            <th class="py-2 px-2 min-w-[130px]">Tempat</th>
+                            <th class="py-2 px-2 min-w-[210px]">Jenis Kegiatan / Acara</th>
+                            <th class="py-2 px-2 w-32" title="Perhitungan otomatis Porsi x Harga Satuan RKAS">Porsi &amp; Tarif RKAS</th>
+                            <th class="py-2 px-2 w-24" title="Jumlah peserta hadir (Guru/PTK + Tamu)">Jml. Peserta</th>
+                            <th class="py-2 px-2 min-w-[180px]" title="Jabatan/Keterangan Tamu & Nama Tamu (muncul otomatis pada baris ke-11+ jika peserta > jumlah guru)">Ket. / Nama Tamu</th>
+                            <th class="py-2 px-2 w-32">Notulis Rapat</th>
+                            <th class="py-2 px-2 w-14" title="Hilangkan centang untuk Snack agar notulen tidak ganda">Resume</th>
+                            <th class="py-2 px-2 w-22">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="konsumsi-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHEET 2.2: DAFTAR_HADIR (BUKTI PENERIMA KONSUMSI - LANDSCAPE) -->
+    <div id="konsumsi-sheet-hadir" class="hidden">
+        <div class="max-w-[297mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-300 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">ORIENTASI: LANDSCAPE</span>
+                    <span class="text-slate-600 hidden sm:inline">Atur lebar kolom, tinggi kotak TTD, ukuran huruf, atau jarak 2 logo kop:</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="toggleKonsumsiLayoutPanel('hadir')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-sliders"></i><span>Sesuaikan Tampilan</span>
+                    </button>
+                    <button type="button" onclick="resetKonsumsiLayout('hadir')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">
+                        Reset Kolom
+                    </button>
+                </div>
+            </div>
+            <div id="konsumsi-layout-panel-hadir" class="hidden mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Tabel Utama</span><span id="lbl-khadir-tableW">100%</span></label>
+                    <input type="range" min="75" max="100" value="100" oninput="updateKonsumsiLayoutSetting('hadir','tableW',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar No</span><span id="lbl-khadir-no">4%</span></label>
+                    <input type="range" min="3" max="8" value="4" oninput="updateKonsumsiLayoutSetting('hadir','no',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Nama</span><span id="lbl-khadir-nama">24%</span></label>
+                    <input type="range" min="15" max="38" value="24" oninput="updateKonsumsiLayoutSetting('hadir','nama',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Jabatan</span><span id="lbl-khadir-jabatan">15%</span></label>
+                    <input type="range" min="9" max="25" value="15" oninput="updateKonsumsiLayoutSetting('hadir','jabatan',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Gol./Ruang</span><span id="lbl-khadir-gol">10%</span></label>
+                    <input type="range" min="6" max="18" value="10" oninput="updateKonsumsiLayoutSetting('hadir','gol',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Volume</span><span id="lbl-khadir-vol">7%</span></label>
+                    <input type="range" min="5" max="14" value="7" oninput="updateKonsumsiLayoutSetting('hadir','vol',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Satuan</span><span id="lbl-khadir-sat">8%</span></label>
+                    <input type="range" min="5" max="14" value="8" oninput="updateKonsumsiLayoutSetting('hadir','sat',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar TTD</span><span id="lbl-khadir-ttd">32%</span></label>
+                    <input type="range" min="18" max="46" value="32" oninput="updateKonsumsiLayoutSetting('hadir','ttd',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-khadir-rowH">32px</span></label>
+                    <input type="range" min="22" max="54" value="32" oninput="updateKonsumsiLayoutSetting('hadir','rowH',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Ukuran Huruf</span><span id="lbl-khadir-font">9pt</span></label>
+                    <input type="range" min="7.5" max="11" step="0.5" value="9" oninput="updateKonsumsiLayoutSetting('hadir','font',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Jarak 2 Logo Kop</span><span class="logo-offset-label text-[#107c41]">4%</span></label>
+                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#107c41]">
+                </div>
+            </div>
+        </div>
+        <div class="overflow-x-auto pb-4">
+            <div id="render-konsumsi-hadir-single" class="max-w-[297mm] mx-auto"></div>
+        </div>
+    </div>
+
+    <!-- SHEET 2.3: KONSUMSI (DAFTAR HADIR KEGIATAN - PORTRAIT) -->
+    <div id="konsumsi-sheet-konsumsi" class="hidden">
+        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-300 p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold">ORIENTASI: PORTRAIT</span>
+                    <span class="text-slate-600 hidden sm:inline">Sesuaikan lebar tabel &amp; kolom daftar hadir kegiatan:</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="toggleKonsumsiLayoutPanel('kegiatan')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-sliders"></i><span>Sesuaikan Tampilan</span>
+                    </button>
+                    <button type="button" onclick="resetKonsumsiLayout('kegiatan')" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">
+                        Reset Kolom
+                    </button>
+                </div>
+            </div>
+            <div id="konsumsi-layout-panel-kegiatan" class="hidden mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Tabel Utama</span><span id="lbl-kkeg-tableW">100%</span></label>
+                    <input type="range" min="75" max="100" value="100" oninput="updateKonsumsiLayoutSetting('kegiatan','tableW',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Nama</span><span id="lbl-kkeg-nama">26%</span></label>
+                    <input type="range" min="18" max="42" value="26" oninput="updateKonsumsiLayoutSetting('kegiatan','nama',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar NIP/NUPTK</span><span id="lbl-kkeg-nip">24%</span></label>
+                    <input type="range" min="16" max="32" value="24" oninput="updateKonsumsiLayoutSetting('kegiatan','nip',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Jabatan</span><span id="lbl-kkeg-jabatan">16%</span></label>
+                    <input type="range" min="10" max="26" value="16" oninput="updateKonsumsiLayoutSetting('kegiatan','jabatan',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar TTD</span><span id="lbl-kkeg-ttd">28%</span></label>
+                    <input type="range" min="18" max="42" value="28" oninput="updateKonsumsiLayoutSetting('kegiatan','ttd',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-kkeg-rowH">36px</span></label>
+                    <input type="range" min="24" max="56" value="36" oninput="updateKonsumsiLayoutSetting('kegiatan','rowH',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Ukuran Huruf</span><span id="lbl-kkeg-font">9.5pt</span></label>
+                    <input type="range" min="8" max="11.5" step="0.5" value="9.5" oninput="updateKonsumsiLayoutSetting('kegiatan','font',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Jarak 2 Logo Kop</span><span class="logo-offset-label text-[#107c41]">4%</span></label>
+                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#107c41]">
+                </div>
+            </div>
+        </div>
+        <div class="overflow-x-auto pb-4">
+            <div id="render-konsumsi-kegiatan-single" class="max-w-[210mm] mx-auto"></div>
+        </div>
+    </div>
+
+    <!-- SHEET 2.4: RESUME (NOTULEN RAPAT - PORTRAIT + ASISTEN OTOMATIS) -->
+    <div id="konsumsi-sheet-resume" class="hidden">
+        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-emerald-300 p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-100 text-[#107c41] flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </span>
+                    <div>
+                        <div class="font-bold text-xs text-slate-800 flex flex-wrap items-center gap-1.5">
+                            <span>Asisten Pembuat Resume Otomatis</span>
+                            <span id="ai-mode-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Mode Offline (Tanpa Internet)</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500">Menyusun poin notulen otomatis menyesuaikan Jenis Kegiatan/Acara rapat aktif.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="btn-sheet-ai-resume" onclick="generateAiResumeForActiveKonsumsi()" class="px-3 py-1.5 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i><span>Buat Resume Otomatis</span>
+                    </button>
+                    <button type="button" onclick="openActiveResumeModal()" class="px-3 py-1.5 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-900 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-pen-to-square"></i><span>Edit Manual</span>
+                    </button>
+                    <button type="button" onclick="toggleKonsumsiLayoutPanel('resume')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-sliders"></i><span>Sesuaikan Tampilan</span>
+                    </button>
+                    <button type="button" onclick="openAiSettingsModal()" title="Pengaturan Mode AI" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-gear text-xs"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="konsumsi-layout-panel-resume" class="hidden pt-2.5 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Ukuran Huruf Isi</span><span id="lbl-kres-font">10.5pt</span></label>
+                    <input type="range" min="9" max="12.5" step="0.5" value="10.5" oninput="updateKonsumsiLayoutSetting('resume','font',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak Notulen</span><span id="lbl-kres-boxH">240px</span></label>
+                    <input type="range" min="150" max="420" step="10" value="240" oninput="updateKonsumsiLayoutSetting('resume','boxH',this.value)" class="w-full accent-[#107c41]">
+                </div>
+                <div>
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Jarak 2 Logo Kop</span><span class="logo-offset-label text-[#107c41]">4%</span></label>
+                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#107c41]">
+                </div>
+                <div class="flex items-end">
+                    <button type="button" onclick="resetKonsumsiLayout('resume')" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold cursor-pointer w-full">Reset Tampilan</button>
+                </div>
+            </div>
+        </div>
+        <div class="overflow-x-auto pb-4">
+            <div id="render-konsumsi-resume-single" class="max-w-[210mm] mx-auto"></div>
+        </div>
+    </div>
+
+    <!-- SHEET 2.5: DOKUMENTASI KEGIATAN (KOLASE 4 GRID + KETERANGAN PER GRID - PORTRAIT) -->
+    <div id="konsumsi-sheet-foto" class="hidden">
+        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-rose-200 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-table-cells-large"></i>
+                    </span>
+                    <div>
+                        <div class="font-extrabold text-xs sm:text-sm text-slate-800">Lampiran Dokumentasi Kegiatan (Kolase 4 Grid &amp; Keterangan per Grid)</div>
+                        <p class="text-[11px] text-slate-500">Unggah 1–4 foto sekaligus atau pilih per grid, lalu isi keterangan di masing-masing kotak Grid 1 s.d. Grid 4.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <label class="px-3 py-1.5 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition" title="Pilih hingga 4 foto sekaligus untuk langsung mengisi Grid 1 s.d. Grid 4">
+                        <i class="fa-solid fa-images"></i>
+                        <span>Unggah 4 Foto Sekaligus</span>
+                        <input type="file" id="inp-konsumsi-multi-foto" accept="image/*" multiple onchange="handleKonsumsiMultiPhotoUpload(this)" class="hidden">
+                    </label>
+                    <select id="sel-konsumsi-photo-fit" onchange="updateKonsumsiPhotoFit(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 outline-none cursor-pointer" title="Atur mode penyesuaian foto di dalam kotak grid">
+                        <option value="contain">Mode Foto: Sesuai Kolom / Proporsional (Utuh)</option>
+                        <option value="cover-crop">Mode Foto: Isi Penuh Bingkai (Crop Rapi)</option>
+                    </select>
+                    <select id="sel-konsumsi-photo-size" onchange="updateKonsumsiPhotoBoxHeight(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 outline-none cursor-pointer" title="Atur tinggi kotak foto per grid">
+                        <option value="135">Ukuran Kotak: Ringkas (135px)</option>
+                        <option value="150" selected>Ukuran Kotak: Ideal Kolom (150px)</option>
+                        <option value="170">Ukuran Kotak: Sedang (170px)</option>
+                    </select>
+                    <button type="button" onclick="autoFillKonsumsiGridCaptions()" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0d5da6] text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition" title="Isi otomatis keterangan 4 grid sesuai nama kegiatan rapat">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Keterangan Otomatis</span>
+                    </button>
+                    <button type="button" onclick="clearAllKonsumsiGridPhotos()" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition" title="Kosongkan foto pada ke-4 grid">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Reset Foto</span>
+                    </button>
+                </div>
+            </div>
+            <!-- Panel Editor 4 Grid (2x2) -->
+            <div id="konsumsi-foto-grid-editor" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+        <div class="overflow-x-auto pb-4">
+            <div id="render-konsumsi-foto-single" class="max-w-[210mm] mx-auto"></div>
+        </div>
+    </div>
+</section>

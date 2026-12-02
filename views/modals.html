@@ -1,0 +1,847 @@
+<!-- ===================================================================== -->
+<!-- MODAL 1: AMBIL DRAF BKU ARKAS (MANUAL PILIH KE FORM SPJ)              -->
+<!-- ===================================================================== -->
+<div id="modal-pick-draft" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[88vh]">
+        <div class="bg-[#0f294a] text-white px-5 py-3.5 flex items-center justify-between">
+            <h3 class="font-bold text-sm"><i class="fa-solid fa-file-import mr-1.5 text-blue-300"></i>Pilih Baris BKU ARKAS ke Form SPJ</h3>
+            <button type="button" onclick="closeModal('modal-pick-draft')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
+            <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                <table class="w-full border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                            <th class="py-2 px-2 w-10 text-center"><input type="checkbox" title="Pilih semua" onchange="document.querySelectorAll('.pick-draft-cb').forEach(cb => cb.checked = this.checked); updatePickDraftInfo();" class="w-4 h-4 accent-blue-600 cursor-pointer"></th>
+                            <th class="py-2 px-2 text-left">Tanggal</th>
+                            <th class="py-2 px-2 text-left">No. Bukti</th>
+                            <th class="py-2 px-2 text-left">Rekening</th>
+                            <th class="py-2 px-2 text-left">Uraian</th>
+                            <th class="py-2 px-2 text-right">Pengeluaran</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pick-draft-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-between">
+            <span id="pick-draft-info" class="text-xs font-semibold text-slate-600">Dipilih: 0 baris</span>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="closeModal('modal-pick-draft')" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Batal</button>
+                <button type="button" onclick="proceedPickedDrafts()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">Lanjutkan ke Form SPJ &rarr;</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL 2: FORM TRANSAKSI SPJ BOS                                       -->
+<!-- ===================================================================== -->
+<div id="modal-tx-form" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[92vh]">
+        <div class="bg-[#0f294a] text-white px-5 py-3.5 flex items-center justify-between">
+            <h3 id="tx-form-title" class="font-bold text-sm"><i class="fa-solid fa-file-circle-plus mr-1.5 text-emerald-300"></i>Tambah Transaksi SPJ BOS</h3>
+            <button type="button" onclick="closeModal('modal-tx-form')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-5 overflow-y-auto flex-1 space-y-5 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Jenis Belanja</label>
+                    <select id="f-jenis" class="w-full rounded-xl border border-slate-300 p-2 bg-white outline-none">
+                        <option value="Belanja Barang">Belanja Barang</option>
+                        <option value="Belanja Jasa">Belanja Jasa</option>
+                        <option value="Belanja Pemeliharaan">Belanja Pemeliharaan</option>
+                        <option value="Perjalanan Dinas">Perjalanan Dinas</option>
+                        <option value="Belanja Modal">Belanja Modal</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Nomor Bukti (BNU/BPU)</label>
+                    <input type="text" id="f-nobukti" class="w-full rounded-xl border border-slate-300 p-2 font-bold outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Tanggal BKU</label>
+                    <input type="date" id="f-tanggal" class="w-full rounded-xl border border-slate-300 p-2 outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Sumber Dana</label>
+                    <input type="text" id="f-sumber" class="w-full rounded-xl border border-slate-300 p-2 outline-none" placeholder="BOSP Reguler Perubahan Revisi Ke 3">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Kode Rekening ARKAS</label>
+                    <input type="text" id="f-rekening" class="w-full rounded-xl border border-slate-300 p-2 font-mono outline-none">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Penyedia / Toko</label>
+                    <div class="flex gap-1.5">
+                        <select id="f-penyedia" class="flex-1 rounded-xl border border-slate-300 p-2 bg-white outline-none"></select>
+                        <button type="button" onclick="openVendorModal()" class="px-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-700 font-bold cursor-pointer" title="Tambah penyedia baru">+</button>
+                    </div>
+                </div>
+                <div class="sm:col-span-3">
+                    <label class="block font-semibold text-slate-600 mb-1">Uraian Belanja (Kwitansi &amp; Model A2)</label>
+                    <input type="text" id="f-uraian" class="w-full rounded-xl border border-slate-300 p-2 outline-none">
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <div class="font-bold text-slate-800 border-b border-slate-200 pb-1 flex items-center justify-between">
+                    <span><i class="fa-solid fa-calendar-check text-amber-600 mr-1"></i>Tanggal &amp; Nomor Dokumen SPJ</span>
+                    <button type="button" onclick="autoFillDocNumbers()" class="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer">Auto-Isi Nomor</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div><label class="block font-semibold text-slate-600 mb-1">Tanggal Nota Pesanan</label><input type="date" id="f-tgl-pesanan" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Nomor Nota Pesanan</label><input type="text" id="f-no-pesanan" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Tanggal BAST</label><input type="date" id="f-tgl-bast" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Nomor BAST</label><input type="text" id="f-no-bast" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Tanggal Pembayaran / Kwitansi</label><input type="date" id="f-tgl-kwitansi" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                    <div><label class="block font-semibold text-slate-600 mb-1">Nomor Kwitansi / Invoice</label><input type="text" id="f-no-kwitansi" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-1">
+                    <span class="font-bold text-slate-800"><i class="fa-solid fa-boxes-stacked text-emerald-600 mr-1"></i>Rincian Barang / Jasa</span>
+                    <button type="button" onclick="addFormItemRow()" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">+ Tambah Barang</button>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 font-bold">
+                                <th class="py-2 px-2 text-left">Nama Barang / Jasa</th>
+                                <th class="py-2 px-2 w-16 text-center">Vol</th>
+                                <th class="py-2 px-2 w-20 text-center">Satuan</th>
+                                <th class="py-2 px-2 w-28 text-right">Harga Satuan</th>
+                                <th class="py-2 px-2 w-28 text-right">Jumlah</th>
+                                <th class="py-2 px-2 w-10"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="form-items-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-1">
+                    <span class="font-bold text-slate-800"><i class="fa-solid fa-percent text-rose-600 mr-1"></i>Potongan Pajak (Opsional)</span>
+                    <button type="button" onclick="addFormTaxRow()" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-bold cursor-pointer">+ Tambah Pajak</button>
+                </div>
+                <div id="form-taxes-list" class="space-y-2"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-center">
+                <div><div class="text-[11px] text-slate-500 font-semibold">Bruto</div><div id="f-sum-bruto" class="text-base font-extrabold text-slate-900">Rp 0</div></div>
+                <div><div class="text-[11px] text-slate-500 font-semibold">Total Pajak</div><div id="f-sum-pajak" class="text-base font-extrabold text-rose-600">Rp 0</div></div>
+                <div><div class="text-[11px] text-slate-500 font-semibold">Netto Diterima</div><div id="f-sum-netto" class="text-base font-extrabold text-emerald-700">Rp 0</div></div>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="closeModal('modal-tx-form')" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Batal</button>
+            <button type="button" onclick="saveTxForm()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">Simpan Transaksi</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL 3: PILIH TRANSAKSI CETAK SPJ                                    -->
+<!-- ===================================================================== -->
+<div id="modal-print-select" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[85vh]">
+        <div class="bg-blue-700 text-white px-5 py-3.5 flex items-center justify-between">
+            <h3 id="print-select-title" class="font-bold text-sm"><i class="fa-solid fa-print mr-1.5"></i>Pilih Transaksi untuk Dicetak</h3>
+            <button type="button" onclick="closeModal('modal-print-select')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 overflow-y-auto flex-1 text-xs">
+            <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                <table class="w-full border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                            <th class="py-2 px-2 w-10 text-center"><input type="checkbox" checked title="Pilih semua" onchange="document.querySelectorAll('.print-tx-cb').forEach(cb => cb.checked = this.checked)" class="w-4 h-4 accent-blue-600 cursor-pointer"></th>
+                            <th class="py-2 px-2 text-left">No. Bukti</th>
+                            <th class="py-2 px-2 text-center">Tanggal</th>
+                            <th class="py-2 px-2 text-left">Penyedia</th>
+                            <th class="py-2 px-2 text-left">Uraian</th>
+                            <th class="py-2 px-2 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="print-select-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="closeModal('modal-print-select')" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Batal</button>
+            <button type="button" onclick="openSpjPreviewFromSelected()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">Pratinjau &amp; Cetak</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL 4: EDITOR NOTULEN / RESUME RAPAT + ASISTEN OTOMATIS             -->
+<!-- ===================================================================== -->
+<div id="modal-resume-editor" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[92vh]">
+        <div class="bg-[#107c41] text-white px-5 py-3.5 flex items-center justify-between">
+            <h3 class="font-bold text-sm"><i class="fa-solid fa-file-signature mr-1.5"></i>Editor Notulen / Resume Rapat</h3>
+            <button type="button" onclick="closeModal('modal-resume-editor')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 space-y-3 text-xs overflow-y-auto">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-emerald-800">Acara / Kegiatan:</div>
+                <div id="res-ed-agenda" class="font-bold text-slate-900 mt-0.5">-</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Notulis Rapat</label>
+                    <select id="res-ed-notulis" class="w-full rounded-xl border border-slate-300 p-2 bg-white outline-none"></select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Tempat Rapat</label>
+                    <input type="text" id="res-ed-tempat" class="w-full rounded-xl border border-slate-300 p-2 outline-none">
+                </div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+                <label class="block font-semibold text-slate-700">Arahan / Poin Khusus Tambahan (Opsional):</label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="res-ed-hint" class="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none focus:border-[#107c41]" placeholder="Misal: Penekanan disiplin waktu dan evaluasi program semester...">
+                    <button type="button" id="btn-modal-ai-generate" onclick="autoGenerateResumeInEditor()" class="px-3 py-1.5 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Buat Notulen Otomatis
+                    </button>
+                </div>
+            </div>
+            <textarea id="res-ed-text" rows="8" class="w-full rounded-xl border border-slate-300 p-3 leading-relaxed outline-none focus:border-[#107c41]"></textarea>
+        </div>
+        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="closeModal('modal-resume-editor')" class="px-4 py-1.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Batal</button>
+            <button type="button" onclick="saveResumeEditor()" class="px-5 py-1.5 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">Simpan Notulen</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL PENGATURAN MODE AI PEMBUAT RESUME (OFFLINE / GEMINI OPSIONAL)   -->
+<!-- ===================================================================== -->
+<div id="modal-ai-settings" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
+        <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-xs sm:text-sm"><i class="fa-solid fa-robot mr-1.5"></i> Pengaturan Pembuat Resume Otomatis</h3>
+            <button type="button" onclick="closeModal('modal-ai-settings')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 space-y-3 text-xs text-slate-700">
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Mode Pembuatan Resume:</label>
+                <select id="ai-setting-mode" class="w-full rounded-xl border border-slate-300 p-2 bg-white outline-none">
+                    <option value="offline">Mode Offline Cerdas (Tanpa Internet &amp; Tanpa API Key - Direkomendasikan)</option>
+                    <option value="auto">Mode Otomatis (Gunakan Gemini AI Online jika API Key diisi, fallback Offline)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Gemini API Key (Opsional - Kosongkan untuk Offline):</label>
+                <input type="password" id="ai-setting-key" class="w-full rounded-xl border border-slate-300 p-2 font-mono outline-none" placeholder="AIzaSy...">
+            </div>
+        </div>
+        <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal('modal-ai-settings')" class="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">Batal</button>
+            <button type="button" onclick="saveAiSettingsModal()" class="px-4 py-1.5 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">Simpan Pengaturan</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL SMART IMPOR BKU ARKAS KHUSUS KONSUMSI                           -->
+<!-- ===================================================================== -->
+<div id="modal-konsumsi-arkas" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
+        <div class="bg-amber-500 text-slate-950 px-4 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-xs sm:text-sm flex items-center gap-2">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Smart Impor BKU ARKAS (Otomatis Saring Konsumsi Makan &amp; Snack)</span>
+            </h3>
+            <button type="button" onclick="closeModal('modal-konsumsi-arkas')" class="text-slate-800 hover:text-black cursor-pointer"><i class="fa-solid fa-xmark text-base"></i></button>
+        </div>
+        <div class="p-4 space-y-3 text-xs text-slate-700 overflow-y-auto flex-1">
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+                <div class="font-bold text-amber-950">1. Pilih Sumber Data BKU ARKAS (File PDF/Excel, Paste, atau Draf BKU Tersimpan)</div>
+                <p class="text-[11px] text-slate-600 leading-relaxed">
+                    Sistem otomatis memindai dan <strong>hanya mengambil transaksi belanja konsumsi</strong> (<em>makan, snack, kudapan, nasi, jamuan</em> atau kode rekening <code>5.1.02.01.01.0052</code>–<code>0058</code>). Baris <strong>Makan</strong> otomatis dicentang Notulen, sedangkan <strong>Snack</strong> otomatis tidak dicentang agar tidak ganda.
+                </p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <label class="px-3.5 py-2 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-file-arrow-up"></i>
+                        <span>Pilih File BKU ARKAS (PDF / Excel)</span>
+                        <input type="file" id="kons-arkas-file" accept=".pdf,.xlsx,.xls,.csv" onchange="handleKonsumsiArkasFile(this)" class="hidden">
+                    </label>
+                    <button type="button" onclick="pullKonsumsiCandidatesFromDrafts()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span>Ambil dari Draf BKU Modul 1</span>
+                    </button>
+                    <button type="button" onclick="document.getElementById('kons-arkas-paste-wrap').classList.toggle('hidden')" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-paste"></i>
+                        <span>Tempel (Paste) Teks BKU</span>
+                    </button>
+                </div>
+                <div id="kons-arkas-paste-wrap" class="hidden pt-2 space-y-1.5">
+                    <textarea id="kons-arkas-paste" rows="4" class="w-full rounded-lg border border-slate-300 p-2 font-mono text-[11px] bg-white outline-none focus:border-amber-500" placeholder="Tempel baris BKU dari Excel atau langsung dari PDF ARKAS di sini..."></textarea>
+                    <button type="button" onclick="processKonsumsiPasteArkas()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold cursor-pointer">Pindai Teks BKU</button>
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-800">2. Hasil Pencocokan Transaksi Konsumsi (<span id="kons-arkas-count">0</span> Ditemukan):</span>
+                        <button type="button" onclick="toggleAllKonsumsiArkasCandidates(true)" class="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-[10px] font-semibold cursor-pointer">Pilih Semua</button>
+                        <button type="button" onclick="toggleAllKonsumsiArkasCandidates(false)" class="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-[10px] font-semibold cursor-pointer">Kosongkan</button>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="radio" name="kons-arkas-mode" value="append" checked class="accent-[#107c41]"><span>Tambahkan</span></label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="radio" name="kons-arkas-mode" value="replace" class="accent-[#107c41]"><span>Ganti Daftar Rapat Lama</span></label>
+                    </div>
+                </div>
+                <div class="border border-slate-300 rounded-lg overflow-x-auto max-h-64">
+                    <table class="w-full excel-grid text-[11px]">
+                        <thead class="sticky top-0">
+                            <tr class="excel-header text-center">
+                                <th class="py-1.5 px-1.5 w-10">Pilih</th>
+                                <th class="py-1.5 px-2 w-28">Tanggal</th>
+                                <th class="py-1.5 px-2 w-20">No. BNU</th>
+                                <th class="py-1.5 px-2 w-20">Program</th>
+                                <th class="py-1.5 px-2 w-32">Kode Rekening</th>
+                                <th class="py-1.5 px-2 min-w-[200px]">Uraian Kegiatan Konsumsi</th>
+                                <th class="py-1.5 px-2 w-16">Jenis</th>
+                                <th class="py-1.5 px-2 w-16">Notulen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kons-arkas-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal('modal-konsumsi-arkas')" class="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">Batal</button>
+            <button type="button" onclick="confirmKonsumsiArkasImport()" class="px-4 py-1.5 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-check"></i><span>Masukkan ke Daftar Rapat</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL IMPOR MANUAL DAFTAR RAPAT (TEMPLATE EXCEL / COPY-PASTE)         -->
+<!-- ===================================================================== -->
+<div id="modal-import-manual-meetings" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
+        <div class="bg-sky-700 text-white px-4 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-xs sm:text-sm flex items-center gap-2"><i class="fa-solid fa-file-excel"></i><span>Impor Manual Daftar Rapat &amp; Konsumsi (Template Excel)</span></h3>
+            <button type="button" onclick="closeModal('modal-import-manual-meetings')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-base"></i></button>
+        </div>
+        <div class="p-4 space-y-4 text-xs text-slate-700 overflow-y-auto flex-1">
+            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
+                <div class="font-bold text-sky-950">Cara 1: Unduh Template Excel lalu Unggah Kembali (.xlsx / .xls / .csv)</div>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <button type="button" onclick="downloadManualMeetingTemplate()" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 border border-sky-300 text-sky-900 font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-file-arrow-down text-[#107c41]"></i><span>1. Unduh Template Excel Rapat</span>
+                    </button>
+                    <label class="px-3.5 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-file-arrow-up"></i><span>2. Unggah File Template (.xlsx / .csv)</span>
+                        <input type="file" id="import-manual-mtg-file" accept=".xlsx,.xls,.csv" onchange="handleManualMeetingExcelFile(this)" class="hidden">
+                    </label>
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="font-bold text-slate-800">Cara 2: Copy-Paste Langsung dari Tabel Excel</div>
+                <p class="text-[11px] text-slate-500">Kolom: <code>No. BNU | Program | Kode Rekening | Tgl. Kegiatan | Tgl. Lunas | Waktu | Tempat | Jenis Kegiatan | Jml. Guru | Cetak Resume (YA/TIDAK)</code></p>
+                <textarea id="import-manual-mtg-paste" rows="5" class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-[11px] focus:border-sky-600 outline-none" placeholder="BNU87	03.03.06.	5.1.02.01.01.0055	24-08-2026	24-08-2026	12.30 s/d Selesai	Ruang Guru	Konsumsi (Makan) Kegiatan Perkemahan Pramuka	10	YA"></textarea>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                <div class="flex flex-wrap items-center gap-4">
+                    <span class="font-semibold text-slate-700">Mode:</span>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-manual-mtg-mode" value="append" checked class="accent-sky-700"><span>Tambahkan</span></label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-manual-mtg-mode" value="replace" class="accent-sky-700"><span>Ganti Semua Lama</span></label>
+                </div>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-800">
+                    <input type="checkbox" id="import-manual-auto-resume" checked class="accent-[#107c41]"><span>Buat draf notulen otomatis</span>
+                </label>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal('modal-import-manual-meetings')" class="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">Batal</button>
+            <button type="button" onclick="processPasteManualMeetings()" class="px-4 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-check"></i><span>Proses Impor</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL CETAK BANYAK KONSUMSI & RAPAT (BATCH PRINT)                     -->
+<!-- ===================================================================== -->
+<div id="modal-konsumsi-batch" class="no-print hidden fixed inset-0 z-50 bg-slate-900/90 flex flex-col">
+    <div class="bg-[#107c41] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-print text-amber-300"></i>
+            <span class="font-bold text-xs sm:text-sm">Pratinjau &amp; Cetak Banyak Dokumen Rapat &amp; Konsumsi</span>
+            <span id="konsumsi-batch-count" class="px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-semibold">0 Halaman Siap Cetak</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="executeKonsumsiBatchPrint('all')" class="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm"><i class="fa-solid fa-print"></i><span>Cetak Semua</span></button>
+            <button type="button" onclick="executeKonsumsiBatchPrint('landscape')" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-arrows-left-right"></i><span>Landscape Saja</span></button>
+            <button type="button" onclick="executeKonsumsiBatchPrint('portrait')" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-arrows-up-down"></i><span>Portrait Saja</span></button>
+            <button type="button" onclick="closeModal('modal-konsumsi-batch')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">Tutup</button>
+        </div>
+    </div>
+    <div class="bg-white border-b border-slate-300 px-4 py-2 flex flex-wrap items-center gap-3 text-xs text-slate-700">
+        <div class="flex items-center gap-1.5">
+            <span class="font-semibold">Kertas:</span>
+            <select id="kbatch-paper-size" onchange="updatePaperSize(this.value)" class="rounded-lg border border-slate-300 px-2 py-1 font-bold text-[#107c41] bg-white">
+                <option value="F4">F4 / Folio (215 &times; 330 mm)</option>
+                <option value="A4">A4 (210 &times; 297 mm)</option>
+                <option value="Legal">Legal (216 &times; 356 mm)</option>
+                <option value="Letter">Letter (216 &times; 279 mm)</option>
+            </select>
+        </div>
+        <div class="flex items-center gap-1.5"><span class="font-semibold">Dari Rapat #:</span><select id="kbatch-from" onchange="refreshKonsumsiBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
+        <div class="flex items-center gap-1.5"><span class="font-semibold">Sampai Rapat #:</span><select id="kbatch-to" onchange="refreshKonsumsiBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
+        <div class="flex flex-wrap items-center gap-3 ml-auto">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-hadir" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#107c41]"><span>Bukti Konsumsi (Landscape)</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-kegiatan" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#107c41]"><span>Daftar Hadir (Portrait)</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-resume" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#107c41]"><span>Resume (Sesuai Centang)</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-foto" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#107c41]"><span>Dokumentasi 4 Grid (Portrait)</span></label>
+        </div>
+    </div>
+    <div id="kbatch-preview-scroll" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-800"></div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL CETAK BANYAK HONORARIUM (BATCH PRINT)                           -->
+<!-- ===================================================================== -->
+<div id="modal-honor-batch" class="no-print hidden fixed inset-0 z-50 bg-slate-900/90 flex flex-col">
+    <div class="bg-[#107c41] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-print text-amber-300"></i>
+            <span class="font-bold text-xs sm:text-sm">Pratinjau &amp; Cetak Banyak Honor, Tukang, Ekskul &amp; Kuota</span>
+            <span id="honor-batch-count" class="px-2 py-0.5 rounded-full bg-black/25 text-[11px] font-semibold">0 Halaman Siap Cetak</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="executeHonorBatchPrint('all')" class="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm"><i class="fa-solid fa-print"></i><span>Cetak Semua</span></button>
+            <button type="button" onclick="executeHonorBatchPrint('landscape')" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-arrows-left-right"></i><span>Landscape Saja</span></button>
+            <button type="button" onclick="executeHonorBatchPrint('portrait')" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-arrows-up-down"></i><span>Portrait Saja</span></button>
+            <button type="button" onclick="closeModal('modal-honor-batch')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">Tutup</button>
+        </div>
+    </div>
+    <div class="bg-white border-b border-slate-300 px-4 py-2 flex flex-wrap items-center gap-3 text-xs text-slate-700">
+        <div class="flex items-center gap-1.5">
+            <span class="font-semibold">Kertas:</span>
+            <select id="hbatch-paper-size" onchange="updatePaperSize(this.value)" class="rounded-lg border border-slate-300 px-2 py-1 font-bold text-[#107c41] bg-white">
+                <option value="F4">F4 / Folio (215 &times; 330 mm)</option>
+                <option value="A4">A4 (210 &times; 297 mm)</option>
+                <option value="Legal">Legal (216 &times; 356 mm)</option>
+                <option value="Letter">Letter (216 &times; 279 mm)</option>
+            </select>
+        </div>
+        <div class="flex items-center gap-1.5"><span class="font-semibold">Dari Periode #:</span><select id="hbatch-from" onchange="refreshHonorBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
+        <div class="flex items-center gap-1.5"><span class="font-semibold">Sampai Periode #:</span><select id="hbatch-to" onchange="refreshHonorBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
+        <div class="flex flex-wrap items-center gap-3 ml-auto">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="hbatch-inc-daftar" checked onchange="refreshHonorBatchPreview()" class="accent-[#107c41]"><span>Daftar / Bukti Penerimaan (Landscape)</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="hbatch-inc-kwitansi" checked onchange="refreshHonorBatchPreview()" class="accent-[#107c41]"><span>Kwitansi (Portrait)</span></label>
+            <span id="hbatch-ekskul-opts" class="hidden inline-flex flex-wrap items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-800"><input type="checkbox" id="hbatch-inc-jadwal" checked onchange="refreshHonorBatchPreview()" class="accent-indigo-600"><span>Jadwal Kehadiran Ekskul (Landscape)</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-pink-800"><input type="checkbox" id="hbatch-inc-foto" checked onchange="refreshHonorBatchPreview()" class="accent-pink-600"><span>Foto Kegiatan Ekskul (Portrait)</span></label>
+            </span>
+        </div>
+    </div>
+    <div id="hbatch-preview-scroll" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-800"></div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL IMPOR PENERIMA HONORARIUM (EXCEL / COPY-PASTE)                  -->
+<!-- ===================================================================== -->
+<div id="modal-import-honor-rec" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300">
+        <div id="import-hrec-header" class="bg-sky-700 text-white px-4 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-xs sm:text-sm"><i class="fa-solid fa-file-import mr-1.5"></i><span id="import-hrec-title">Impor Data Penerima Honorarium</span></h3>
+            <button type="button" onclick="closeModal('modal-import-honor-rec')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 space-y-4 text-xs text-slate-700 max-h-[80vh] overflow-y-auto">
+            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
+                <div class="font-bold text-sky-900">Cara 1: Unggah File Excel (.xlsx / .xls / .csv)</div>
+                <p id="import-hrec-cols" class="text-[11px] text-slate-600">Urutan kolom: <strong>Nama | NUPTK/NIK | Jabatan | Volume | Satuan | Tarif (Rp) | PPh 21 (%)</strong>.</p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <label class="px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-folder-open"></i><span>Pilih File Excel / CSV</span>
+                        <input type="file" id="import-hrec-file" accept=".xlsx,.xls,.csv" onchange="handleHonorRecipientExcelFile(this)" class="hidden">
+                    </label>
+                    <button type="button" onclick="downloadHonorRecipientTemplate()" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-arrow-down text-[#107c41]"></i><span>Unduh Template Excel</span>
+                    </button>
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="font-bold text-slate-800">Cara 2: Copy-Paste Langsung dari Tabel Excel</div>
+                <textarea id="import-hrec-paste" rows="5" class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-[11px] focus:border-sky-600 outline-none" placeholder="IIS GANTINI	-	GURU HONORER	1	OB	1000000	0&#10;LABIB AL FATA SALAM	-	TENDIK	1	OB	1500000	0"></textarea>
+            </div>
+            <div class="flex flex-wrap items-center gap-4 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                <span class="font-semibold text-slate-700">Mode:</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-hrec-mode" value="append" checked class="accent-sky-700"><span>Tambahkan ke daftar lama</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-hrec-mode" value="replace" class="accent-sky-700"><span>Ganti seluruh daftar lama</span></label>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal('modal-import-honor-rec')" class="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">Batal</button>
+            <button type="button" onclick="processPasteHonorRecipients()" class="px-4 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-check"></i><span>Proses Impor</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL IMPOR DATA GURU / PEGAWAI (EXCEL / COPY-PASTE)                  -->
+<!-- ===================================================================== -->
+<div id="modal-import-employees" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300">
+        <div class="bg-sky-700 text-white px-4 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-xs sm:text-sm"><i class="fa-solid fa-file-import mr-1.5"></i> Impor Data Guru &amp; Tenaga Kependidikan</h3>
+            <button type="button" onclick="closeModal('modal-import-employees')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 space-y-4 text-xs text-slate-700 max-h-[80vh] overflow-y-auto">
+            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
+                <div class="font-bold text-sky-900">Cara 1: Unggah File Excel (.xlsx / .xls / .csv)</div>
+                <p class="text-[11px] text-slate-600">Urutan kolom: <strong>Nama Lengkap | NIP/NUPTK | Jabatan | Gol./Ruang</strong>.</p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <label class="px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-folder-open"></i><span>Pilih File Excel / CSV</span>
+                        <input type="file" id="import-emp-file" accept=".xlsx,.xls,.csv" onchange="handleEmployeeExcelFile(this)" class="hidden">
+                    </label>
+                    <button type="button" onclick="downloadEmployeeTemplate()" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-arrow-down text-[#107c41]"></i><span>Unduh Template Excel Guru</span>
+                    </button>
+                </div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="font-bold text-slate-800">Cara 2: Copy-Paste Langsung dari Tabel Excel</div>
+                <textarea id="import-emp-paste" rows="5" class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-[11px] focus:border-sky-600 outline-none" placeholder="BUDI SANTOSO, S.Pd	198501012010011001	GURU	III/c&#10;SITI AMINAH, S.Pd	199005122022212005	GURU	PPPK/IX"></textarea>
+            </div>
+            <div class="flex flex-wrap items-center gap-4 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                <span class="font-semibold text-slate-700">Mode:</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-emp-mode" value="append" checked class="accent-sky-700"><span>Tambahkan ke daftar lama</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-emp-mode" value="replace" class="accent-sky-700"><span>Ganti seluruh pegawai lama</span></label>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal('modal-import-employees')" class="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">Batal</button>
+            <button type="button" onclick="processPasteEmployees()" class="px-4 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"><i class="fa-solid fa-check"></i><span>Proses Impor</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL 5: TAMBAH / EDIT PENYEDIA                                       -->
+<!-- ===================================================================== -->
+<div id="modal-vendor" class="no-print hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+        <div class="bg-blue-700 text-white px-4 py-3 flex items-center justify-between">
+            <h3 id="vendor-modal-title" class="font-bold text-sm"><i class="fa-solid fa-store mr-1.5"></i>Tambah Penyedia / Toko</h3>
+            <button type="button" onclick="closeModal('modal-vendor')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 space-y-2.5 text-xs">
+            <div><label class="block font-semibold text-slate-600 mb-1">Nama Penyedia / Toko / CV</label><input type="text" id="v-nama" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-semibold text-slate-600 mb-1">Nama Pemilik / Pimpinan</label><input type="text" id="v-pimpinan" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                <div><label class="block font-semibold text-slate-600 mb-1">Jabatan (Direktur/Pemilik)</label><input type="text" id="v-jabatan" class="w-full rounded-xl border border-slate-300 p-2 outline-none" placeholder="Direktur"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-semibold text-slate-600 mb-1">Alamat Perusahaan</label><input type="text" id="v-alamat" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                <div><label class="block font-semibold text-slate-600 mb-1">Alamat Surat / Kec.</label><input type="text" id="v-alamat-surat" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-semibold text-slate-600 mb-1">No. HP / Telepon</label><input type="text" id="v-telp" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+                <div><label class="block font-semibold text-slate-600 mb-1">NPWP Penyedia</label><input type="text" id="v-npwp" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+            </div>
+        </div>
+        <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="closeModal('modal-vendor')" class="px-4 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Batal</button>
+            <button type="button" onclick="saveNewVendor()" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold cursor-pointer">Simpan</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL 6: PRATINJAU & CETAK UNIVERSAL SPJ                              -->
+<!-- ===================================================================== -->
+<div id="modal-doc-preview" class="no-print hidden fixed inset-0 z-50 bg-slate-900/90 flex flex-col">
+    <div class="bg-[#0f294a] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-md">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-print text-amber-300"></i>
+            <span id="doc-preview-label" class="font-bold text-xs sm:text-sm">Pratinjau Dokumen F4</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" onclick="executeUniversalPrint()" class="px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow">
+                <i class="fa-solid fa-print"></i> Cetak Bersih Sekarang
+            </button>
+            <button type="button" onclick="closeModal('modal-doc-preview')" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">Tutup</button>
+        </div>
+    </div>
+    <div id="doc-preview-scroll" class="flex-1 overflow-auto p-4 sm:p-6 space-y-6 bg-slate-800"></div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL 7: KONFIRMASI RESET                                             -->
+<!-- ===================================================================== -->
+<div id="modal-reset-confirm" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
+        <div class="bg-rose-600 text-white px-4 py-3 font-bold text-sm">Reset Seluruh Data Aplikasi</div>
+        <div class="p-4 text-xs text-slate-700 space-y-2">
+            <p>Kembalikan seluruh data SPJ, Konsumsi, Honorarium, dan Profil Sekolah ke contoh awal?</p>
+            <p class="text-rose-700 font-semibold">Data yang ada sekarang akan hilang. Disarankan klik "Backup Dulu" terlebih dahulu.</p>
+        </div>
+        <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t">
+            <button type="button" onclick="exportAllBackupJson()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer mr-auto">Backup Dulu</button>
+            <button type="button" onclick="closeModal('modal-reset-confirm')" class="px-3.5 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Batal</button>
+            <button type="button" onclick="confirmResetAll()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer">Ya, Reset</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- AI AGEN PEMBANTU OPERATOR (DRAWER KANAN)                              -->
+<!-- ===================================================================== -->
+<div id="ai-agent-overlay" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-end">
+    <div class="w-full max-w-md bg-white h-full shadow-2xl flex flex-col border-l border-slate-200">
+        <div class="bg-gradient-to-r from-[#0b5d31] to-teal-700 text-white px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center"><i class="fa-solid fa-robot text-lg text-emerald-200"></i></div>
+                <div>
+                    <div class="font-bold text-sm leading-tight">AI Agen Pembantu Operator</div>
+                    <div class="text-[11px] text-emerald-100">Konsultan ARKAS, Pajak BOSP &amp; Audit SPJ (Offline)</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="clearAiChat()" title="Bersihkan percakapan" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                <button type="button" onclick="toggleAiAgentDrawer(false)" title="Tutup" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+        </div>
+        <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap gap-1.5">
+            <button type="button" onclick="sendQuickAiPrompt('Audit ringkasan data keuangan sekolah saya saat ini dan berikan saran kelengkapan SPJ-nya.')" class="px-2.5 py-1 rounded-full bg-white hover:bg-emerald-50 border border-slate-300 text-[11px] font-semibold text-slate-700 cursor-pointer"><i class="fa-solid fa-magnifying-glass-chart text-[#107c41] mr-1"></i>Audit SPJ</button>
+            <button type="button" onclick="sendQuickAiPrompt('Jelaskan aturan pemotongan PPN, PPh 21, PPh 22, dan PPh 23 untuk belanja dana BOSP sekolah.')" class="px-2.5 py-1 rounded-full bg-white hover:bg-emerald-50 border border-slate-300 text-[11px] font-semibold text-slate-700 cursor-pointer"><i class="fa-solid fa-percent text-amber-600 mr-1"></i>Aturan Pajak</button>
+            <button type="button" onclick="sendQuickAiPrompt('Bagaimana cara import BKU ARKAS?')" class="px-2.5 py-1 rounded-full bg-white hover:bg-emerald-50 border border-slate-300 text-[11px] font-semibold text-slate-700 cursor-pointer"><i class="fa-solid fa-file-import text-blue-600 mr-1"></i>Cara Import</button>
+            <button type="button" onclick="sendQuickAiPrompt('Bagaimana cara mencetak dokumen di kertas F4?')" class="px-2.5 py-1 rounded-full bg-white hover:bg-emerald-50 border border-slate-300 text-[11px] font-semibold text-slate-700 cursor-pointer"><i class="fa-solid fa-print text-purple-600 mr-1"></i>Cara Cetak</button>
+        </div>
+        <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f8faf9] text-xs"></div>
+        <form onsubmit="handleAiChatSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex items-end gap-2">
+            <textarea id="ai-chat-input" rows="2" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); handleAiChatSubmit(event);}" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#107c41] outline-none resize-none" placeholder="Tanyakan tentang SPJ, pajak BOSP, atau ARKAS..."></textarea>
+            <button type="submit" id="ai-chat-send-btn" class="px-3.5 py-2.5 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer shadow-sm shrink-0"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- LAYAR KUNCI KEAMANAN (SECURITY VAULT OVERLAY)                         -->
+<!-- ===================================================================== -->
+<div id="security-lock-screen" class="no-print hidden fixed inset-0 z-[95] bg-gradient-to-br from-[#082f5c] via-[#0d5da6] to-[#0b3b70] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-7 space-y-5 border border-white/20">
+        <div class="text-center space-y-2">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-[#0d5da6] to-[#094277] text-white flex items-center justify-center shadow-lg">
+                <i class="fa-solid fa-shield-halved text-2xl"></i>
+            </div>
+            <h2 class="text-lg font-extrabold text-slate-900">Brankas Aplikasi Terkunci</h2>
+            <div class="text-xs font-bold text-[#0d5da6]" id="lock-school-name">SD NEGERI CIPTAGUMATI</div>
+            <div class="flex justify-center">
+                <span id="lock-host-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold border border-slate-200">
+                    <i class="fa-solid fa-lock"></i> Enkripsi AES-256-GCM
+                </span>
+            </div>
+        </div>
+
+        <!-- Form Masuk dengan Password -->
+        <form id="lock-pw-form" onsubmit="unlockSecurityVault(event)" class="space-y-3.5 text-xs">
+            <div>
+                <label for="lock-password-input" class="block font-bold text-slate-700 mb-1">Masukkan Password Brankas</label>
+                <div class="relative">
+                    <input type="password" id="lock-password-input" autocomplete="current-password" placeholder="Ketik password untuk membuka..." class="w-full rounded-xl border border-slate-300 pl-3.5 pr-10 py-2.5 text-sm font-medium outline-none focus:border-[#0d5da6] focus:ring-2 focus:ring-blue-100">
+                    <button type="button" onclick="togglePasswordInputVisibility('lock-password-input', this)" title="Tampilkan/Sembunyikan Password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                </div>
+            </div>
+            <div id="lock-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-semibold"></div>
+            <button type="submit" id="btn-lock-unlock" class="w-full py-2.5 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-extrabold cursor-pointer shadow-md transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-unlock-keyhole"></i> Buka Brankas Aplikasi
+            </button>
+            <div class="text-center pt-1">
+                <button type="button" onclick="toggleLockRecoveryMode(true)" class="text-[11px] font-bold text-[#0d5da6] hover:underline cursor-pointer">
+                    Lupa Password? Buka dengan Kode Pemulihan
+                </button>
+            </div>
+        </form>
+
+        <!-- Form Pemulihan Password via Recovery Key -->
+        <form id="lock-recovery-form" onsubmit="recoverSecurityVaultWithKey(event)" class="hidden space-y-3 text-xs">
+            <div class="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 p-3 text-[11px]">
+                Masukkan <strong>Kode Pemulihan 20 karakter</strong> yang Anda simpan saat mengaktifkan keamanan untuk membuat password baru tanpa menghapus data.
+            </div>
+            <div>
+                <label for="lock-recovery-input" class="block font-bold text-slate-700 mb-1">Kode Pemulihan (Recovery Key)</label>
+                <input type="text" id="lock-recovery-input" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono font-bold uppercase tracking-wider outline-none focus:border-amber-500">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div class="relative">
+                    <input type="password" id="lock-recovery-new-pw" autocomplete="new-password" placeholder="Password baru (min. 6)" class="w-full rounded-xl border border-slate-300 pl-3 pr-8 py-2 outline-none focus:border-[#0d5da6]">
+                    <button type="button" onclick="togglePasswordInputVisibility('lock-recovery-new-pw', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                </div>
+                <div class="relative">
+                    <input type="password" id="lock-recovery-new-pw2" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full rounded-xl border border-slate-300 pl-3 pr-8 py-2 outline-none focus:border-[#0d5da6]">
+                    <button type="button" onclick="togglePasswordInputVisibility('lock-recovery-new-pw2', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                </div>
+            </div>
+            <div id="lock-recovery-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-semibold"></div>
+            <div class="flex flex-col gap-2">
+                <button type="submit" id="btn-lock-recover" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer shadow-sm">
+                    <i class="fa-solid fa-key mr-1"></i> Pulihkan Akses &amp; Simpan Password Baru
+                </button>
+                <button type="button" onclick="toggleLockRecoveryMode(false)" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
+                    Kembali ke Login Password
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL PASSPHRASE BACKUP / RESTORE TERENKRIPSI & VERIFIKASI            -->
+<!-- ===================================================================== -->
+<div id="modal-sec-passphrase" class="no-print hidden fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+        <div class="bg-[#0d5da6] text-white px-4 py-3 flex items-center justify-between">
+            <h3 id="sec-pass-modal-title" class="font-bold text-sm flex items-center gap-2">
+                <i class="fa-solid fa-file-shield"></i> <span>Password File Backup</span>
+            </h3>
+            <button type="button" onclick="closeSecPassphraseModal()" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="submitSecPassphraseModal(event)" class="p-4 space-y-3 text-xs">
+            <p id="sec-pass-modal-desc" class="text-slate-600 leading-relaxed"></p>
+            <div>
+                <label for="sec-pass-modal-input" class="block font-bold text-slate-700 mb-1">Password</label>
+                <div class="relative">
+                    <input type="password" id="sec-pass-modal-input" autocomplete="off" placeholder="Masukkan password..." class="w-full rounded-xl border border-slate-300 pl-3 pr-9 py-2.5 outline-none focus:border-[#0d5da6]">
+                    <button type="button" onclick="togglePasswordInputVisibility('sec-pass-modal-input', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                </div>
+            </div>
+            <div id="sec-pass-modal-confirm-wrap" class="hidden">
+                <label for="sec-pass-modal-confirm" class="block font-bold text-slate-700 mb-1">Ulangi Password</label>
+                <div class="relative">
+                    <input type="password" id="sec-pass-modal-confirm" autocomplete="off" placeholder="Ketik ulang password..." class="w-full rounded-xl border border-slate-300 pl-3 pr-9 py-2.5 outline-none focus:border-[#0d5da6]">
+                    <button type="button" onclick="togglePasswordInputVisibility('sec-pass-modal-confirm', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                </div>
+            </div>
+            <div id="sec-pass-modal-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-semibold"></div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeSecPassphraseModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Batal</button>
+                <button type="submit" id="sec-pass-modal-submit" class="px-4 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer">Lanjutkan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL TAMBAH / KELOLA TAHUN ANGGARAN & KERTAS KERJA BOSP (ALA ARKAS)  -->
+<!-- ===================================================================== -->
+<div id="modal-fiscal-year" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+        <div class="bg-[#0d5da6] text-white px-4 py-3 flex items-center justify-between">
+            <h3 class="font-bold text-sm flex items-center gap-2">
+                <i class="fa-solid fa-folder-plus"></i> <span>Tambah / Atur Tahun Anggaran BOSP</span>
+            </h3>
+            <button type="button" onclick="closeModal('modal-fiscal-year')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form onsubmit="submitAddFiscalYearModal(event)" class="p-4 space-y-3 text-xs">
+            <p class="text-slate-600 leading-relaxed">Buat kantong Kertas Kerja / RKAS Tahun Anggaran baru (misal <strong>2027</strong> atau <strong>2028</strong>). Seluruh data Tahun <strong>2026</strong> tetap tersimpan utuh dan dapat dibuka kembali kapan saja.</p>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label for="inp-fy-year" class="block font-bold text-slate-700 mb-1">Tahun Anggaran</label>
+                    <input type="number" id="inp-fy-year" min="2024" max="2035" value="2027" required class="w-full rounded-xl border border-slate-300 px-3 py-2 font-extrabold text-slate-900 outline-none focus:border-[#0d5da6]">
+                </div>
+                <div>
+                    <label for="inp-fy-status" class="block font-bold text-slate-700 mb-1">Status Dokumen</label>
+                    <select id="inp-fy-status" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-slate-800 outline-none focus:border-[#0d5da6]">
+                        <option value="Draf">Draf (Kertas Kerja)</option>
+                        <option value="Sudah Disahkan">Sudah Disahkan (RKAS)</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label for="inp-fy-title" class="block font-bold text-slate-700 mb-1">Nama Dokumen / Kertas Kerja</label>
+                <input type="text" id="inp-fy-title" value="Kertas Kerja BOSP Reguler 2027" required class="w-full rounded-xl border border-slate-300 px-3 py-2 font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+            </div>
+            <div>
+                <label for="inp-fy-subtitle" class="block font-bold text-slate-700 mb-1">Keterangan Versi / Tenggat Pengesahan</label>
+                <input type="text" id="inp-fy-subtitle" value="Ajukan pengesahan sebelum 31 Des 2027" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-slate-700 outline-none focus:border-[#0d5da6]">
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeModal('modal-fiscal-year')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer"><i class="fa-solid fa-check mr-1"></i>Simpan &amp; Buka Tahun</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- MODAL KAMUS & MEMORI AUTO-LEARNING ATURAN KODE ARKAS (2026 - 2027+)   -->
+<!-- ===================================================================== -->
+<div id="modal-arkas-rules" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+        <div class="bg-indigo-700 text-white px-5 py-3.5 flex items-center justify-between">
+            <h3 class="font-bold text-sm flex items-center gap-2">
+                <i class="fa-solid fa-brain"></i> <span>Kamus &amp; Memori Pintar Aturan Kode ARKAS (2026–2027+)</span>
+            </h3>
+            <button type="button" onclick="closeModal('modal-arkas-rules')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs">
+            <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-indigo-950 leading-relaxed">
+                <strong>Cara Kerja Pintar (Zero-Miss 2027+):</strong> Setiap kali Anda mengubah kategori suatu BNU/baris di tabel Referensi BKU, aplikasi otomatis mempelajari kombinasi <strong>Kode Rekening + Kode Program + Kata Kunci Uraian</strong> dan menyimpannya di bawah ini agar saat upload BKU berikutnya tidak pernah salah penempatan.
+            </div>
+            <form onsubmit="saveNewArkasRuleFromModal(event)" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+                <div class="font-extrabold text-slate-800">Tambah Aturan Pemetaan Kode Baru (Misal Pembaruan ARKAS 2027)</div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Kode Rekening</label>
+                        <input type="text" id="inp-rule-rekening" placeholder="5.1.02.02.01.0029" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono outline-none focus:border-indigo-600">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Kode Program (Opsional)</label>
+                        <input type="text" id="inp-rule-program" placeholder="03.03.13." class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono outline-none focus:border-indigo-600">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Kata Kunci Uraian</label>
+                        <input type="text" id="inp-rule-keyword" placeholder="pemutakhiran data / pelatih" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 outline-none focus:border-indigo-600">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Modul Tujuan Otomatis</label>
+                        <select id="inp-rule-kategori" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-slate-800 outline-none focus:border-indigo-600">
+                            <option value="spj">SPJ Barang / Jasa / Modal</option>
+                            <option value="konsumsi">Konsumsi &amp; Rapat</option>
+                            <option value="honor">Honor Guru &amp; Tendik</option>
+                            <option value="tukang">Upah Tukang / Pekerja</option>
+                            <option value="ekskul">Honor Pembina Ekskul</option>
+                            <option value="kuota">Pulsa &amp; Kuota Internet</option>
+                            <option value="transpor">Transpor &amp; SPPD</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                    <input type="text" id="inp-rule-label" placeholder="Keterangan otomatis (opsional, misal: Pembayaran Honorarium Pembina Ekstrakurikuler)" class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 outline-none focus:border-indigo-600">
+                    <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer shrink-0">
+                        <i class="fa-solid fa-plus mr-1"></i>Simpan &amp; Terapkan Aturan
+                    </button>
+                </div>
+            </form>
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 text-[10px] font-extrabold uppercase">
+                            <th class="py-2 px-2.5">Kode Rekening</th>
+                            <th class="py-2 px-2.5">Program</th>
+                            <th class="py-2 px-2.5">Kata Kunci Uraian &amp; Keterangan</th>
+                            <th class="py-2 px-2.5 text-center">Modul Tujuan</th>
+                            <th class="py-2 px-2 text-center w-12">Hapus</th>
+                        </tr>
+                    </thead>
+                    <tbody id="arkas-rules-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+            <button type="button" onclick="closeModal('modal-arkas-rules')" class="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs cursor-pointer">Tutup</button>
+        </div>
+    </div>
+</div>

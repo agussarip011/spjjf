@@ -1,0 +1,323 @@
+<!-- ================================================================= -->
+<!-- MODUL 4: PROFIL SEKOLAH, KOP 2 LOGO & MASTER PEGAWAI              -->
+<!-- ================================================================= -->
+<section id="mod-profil" class="hidden space-y-5">
+    <div class="spj-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+                <h2 class="font-extrabold text-base text-slate-900"><i class="fa-solid fa-school text-[#107c41] mr-1.5"></i>Profil Sekolah &amp; Kop Surat Terpusat (2 Logo)</h2>
+                <p class="text-xs text-slate-500">Berlaku otomatis untuk seluruh dokumen cetak SPJ, Konsumsi Rapat, dan Honorarium.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 px-2.5 py-1.5 rounded-xl">
+                    <span class="font-semibold">KS Terdeteksi di Pegawai:</span>
+                    <span id="prof-auto-kepsek-badge" class="font-bold ml-1">-</span>
+                </div>
+                <button type="button" onclick="openResetConfirmModal()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset Default
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+            <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Kop Instansi (Baris 1 &amp; 2)</label>
+                    <textarea id="prof-instansi" rows="2" oninput="saveSchoolProfile()" class="w-full rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600"></textarea>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Nama Sekolah &amp; NPSN</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <input type="text" id="prof-sekolah" oninput="saveSchoolProfile()" class="col-span-2 rounded-xl border border-slate-300 p-2.5 font-bold outline-none focus:border-emerald-600">
+                        <input type="text" id="prof-npsn" oninput="saveSchoolProfile()" class="rounded-xl border border-slate-300 p-2.5 font-mono text-center outline-none focus:border-emerald-600" placeholder="NPSN">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Alamat Lengkap Sekolah</label>
+                    <input type="text" id="prof-alamat" oninput="saveSchoolProfile()" class="w-full rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">NPWP &amp; No. HP Sekolah (untuk SPJ / SP)</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="prof-npwp" oninput="saveSchoolProfile()" class="rounded-xl border border-slate-300 p-2.5 font-mono outline-none focus:border-emerald-600" placeholder="NPWP Satdik">
+                        <input type="text" id="prof-telp" oninput="saveSchoolProfile()" class="rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600" placeholder="No. HP">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Kecamatan &amp; Alamat Surat</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="prof-kecamatan" oninput="saveSchoolProfile()" class="rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600" placeholder="Kecamatan">
+                        <input type="text" id="prof-alamat-surat" oninput="saveSchoolProfile()" class="rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600" placeholder="Alamat Surat">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Kabupaten / Kota &amp; TA</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <input type="text" id="prof-kota" oninput="saveSchoolProfile()" class="col-span-2 rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600">
+                        <input type="text" id="prof-tahun" oninput="saveSchoolProfile()" class="rounded-xl border border-slate-300 p-2.5 font-bold text-center outline-none focus:border-emerald-600">
+                    </div>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block font-semibold text-slate-600 mb-1">Sumber Dana Default</label>
+                    <input type="text" id="prof-sumber-dana" oninput="saveSchoolProfile()" class="w-full rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600" placeholder="BOSP Reguler">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Nama Kepala Sekolah</label>
+                    <input type="text" id="prof-kepsek-nama" oninput="saveSchoolProfile()" class="w-full rounded-xl border border-slate-300 p-2.5 font-semibold outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">NIP Kepala Sekolah</label>
+                    <input type="text" id="prof-kepsek-nip" oninput="saveSchoolProfile()" class="w-full rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Nama Bendahara BOS (atau pilih cepat)</label>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="prof-bendahara-nama" oninput="saveSchoolProfile()" class="flex-1 rounded-xl border border-slate-300 p-2.5 font-semibold outline-none focus:border-emerald-600">
+                        <select id="prof-bendahara-pick" onchange="selectBendaharaFromEmployee(this.value)" title="Ambil cepat dari Master Pegawai" class="w-32 rounded-xl border border-slate-300 p-2 bg-slate-50 outline-none text-[11px]"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">NIP Bendahara BOS</label>
+                    <input type="text" id="prof-bendahara-nip" oninput="saveSchoolProfile()" class="w-full rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600">
+                </div>
+            </div>
+
+            <!-- Unggah 2 Logo Kop Surat + Slider Jarak Logo -->
+            <div class="lg:col-span-4 grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200 h-fit">
+                <div class="flex flex-col items-center text-center">
+                    <span class="font-bold text-slate-700 mb-1.5">Logo Kiri (Pemda)</span>
+                    <div id="prev-logo-kiri" class="w-20 h-20 rounded-xl border border-dashed border-slate-400 bg-white flex items-center justify-center text-[10px] text-slate-400 overflow-hidden mb-2 p-1">Kosong</div>
+                    <label class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer mb-1 w-full">
+                        Pilih Logo
+                        <input type="file" accept="image/*" onchange="handleLogoUpload('kiri', this)" class="hidden">
+                    </label>
+                    <button type="button" onclick="clearLogo('kiri')" class="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 w-full cursor-pointer">Hapus</button>
+                </div>
+                <div class="flex flex-col items-center text-center">
+                    <span class="font-bold text-slate-700 mb-1.5">Logo Kanan (Sekolah)</span>
+                    <div id="prev-logo-kanan" class="w-20 h-20 rounded-xl border border-dashed border-slate-400 bg-white flex items-center justify-center text-[10px] text-slate-400 overflow-hidden mb-2 p-1">Kosong</div>
+                    <label class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer mb-1 w-full">
+                        Pilih Logo
+                        <input type="file" accept="image/*" onchange="handleLogoUpload('kanan', this)" class="hidden">
+                    </label>
+                    <button type="button" onclick="clearLogo('kanan')" class="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 w-full cursor-pointer">Hapus</button>
+                </div>
+                <div class="col-span-2 pt-2 border-t border-slate-200">
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1">
+                        <span>Jarak Logo Kiri &amp; Kanan ke Teks</span>
+                        <span class="logo-offset-label text-[#107c41]">4%</span>
+                    </label>
+                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#107c41]">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>Melebar (Tepi)</span>
+                        <span>Mendekat ke Teks</span>
+                    </div>
+                </div>
+                <div class="col-span-2 text-[10px] text-slate-500 text-center">Logo otomatis dikompres agar penyimpanan browser tidak penuh.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Master Daftar Guru & Pegawai -->
+    <div class="spj-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-users text-purple-600 mr-1.5"></i>Master Daftar Guru &amp; Pegawai (Peserta Rapat &amp; Konsumsi)</h3>
+                <p class="text-xs text-slate-500">Centang kolom <strong>Hadir</strong> untuk mengikutsertakan pegawai di Daftar Hadir Kegiatan &amp; Bukti Penerima Konsumsi.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="openImportEmployeesModal()" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-import"></i> Impor Guru (Excel / Paste)
+                </button>
+                <button type="button" onclick="toggleAllEmployeesHadir(true)" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold cursor-pointer">
+                    Centang Semua
+                </button>
+                <button type="button" onclick="toggleAllEmployeesHadir(false)" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold cursor-pointer">
+                    Kosongkan
+                </button>
+                <button type="button" onclick="addEmployeeRow()" class="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-user-plus"></i> Tambah Pegawai
+                </button>
+            </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl spj-table-contain">
+            <table class="w-full excel-grid text-xs">
+                <thead>
+                    <tr class="bg-slate-100 text-slate-700 font-bold text-center">
+                        <th class="py-2 px-1.5 w-12">Hadir</th>
+                        <th class="py-2 px-1.5 w-10">No</th>
+                        <th class="py-2 px-2 text-left">Nama Lengkap &amp; Gelar</th>
+                        <th class="py-2 px-2 w-40">NIP / NUPTK</th>
+                        <th class="py-2 px-2 w-36">Jabatan</th>
+                        <th class="py-2 px-2 w-24">Gol. / Ruang</th>
+                        <th class="py-2 px-1.5 w-12">Hapus</th>
+                    </tr>
+                </thead>
+                <tbody id="employees-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Kartu Keamanan, Enkripsi Brankas (AES-256) & Mode Localhost -->
+    <div id="card-profil-security" class="spj-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+                <h3 class="font-extrabold text-base text-slate-900">
+                    <i class="fa-solid fa-shield-halved text-[#0d5da6] mr-1.5"></i>Keamanan, Enkripsi Brankas (AES-256) &amp; Mode Localhost
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    Lindungi seluruh data keuangan BOS &amp; pegawai di komputer ini dengan password dan enkripsi <strong>AES-256-GCM</strong>.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span id="sec-host-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold">
+                    <i class="fa-solid fa-globe"></i> Memeriksa host...
+                </span>
+                <span id="sec-vault-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold">
+                    <i class="fa-solid fa-lock-open"></i> Belum Diaktifkan
+                </span>
+            </div>
+        </div>
+
+        <!-- Notice Host / Migrasi file:/// -> http://localhost:5784/ -->
+        <div id="sec-host-notice" class="hidden rounded-xl border p-3.5 text-xs space-y-1"></div>
+
+        <!-- Panel 1: Saat Brankas Belum Diaktifkan -->
+        <div id="sec-setup-panel" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Password Baru (min. 6 karakter)</label>
+                    <div class="relative">
+                        <input type="password" id="sec-new-pw" autocomplete="new-password" placeholder="Buat password kuat..." class="w-full rounded-xl border border-slate-300 pl-3 pr-9 py-2.5 outline-none focus:border-[#0d5da6]">
+                        <button type="button" onclick="togglePasswordInputVisibility('sec-new-pw', this)" title="Tampilkan/Sembunyikan Password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Ulangi Password Baru</label>
+                    <div class="relative">
+                        <input type="password" id="sec-new-pw-confirm" autocomplete="new-password" placeholder="Ketik ulang password..." class="w-full rounded-xl border border-slate-300 pl-3 pr-9 py-2.5 outline-none focus:border-[#0d5da6]">
+                        <button type="button" onclick="togglePasswordInputVisibility('sec-new-pw-confirm', this)" title="Tampilkan/Sembunyikan Password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Kunci Otomatis Saat Diam (Auto-Lock)</label>
+                    <select id="sec-setup-autolock" class="w-full rounded-xl border border-slate-300 p-2.5 bg-white outline-none focus:border-[#0d5da6]">
+                        <option value="0">Nonaktif (Kunci Manual)</option>
+                        <option value="5">5 Menit Tidak Aktif</option>
+                        <option value="10">10 Menit Tidak Aktif</option>
+                        <option value="15" selected>15 Menit Tidak Aktif (Disarankan)</option>
+                        <option value="30">30 Menit Tidak Aktif</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p class="text-[11px] text-slate-500 max-w-2xl">
+                    Password tidak pernah disimpan polos. Saat diaktifkan, aplikasi akan membuat <strong>Kode Pemulihan 20 karakter</strong> untuk berjaga-jaga jika lupa password.
+                </p>
+                <button type="button" onclick="enableSecurityVault()" class="px-4 py-2.5 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm transition">
+                    <i class="fa-solid fa-lock"></i> Aktifkan Password &amp; Enkripsi AES-256
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel 2: Saat Brankas Aktif -->
+        <div id="sec-active-panel" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="lockSecurityVault(true)" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                        <i class="fa-solid fa-lock"></i> Kunci Aplikasi Sekarang
+                    </button>
+                    <button type="button" onclick="openEncryptedBackupModal()" class="px-3.5 py-2 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                        <i class="fa-solid fa-file-shield"></i> Backup JSON Terenkripsi
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="sec-active-autolock" class="font-semibold text-slate-700">Auto-Lock:</label>
+                    <select id="sec-active-autolock" onchange="updateSecurityAutoLock(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+                        <option value="0">Nonaktif</option>
+                        <option value="5">5 Menit</option>
+                        <option value="10">10 Menit</option>
+                        <option value="15">15 Menit</option>
+                        <option value="30">30 Menit</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+                <!-- Ubah Password -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+                    <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-key text-[#0d5da6]"></i> Ubah Password Brankas
+                    </div>
+                    <div class="relative">
+                        <input type="password" id="sec-old-pw" autocomplete="current-password" placeholder="Password saat ini..." class="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-9 py-2 outline-none focus:border-[#0d5da6]">
+                        <button type="button" onclick="togglePasswordInputVisibility('sec-old-pw', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div class="relative">
+                            <input type="password" id="sec-change-pw" autocomplete="new-password" placeholder="Password baru (min. 6)" class="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-8 py-2 outline-none focus:border-[#0d5da6]">
+                            <button type="button" onclick="togglePasswordInputVisibility('sec-change-pw', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                        </div>
+                        <div class="relative">
+                            <input type="password" id="sec-change-pw-confirm" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-8 py-2 outline-none focus:border-[#0d5da6]">
+                            <button type="button" onclick="togglePasswordInputVisibility('sec-change-pw-confirm', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                        </div>
+                    </div>
+                    <button type="button" onclick="changeSecurityPassword()" class="px-3.5 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i> Simpan Password Baru
+                    </button>
+                </div>
+
+                <!-- Kode Pemulihan & Nonaktifkan -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-life-ring text-indigo-600"></i> Pemulihan &amp; Nonaktifkan
+                        </div>
+                        <button type="button" onclick="regenerateRecoveryKey()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer inline-flex items-center gap-1">
+                            <i class="fa-solid fa-rotate"></i> Buat Ulang Kode Pemulihan
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">
+                        Untuk menonaktifkan enkripsi &amp; kunci password, masukkan password aktif Anda lalu klik tombol di bawah.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative flex-1 min-w-[180px]">
+                            <input type="password" id="sec-disable-pw" autocomplete="current-password" placeholder="Konfirmasi password aktif..." class="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-9 py-2 outline-none focus:border-rose-500">
+                            <button type="button" onclick="togglePasswordInputVisibility('sec-disable-pw', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                        </div>
+                        <button type="button" onclick="disableSecurityVault()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-unlock-keyhole"></i> Nonaktifkan Keamanan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kotak Kode Pemulihan (Recovery Key) -->
+        <div id="sec-recovery-display" class="hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-key"></i>
+                    </div>
+                    <div>
+                        <div class="font-extrabold text-amber-950 text-sm">CATAT KODE PEMULIHAN (RECOVERY KEY) INI!</div>
+                        <p class="text-amber-900 mt-0.5">
+                            Kode ini hanya ditampilkan <strong>sekali</strong>. Simpan di kertas atau HP Anda untuk membuka brankas jika lupa password.
+                        </p>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('sec-recovery-display').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-300 text-amber-950 font-bold cursor-pointer">
+                    Tutup
+                </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 bg-white border border-amber-300 rounded-xl p-3">
+                <code id="sec-recovery-code-text" class="font-mono text-sm sm:text-base font-extrabold tracking-widest text-slate-900 select-all flex-1">XXXX-XXXX-XXXX-XXXX-XXXX</code>
+                <button type="button" onclick="copyRecoveryKeyToClipboard()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-copy"></i> Salin Kode
+                </button>
+            </div>
+        </div>
+    </div>
+</section>

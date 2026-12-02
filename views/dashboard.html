@@ -1,0 +1,410 @@
+<!-- ================================================================= -->
+<!-- MODUL 0: DASHBOARD UTAMA EKSEKUTIF (DESAIN FIGMA MODERN + PINTAR) -->
+<!-- ================================================================= -->
+<section id="mod-dashboard" class="space-y-5">
+    <!-- BLOK 1: HERO BANNER BIRU ROYAL + INDIKATOR KESEHATAN PINTAR + 4 KARTU MINI KACA -->
+    <div style="--stagger:0" class="spj-motion-enter relative overflow-hidden bg-gradient-to-br from-[#0a4d8c] via-[#0d5da6] to-[#083666] rounded-[22px] p-5 sm:p-6 text-white shadow-[0_14px_34px_-10px_rgba(7,52,99,0.42)] border border-white/10">
+        <!-- Aksen Cahaya Arsitektural Halus -->
+        <div aria-hidden="true" class="pointer-events-none absolute -top-24 -right-20 w-80 h-80 rounded-full bg-sky-400/15 blur-3xl"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-emerald-400/10 blur-3xl"></div>
+
+        <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold tracking-wider text-[#bae6fd] uppercase">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/12 border border-white/15">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        <span>RKAS BOSP REGULER &bull; <span id="hero-school-title">SD NEGERI CIPTAGUMATI</span></span>
+                    </span>
+                    <span id="hero-today-date" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-950/25 border border-white/15 text-[10.5px] font-semibold text-sky-100 normal-case">-</span>
+                </div>
+                <h1 class="text-lg sm:text-[22px] font-extrabold tracking-tight text-white mt-2">
+                    Kendali Pintar Realisasi BKU, Pajak &amp; SPJ ARKAS Terpadu
+                </h1>
+                <p id="hero-school-subtitle" class="text-xs text-[#e0f2fe]/90 mt-1 max-w-2xl leading-relaxed">
+                    Pusat kendali otomatis BKU ARKAS, 5 Dokumen SPJ BOS, Konsumsi Rapat, Honorarium &amp; Upah Tukang, Buku Pembantu Kas, serta Transpor SPPD.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" onclick="switchMainModule('spj'); switchSpjTab('import');" class="px-4 py-2.5 rounded-xl bg-white hover:bg-sky-50 text-[#0d5da6] text-xs font-extrabold cursor-pointer inline-flex items-center gap-2 shadow-md active:scale-[0.98] transition">
+                    <i class="fa-solid fa-cloud-arrow-up"></i><span>Impor BKU ARKAS</span>
+                </button>
+                <button type="button" onclick="switchMainModule('pendukung'); switchPendukungSheet('audit');" class="px-3.5 py-2.5 rounded-xl bg-white/[0.15] hover:bg-white/25 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 border border-white/25 backdrop-blur-xs active:scale-[0.98] transition">
+                    <i class="fa-solid fa-clipboard-check text-emerald-300"></i><span>Audit BNU</span>
+                </button>
+                <button type="button" onclick="exportAllBackupJson()" title="Unduh Cadangan Backup JSON" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 border border-white/20 transition">
+                    <i class="fa-solid fa-download"></i><span class="hidden sm:inline">Backup</span>
+                </button>
+                <label title="Pulihkan dari File Backup JSON" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 border border-white/20 transition">
+                    <i class="fa-solid fa-upload"></i><span class="hidden sm:inline">Restore</span>
+                    <input type="file" accept=".json,application/json" onchange="importAllBackupJson(this)" class="hidden">
+                </label>
+                <button type="button" onclick="openResetConfirmModal()" title="Reset Data ke Pengaturan Awal" class="min-w-9 min-h-9 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-rose-500/40 text-white text-xs cursor-pointer inline-flex items-center justify-center border border-white/20 transition">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bar Indikator Kesiapan & Rekonsiliasi Pintar -->
+        <div class="relative mt-4 pt-3.5 border-t border-white/12 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="switchMainModule('pendukung'); switchPendukungSheet('buku');" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-400/15 hover:bg-emerald-400/25 border border-emerald-300/30 text-emerald-100 font-semibold cursor-pointer transition">
+                    <i class="fa-solid fa-scale-balanced text-emerald-300"></i>
+                    <span id="hero-health-kas">Kas &amp; BA Pemeriksaan: Klop</span>
+                </button>
+                <button type="button" onclick="switchMainModule('pendukung'); switchPendukungSheet('pajak');" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 border border-white/15 text-sky-100 font-semibold cursor-pointer transition">
+                    <i class="fa-solid fa-percent text-amber-300"></i>
+                    <span id="hero-health-pajak">Pajak &amp; NTPN Tersinkron</span>
+                </button>
+                <button type="button" onclick="handleHeaderMonthPillClick()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 border border-white/15 text-sky-100 font-semibold cursor-pointer transition">
+                    <i class="fa-regular fa-calendar-check text-sky-300"></i>
+                    <span id="hero-health-filter">Cakupan: Semua Bulan</span>
+                </button>
+            </div>
+            <button type="button" onclick="openSmartCommandPalette()" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/25 hover:bg-slate-950/40 border border-white/15 text-sky-100 font-semibold cursor-pointer transition">
+                <i class="fa-solid fa-magnifying-glass text-[10px] text-sky-300"></i>
+                <span>Cari Cepat BNU / Dokumen</span>
+                <kbd class="px-1.5 py-0.2 rounded bg-white/15 font-mono text-[10px] text-white">Ctrl K</kbd>
+            </button>
+        </div>
+
+        <!-- 4 Kartu Mini Kaca di Dalam Hero -->
+        <div class="relative grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-4">
+            <button type="button" onclick="switchMainModule('spj')" class="group text-left bg-white/[0.12] hover:bg-white/[0.19] backdrop-blur-xs border border-white/20 rounded-2xl px-4 py-3.5 transition cursor-pointer">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-[#bae6fd] font-semibold">
+                    <span class="inline-flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center text-white"><i class="fa-solid fa-file-invoice-dollar"></i></span><span>SPJ Barang &amp; Jasa</span></span>
+                    <i class="fa-solid fa-arrow-right text-[10px] opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                </div>
+                <div id="hero-spj-val" class="text-base sm:text-lg font-extrabold text-white mt-2 tabular-nums truncate">Rp 0</div>
+                <div id="hero-spj-sub" class="text-[10.5px] text-[#e0f2fe]/85 mt-0.5 truncate">0 Transaksi tersimpan</div>
+            </button>
+            <button type="button" onclick="switchMainModule('konsumsi')" class="group text-left bg-white/[0.12] hover:bg-white/[0.19] backdrop-blur-xs border border-white/20 rounded-2xl px-4 py-3.5 transition cursor-pointer">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-[#bae6fd] font-semibold">
+                    <span class="inline-flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-emerald-400/25 flex items-center justify-center text-emerald-200"><i class="fa-solid fa-utensils"></i></span><span>Konsumsi &amp; Rapat</span></span>
+                    <i class="fa-solid fa-arrow-right text-[10px] opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                </div>
+                <div id="hero-kons-val" class="text-base sm:text-lg font-extrabold text-white mt-2 tabular-nums truncate">Rp 0</div>
+                <div id="hero-kons-sub" class="text-[10.5px] text-[#e0f2fe]/85 mt-0.5 truncate">0 Baris &bull; 0 Notulen</div>
+            </button>
+            <button type="button" onclick="switchMainModule('honor')" class="group text-left bg-white/[0.12] hover:bg-white/[0.19] backdrop-blur-xs border border-white/20 rounded-2xl px-4 py-3.5 transition cursor-pointer">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-[#bae6fd] font-semibold">
+                    <span class="inline-flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-amber-400/25 flex items-center justify-center text-amber-200"><i class="fa-solid fa-money-check-dollar"></i></span><span>Honor, Tukang &amp; Ekskul</span></span>
+                    <i class="fa-solid fa-arrow-right text-[10px] opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                </div>
+                <div id="hero-honor-val" class="text-base sm:text-lg font-extrabold text-white mt-2 tabular-nums truncate">Rp 0</div>
+                <div id="hero-honor-sub" class="text-[10.5px] text-[#e0f2fe]/85 mt-0.5 truncate">0 Honor &bull; 0 Tukang</div>
+            </button>
+            <button type="button" onclick="switchMainModule('transpor')" class="group text-left bg-white/[0.12] hover:bg-white/[0.19] backdrop-blur-xs border border-white/20 rounded-2xl px-4 py-3.5 transition cursor-pointer">
+                <div class="flex items-center justify-between gap-2 text-[11px] text-[#bae6fd] font-semibold">
+                    <span class="inline-flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-sky-400/25 flex items-center justify-center text-sky-100"><i class="fa-solid fa-route"></i></span><span>Transpor &amp; SPPD</span></span>
+                    <i class="fa-solid fa-arrow-right text-[10px] opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                </div>
+                <div id="hero-transpor-val" class="text-base sm:text-lg font-extrabold text-white mt-2 tabular-nums truncate">Rp 0</div>
+                <div id="hero-transpor-sub" class="text-[10.5px] text-[#e0f2fe]/85 mt-0.5 truncate">0 Perjalanan dinas</div>
+            </button>
+        </div>
+    </div>
+
+    <!-- BLOK 2: 4 KARTU KPI PUTIH INTERAKTIF DENGAN PROGRESS BAR (FIGMA KPI METRIC CARD) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <!-- KPI 1: SPJ BOS -->
+        <article style="--stagger:1" onclick="switchMainModule('spj'); switchSpjTab('transaksi');" class="spj-card spj-card-interactive spj-motion-enter p-4 sm:p-[18px] flex flex-col justify-between gap-3 cursor-pointer">
+            <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-xl bg-[#eff6ff] border border-blue-100 text-[#0d5da6] flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                    <span class="text-xs font-bold text-[#334155] truncate">SPJ Barang &amp; Jasa</span>
+                </div>
+                <span id="kpi-spj-badge" class="px-2.5 py-0.5 rounded-full bg-[#eff6ff] text-[#0d5da6] text-[10px] font-extrabold shrink-0">0% Porsi</span>
+            </header>
+            <div>
+                <div id="stat-spj-total" class="text-xl font-extrabold text-[#0f172a] tabular-nums tracking-tight truncate">Rp 0</div>
+                <div class="text-[11px] text-[#64748b] mt-0.5 flex items-center justify-between">
+                    <span id="stat-spj-count">0 Transaksi</span>
+                    <span id="kpi-spj-pct" class="font-bold text-[#0d5da6] tabular-nums">0%</span>
+                </div>
+            </div>
+            <div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="kpi-spj-bar" class="h-full bg-gradient-to-r from-[#0d5da6] to-[#2c82f6] rounded-full transition-all duration-500" style="width:0%"></div>
+                </div>
+                <div id="kpi-spj-foot" class="text-[11px] font-medium text-[#64748b] mt-2 truncate">SP, BAST, SHP, Foto &amp; Model A2</div>
+            </div>
+        </article>
+
+        <!-- KPI 2: Konsumsi & Rapat -->
+        <article style="--stagger:2" onclick="switchMainModule('konsumsi')" class="spj-card spj-card-interactive spj-motion-enter p-4 sm:p-[18px] flex flex-col justify-between gap-3 cursor-pointer">
+            <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-xl bg-[#ecfdf5] border border-emerald-100 text-[#107c41] flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-utensils"></i></span>
+                    <span class="text-xs font-bold text-[#334155] truncate">Konsumsi &amp; Rapat</span>
+                </div>
+                <span id="kpi-kons-badge" class="px-2.5 py-0.5 rounded-full bg-[#ecfdf5] text-[#107c41] text-[10px] font-extrabold shrink-0">0% Porsi</span>
+            </header>
+            <div>
+                <div id="stat-konsumsi-count" class="text-xl font-extrabold text-[#0f172a] tabular-nums tracking-tight truncate">0 Baris</div>
+                <div class="text-[11px] text-[#64748b] mt-0.5 flex items-center justify-between">
+                    <span id="stat-konsumsi-total">0 Notulen Aktif</span>
+                    <span id="kpi-kons-pct" class="font-bold text-[#107c41] tabular-nums">0%</span>
+                </div>
+            </div>
+            <div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="kpi-kons-bar" class="h-full bg-gradient-to-r from-[#107c41] to-emerald-500 rounded-full transition-all duration-500" style="width:0%"></div>
+                </div>
+                <div id="kpi-kons-foot" class="text-[11px] font-medium text-[#64748b] mt-2 truncate">Total: Rp 0</div>
+            </div>
+        </article>
+
+        <!-- KPI 3: Honorarium & Upah Tukang -->
+        <article style="--stagger:3" onclick="switchMainModule('honor')" class="spj-card spj-card-interactive spj-motion-enter p-4 sm:p-[18px] flex flex-col justify-between gap-3 cursor-pointer">
+            <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-xl bg-[#fffbeb] border border-amber-100 text-[#d97706] flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-money-check-dollar"></i></span>
+                    <span class="text-xs font-bold text-[#334155] truncate">Honor, Tukang &amp; Ekskul</span>
+                </div>
+                <span id="kpi-honor-badge" class="px-2.5 py-0.5 rounded-full bg-[#fffbeb] text-[#d97706] text-[10px] font-extrabold shrink-0">0% Porsi</span>
+            </header>
+            <div>
+                <div id="stat-honor-periods" class="text-base sm:text-lg font-extrabold text-[#0f172a] tabular-nums tracking-tight truncate">0 Honor / 0 Tukang</div>
+                <div class="text-[11px] text-[#64748b] mt-0.5 flex items-center justify-between gap-2">
+                    <span id="stat-honor-netto" class="truncate">Rp 0</span>
+                    <span id="kpi-honor-pct" class="font-bold text-[#d97706] tabular-nums shrink-0">0%</span>
+                </div>
+            </div>
+            <div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="kpi-honor-bar" class="h-full bg-gradient-to-r from-[#d97706] to-amber-400 rounded-full transition-all duration-500" style="width:0%"></div>
+                </div>
+                <div id="kpi-honor-foot" class="text-[11px] font-medium text-[#64748b] mt-2 truncate">Guru, Tukang, Ekskul &amp; Kuota</div>
+            </div>
+        </article>
+
+        <!-- KPI 4: Transpor SPPD & Master Pegawai -->
+        <article style="--stagger:4" onclick="switchMainModule('transpor')" class="spj-card spj-card-interactive spj-motion-enter p-4 sm:p-[18px] flex flex-col justify-between gap-3 cursor-pointer">
+            <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-xl bg-sky-50 border border-sky-100 text-sky-700 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-route"></i></span>
+                    <span class="text-xs font-bold text-[#334155] truncate">Transpor &amp; Pajak BOSP</span>
+                </div>
+                <span id="kpi-transpor-badge" class="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-extrabold shrink-0">0 Paket</span>
+            </header>
+            <div>
+                <div id="kpi-transpor-total" class="text-xl font-extrabold text-[#0f172a] tabular-nums tracking-tight truncate">Rp 0</div>
+                <div class="text-[11px] text-[#64748b] mt-0.5 flex items-center justify-between gap-2">
+                    <span class="truncate"><span id="stat-pegawai-count">0 Pegawai</span> &bull; <span id="stat-pegawai-hadir">0 Aktif</span></span>
+                    <span id="kpi-transpor-pct" class="font-bold text-[#2c82f6] tabular-nums shrink-0">0%</span>
+                </div>
+            </div>
+            <div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="kpi-transpor-bar" class="h-full bg-gradient-to-r from-[#2c82f6] to-sky-400 rounded-full transition-all duration-500" style="width:0%"></div>
+                </div>
+                <div class="text-[11px] font-medium text-[#64748b] mt-2 truncate"><span id="stat-draft-count">0 Baris</span> &bull; <span id="stat-vendor-count">0 Toko/CV</span></div>
+            </div>
+        </article>
+    </div>
+
+    <!-- BLOK 3: ANALITIK REALISASI BKU (KIRI) & AKTIVITAS TERBARU (KANAN) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <!-- Grafik Batang Analitik -->
+        <article style="--stagger:5" class="xl:col-span-8 spj-card spj-motion-enter p-5 flex flex-col justify-between">
+            <div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm sm:text-[15px] font-extrabold text-[#0f172a] tracking-tight">Analitik Realisasi BKU</h3>
+                        <p class="text-[11px] text-[#64748b] mt-0.5">Klik batang bulan untuk menyaring langsung ke rincian bulan tersebut</p>
+                    </div>
+                    <div class="inline-flex items-center p-1 rounded-xl bg-slate-100/90 border border-slate-200/80 gap-1">
+                        <button type="button" id="dash-chart-tab-bulan" onclick="setDashboardChartMode('bulan')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#0d5da6] text-white shadow-2xs cursor-pointer transition">Per Bulan</button>
+                        <button type="button" id="dash-chart-tab-kategori" onclick="setDashboardChartMode('kategori')" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-[#475569] hover:text-[#0f172a] cursor-pointer transition">Per Kategori</button>
+                    </div>
+                </div>
+
+                <!-- Grafik Kolom Bulanan / Batang Kategori -->
+                <div id="dash-analytics-bars" class="my-4"></div>
+            </div>
+
+            <!-- 4 Kotak Ringkasan Metrik -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3.5 border-t border-slate-100">
+                <div class="rounded-xl bg-[#eff6ff]/80 border border-blue-100 px-3 py-2.5 text-center">
+                    <div class="text-[10.5px] text-[#0d5da6] font-bold mb-0.5"><i class="fa-solid fa-wallet mr-1"></i>Total BKU</div>
+                    <div id="dash-sum-total-bku" class="text-xs sm:text-sm font-extrabold text-[#0f172a] tabular-nums truncate">Rp 0</div>
+                    <div class="text-[10px] text-[#64748b]">Total Belanja Murni</div>
+                </div>
+                <div class="rounded-xl bg-[#ecfdf5]/80 border border-emerald-100 px-3 py-2.5 text-center">
+                    <div class="text-[10.5px] text-[#107c41] font-bold mb-0.5"><i class="fa-solid fa-calendar-days mr-1"></i>Arsip</div>
+                    <div id="dash-sum-months" class="text-xs sm:text-sm font-extrabold text-[#0f172a] tabular-nums truncate">0 Bulan</div>
+                    <div class="text-[10px] text-[#64748b]">Bulan Tersimpan</div>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5 text-center">
+                    <div class="text-[10.5px] text-[#475569] font-bold mb-0.5"><i class="fa-solid fa-chart-line mr-1"></i>Rata-rata</div>
+                    <div id="dash-sum-avg" class="text-xs sm:text-sm font-extrabold text-[#0f172a] tabular-nums truncate">Rp 0</div>
+                    <div class="text-[10px] text-[#64748b]">Rata-rata / Bulan</div>
+                </div>
+                <div class="rounded-xl bg-[#fffbeb]/90 border border-amber-100 px-3 py-2.5 text-center">
+                    <div class="text-[10.5px] text-[#d97706] font-bold mb-0.5"><i class="fa-solid fa-layer-group mr-1"></i>Dokumen</div>
+                    <div id="dash-sum-docs" class="text-xs sm:text-sm font-extrabold text-[#0f172a] tabular-nums truncate">0 Paket</div>
+                    <div class="text-[10px] text-[#64748b]">Total Paket SPJ</div>
+                </div>
+            </div>
+        </article>
+
+        <!-- Aktivitas BKU Terbaru -->
+        <article style="--stagger:6" class="xl:col-span-4 spj-card spj-motion-enter p-5 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between gap-2 mb-3.5">
+                    <div>
+                        <h3 class="text-sm sm:text-[15px] font-extrabold text-[#0f172a] tracking-tight">Aktivitas BKU Terbaru</h3>
+                        <p class="text-[11px] text-[#64748b] mt-0.5">Bukti BNU &amp; dokumen SPJ terkini</p>
+                    </div>
+                    <button type="button" onclick="switchMainModule('spj'); switchSpjTab('transaksi');" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-[#0d5da6] cursor-pointer shrink-0 transition">
+                        Semua &rarr;
+                    </button>
+                </div>
+                <div id="dash-live-activity" class="space-y-2.5"></div>
+            </div>
+            <div class="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#64748b]">
+                <span><i class="fa-solid fa-circle-check text-[#107c41] mr-1"></i>Sinkron otomatis lintas modul</span>
+                <button type="button" onclick="switchMainModule('pendukung'); switchPendukungSheet('buku');" class="font-bold text-[#0d5da6] hover:underline cursor-pointer">Buku Kas &rsaquo;</button>
+            </div>
+        </article>
+    </div>
+
+    <!-- BLOK 4: AKSI CEPAT OPERATOR 2x2 (KIRI) & KATEGORI PENGELUARAN TERBESAR (KANAN) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <!-- Aksi Cepat 2x2 -->
+        <article style="--stagger:6" class="xl:col-span-7 spj-card spj-motion-enter p-5 flex flex-col justify-between">
+            <div class="mb-3.5 flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm sm:text-[15px] font-extrabold text-[#0f172a] tracking-tight">Aksi Cepat Operator BOSP</h3>
+                    <p class="text-[11px] text-[#64748b] mt-0.5">Pintasan kerja utama pengelolaan SPJ BOS &amp; Penutupan Kas</p>
+                </div>
+                <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">4 Modul Inti</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="switchMainModule('spj')" class="rounded-2xl p-4 bg-gradient-to-br from-slate-50 to-white hover:from-[#eff6ff] hover:to-white border border-slate-200/90 hover:border-[#2c82f6]/50 text-left cursor-pointer transition flex items-start gap-3.5 group shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-[#eff6ff] group-hover:bg-[#0d5da6] text-[#0d5da6] group-hover:text-white flex items-center justify-center text-sm shrink-0 transition"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold tracking-wider uppercase text-[#0d5da6]">MODUL 1 &bull; IMPOR &amp; SPJ</span>
+                            <i class="fa-solid fa-arrow-right text-[11px] text-slate-400 group-hover:text-[#0d5da6] group-hover:translate-x-0.5 transition"></i>
+                        </div>
+                        <div class="text-[13px] font-extrabold text-[#0f172a] mt-0.5">Import BKU &amp; Cetak 5 SPJ</div>
+                        <div class="text-[11px] text-[#64748b] mt-0.5">Pindai PDF/Excel ARKAS &amp; cetak paket SPJ</div>
+                    </div>
+                </button>
+                <button type="button" onclick="switchMainModule('konsumsi')" class="rounded-2xl p-4 bg-gradient-to-br from-slate-50 to-white hover:from-[#ecfdf5] hover:to-white border border-slate-200/90 hover:border-[#107c41]/45 text-left cursor-pointer transition flex items-start gap-3.5 group shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-[#ecfdf5] group-hover:bg-[#107c41] text-[#107c41] group-hover:text-white flex items-center justify-center text-sm shrink-0 transition"><i class="fa-solid fa-utensils"></i></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold tracking-wider uppercase text-[#107c41]">MODUL 2 &bull; RAPAT SEKOLAH</span>
+                            <i class="fa-solid fa-arrow-right text-[11px] text-slate-400 group-hover:text-[#107c41] group-hover:translate-x-0.5 transition"></i>
+                        </div>
+                        <div class="text-[13px] font-extrabold text-[#0f172a] mt-0.5">Konsumsi, Notulen &amp; Foto 4-Grid</div>
+                        <div class="text-[11px] text-[#64748b] mt-0.5">Daftar hadir, resume otomatis &amp; dokumentasi</div>
+                    </div>
+                </button>
+                <button type="button" onclick="switchMainModule('honor')" class="rounded-2xl p-4 bg-gradient-to-br from-slate-50 to-white hover:from-[#fffbeb] hover:to-white border border-slate-200/90 hover:border-[#d97706]/45 text-left cursor-pointer transition flex items-start gap-3.5 group shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-[#fffbeb] group-hover:bg-[#d97706] text-[#d97706] group-hover:text-white flex items-center justify-center text-sm shrink-0 transition"><i class="fa-solid fa-money-check-dollar"></i></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold tracking-wider uppercase text-[#d97706]">MODUL 3 &bull; HONOR &amp; TUKANG</span>
+                            <i class="fa-solid fa-arrow-right text-[11px] text-slate-400 group-hover:text-[#d97706] group-hover:translate-x-0.5 transition"></i>
+                        </div>
+                        <div class="text-[13px] font-extrabold text-[#0f172a] mt-0.5">Honor, Tukang, Ekskul &amp; Kuota</div>
+                        <div class="text-[11px] text-[#64748b] mt-0.5">Daftar penerimaan, HOK, jadwal &amp; kwitansi</div>
+                    </div>
+                </button>
+                <button type="button" onclick="switchMainModule('pendukung')" class="rounded-2xl p-4 bg-gradient-to-br from-slate-50 to-white hover:from-indigo-50/70 hover:to-white border border-slate-200/90 hover:border-indigo-400/50 text-left cursor-pointer transition flex items-start gap-3.5 group shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-indigo-50 group-hover:bg-indigo-600 text-indigo-700 group-hover:text-white flex items-center justify-center text-sm shrink-0 transition"><i class="fa-solid fa-scale-balanced"></i></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold tracking-wider uppercase text-indigo-700">DATA PENDUKUNG &amp; KAS</span>
+                            <i class="fa-solid fa-arrow-right text-[11px] text-slate-400 group-hover:text-indigo-700 group-hover:translate-x-0.5 transition"></i>
+                        </div>
+                        <div class="text-[13px] font-extrabold text-[#0f172a] mt-0.5">Rekap Pajak, Buku Kas &amp; Audit BNU</div>
+                        <div class="text-[11px] text-[#64748b] mt-0.5">NTPN 2 arah, Realisasi 8 Standar &amp; BA Kas</div>
+                    </div>
+                </button>
+            </div>
+        </article>
+
+        <!-- Peringkat Kategori Terbesar -->
+        <article style="--stagger:7" class="xl:col-span-5 spj-card spj-motion-enter p-5 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between gap-2 mb-3.5">
+                    <div>
+                        <h3 class="text-sm sm:text-[15px] font-extrabold text-[#0f172a] tracking-tight">Kategori Pengeluaran Terbesar</h3>
+                        <p class="text-[11px] text-[#64748b] mt-0.5">Peringkat realisasi per kelompok belanja utama</p>
+                    </div>
+                    <button type="button" onclick="switchMainModule('spj'); switchSpjTab('komponen');" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-[11px] font-bold text-[#0d5da6] cursor-pointer transition">12 Komponen &rsaquo;</button>
+                </div>
+                <div id="dash-top-ranking" class="space-y-2.5"></div>
+            </div>
+        </article>
+    </div>
+
+    <!-- BLOK 5: TINDAK LANJUT & KELENGKAPAN SPJ (3 KARTU PASTEL MODERN) -->
+    <article style="--stagger:8" class="spj-card spj-motion-enter p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+                <h3 class="text-sm sm:text-[15px] font-extrabold text-[#0f172a] tracking-tight">Tindak Lanjut &amp; Kelengkapan SPJ</h3>
+                <p class="text-[11px] text-[#64748b] mt-0.5">Alur kerja terarah dari pindai BKU hingga pencetakan dokumen resmi</p>
+            </div>
+            <span id="dash-pending-total" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ecfdf5] text-[#107c41] border border-emerald-200 text-[11px] font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#107c41]"></span>0 Item Aktif
+            </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <!-- Kartu Pastel 1: Amber -->
+            <div class="rounded-2xl bg-gradient-to-br from-[#fffbeb] to-white border border-amber-200/80 p-4 flex flex-col justify-between shadow-2xs">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <span class="inline-flex items-center gap-2 text-xs font-extrabold text-[#b45309]">
+                            <span class="w-7 h-7 rounded-lg bg-amber-100 text-[#d97706] flex items-center justify-center"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+                            <span>1. Import &amp; Distribusi BKU</span>
+                        </span>
+                        <span id="dash-pend-bku" class="min-w-[28px] px-2 py-0.5 rounded-full bg-[#d97706] text-white text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums">0</span>
+                    </div>
+                    <p class="text-xs text-[#475569] leading-relaxed">Pindai file PDF/Excel ARKAS lalu sebar otomatis 1-klik ke SPJ, Konsumsi, Honor &amp; SPPD.</p>
+                </div>
+                <button type="button" onclick="switchMainModule('spj'); switchSpjTab('import');" class="mt-3.5 w-full py-2 rounded-xl bg-[#d97706] hover:bg-amber-700 text-white text-xs font-bold cursor-pointer shadow-2xs transition">
+                    Buka Import BKU &rsaquo;
+                </button>
+            </div>
+
+            <!-- Kartu Pastel 2: Brand Soft Blue -->
+            <div class="rounded-2xl bg-gradient-to-br from-[#eff6ff] to-white border border-blue-200/80 p-4 flex flex-col justify-between shadow-2xs">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <span class="inline-flex items-center gap-2 text-xs font-extrabold text-[#0d5da6]">
+                            <span class="w-7 h-7 rounded-lg bg-blue-100 text-[#0d5da6] flex items-center justify-center"><i class="fa-solid fa-print"></i></span>
+                            <span>2. Transaksi &amp; Cetak 5 SPJ</span>
+                        </span>
+                        <span id="dash-pend-spj" class="min-w-[28px] px-2 py-0.5 rounded-full bg-[#0d5da6] text-white text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums">0</span>
+                    </div>
+                    <p class="text-xs text-[#475569] leading-relaxed">Lengkapi Data Utama, unggah Lampiran Foto proporsional, lalu cetak Kwitansi, Model A2, Nota, BAST &amp; SHP.</p>
+                </div>
+                <button type="button" onclick="switchMainModule('spj'); switchSpjTab('transaksi');" class="mt-3.5 w-full py-2 rounded-xl bg-[#0d5da6] hover:bg-[#083b6b] text-white text-xs font-bold cursor-pointer shadow-2xs transition">
+                    Buka &amp; Cetak SPJ &rsaquo;
+                </button>
+            </div>
+
+            <!-- Kartu Pastel 3: Emerald -->
+            <div class="rounded-2xl bg-gradient-to-br from-[#ecfdf5] to-white border border-emerald-200/80 p-4 flex flex-col justify-between shadow-2xs">
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <span class="inline-flex items-center gap-2 text-xs font-extrabold text-[#107c41]">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-[#107c41] flex items-center justify-center"><i class="fa-solid fa-school"></i></span>
+                            <span>3. Profil, Kop &amp; Master PTK</span>
+                        </span>
+                        <span id="dash-pend-profil" class="min-w-[28px] px-2 py-0.5 rounded-full bg-[#107c41] text-white text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums">0</span>
+                    </div>
+                    <p class="text-xs text-[#475569] leading-relaxed">Kelola identitas sekolah, logo kop kiri/kanan, Kepala Sekolah, Bendahara BOS, dan daftar PTK.</p>
+                </div>
+                <button type="button" onclick="switchMainModule('profil')" class="mt-3.5 w-full py-2 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer shadow-2xs transition">
+                    Atur Profil &amp; Pegawai &rsaquo;
+                </button>
+            </div>
+        </div>
+    </article>
+</section>

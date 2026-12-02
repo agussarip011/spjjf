@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Pembantu Keuangan BOS &amp; SPJ ARKAS Terpadu</title>
+
+    <!-- Deteksi Library Offline Lokal (vendor/) vs Fallback CDN -->
+    <script src="vendor-status.js"></script>
+    <script>
+        (function () {
+            var local = Boolean(window.__OFFLINE_VENDOR_READY);
+            var writeCss = function (href, fb) {
+                document.write('<link rel="stylesheet" href="' + href + '"' + (fb ? ' onerror="this.onerror=null;this.href=\'' + fb + '\'"' : '') + '>');
+            };
+            var writeJs = function (src, fb) {
+                document.write('<scr' + 'ipt src="' + src + '"' + (fb ? ' onerror="var s=document.createElement(\'script\');s.src=\'' + fb + '\';document.head.appendChild(s);"' : '') + '></scr' + 'ipt>');
+            };
+            if (local) {
+                writeJs('vendor/tailwindcss.js', 'https://cdn.tailwindcss.com');
+                writeCss('vendor/fontawesome/css/all.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css');
+                writeJs('vendor/xlsx.full.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+                writeJs('vendor/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
+                writeJs('vendor/pdf.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+            } else {
+                writeJs('https://cdn.tailwindcss.com', 'vendor/tailwindcss.js');
+                writeCss('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css', 'vendor/fontawesome/css/all.min.css');
+                writeCss('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap', '');
+                writeJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'vendor/xlsx.full.min.js');
+                writeJs('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', 'vendor/exceljs.min.js');
+                writeJs('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'vendor/pdf.min.js');
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="min-h-screen bg-[#eef3f9]">
+    <!-- Guard sinkron agar konten tidak berkedip sebelum Vault terbuka -->
+    <script>
+        try {
+            const _earlySecMeta = JSON.parse(localStorage.getItem('spj_bos_terpadu_sec_v1') || 'null');
+            if (_earlySecMeta && _earlySecMeta.enabled) {
+                document.body.classList.add('vault-locked');
+            }
+        } catch (e) {}
+    </script>
+
+    <div id="app-shell" class="min-h-screen flex">
+        <!-- Backdrop Layar Kecil -->
+        <div id="sidebar-backdrop" onclick="toggleMainNavMenu(null, false)" class="no-print hidden fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-30 lg:hidden"></div>
+
+        <!-- ===================================================================== -->
+        <!-- SIDEBAR BIRU KIRI (NAVIGASI UTAMA ENTERPRISE)                         -->
+        <!-- ===================================================================== -->
+        <aside id="app-sidebar" class="no-print app-sidebar shrink-0 flex flex-col justify-between text-white select-none">
+            <div class="flex flex-col flex-1 min-h-0">
+                <!-- Brand Sekolah + Tombol Tutup Sidebar -->
+                <div class="px-4 py-4 border-b border-white/12 flex items-center justify-between gap-2.5">
+                    <div class="min-w-0 flex items-center gap-3 cursor-pointer group" onclick="switchMainModule('dashboard')">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#38bdf8] via-[#2c82f6] to-[#1d4ed8] flex items-center justify-center shrink-0 shadow-md ring-1 ring-white/25 group-hover:scale-105 transition">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                                <path d="M9 12l2 2 4-4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-extrabold text-[13.5px] tracking-tight leading-tight text-white truncate">SPJ BOS TERPADU</span>
+                                <span class="px-1.5 py-0.2 rounded bg-white/15 text-[9px] font-extrabold text-sky-200 tracking-wider">PRO</span>
+                            </div>
+                            <div id="nav-school-name" class="text-[11px] font-medium text-[#bae6fd] truncate mt-0.5">SD NEGERI CIPTAGUMATI</div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="toggleMainNavMenu(event, false)" title="Tutup / Lipat Sidebar" class="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white cursor-pointer shrink-0 transition">
+                        <i class="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                </div>
+
+                <!-- Menu Vertikal Terstruktur -->
+                <nav class="px-3 py-2.5 space-y-1 flex-1 overflow-y-auto" aria-label="Menu Utama">
+                    <div class="sidebar-group-label">Ringkasan Eksekutif</div>
+                    <button type="button" id="main-nav-dashboard" onclick="switchMainModule('dashboard')" class="sidebar-nav-item active w-full px-3 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]">
+                        <span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-table-columns"></i></span>
+                        <span class="flex-1 truncate">Dashboard</span>
+                    </button>
+
+                    <div class="sidebar-group-label pt-3">Modul SPJ &amp; Dokumen</div>
+                    <button type="button" id="main-nav-spj" onclick="switchMainModule('spj')" class="sidebar-nav-item w-full px-3 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]">
+                        <span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                        <span class="flex-1 truncate">Import BKU &amp; SPJ</span>
+                        <span id="sb-badge-spj" class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tabular-nums">0</span>
+                    </button>
+                    <button type="button" id="main-nav-konsumsi" onclick="switchMainModule('konsumsi')" class="sidebar-nav-item w-full px-3 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]">
+                        <span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-utensils"></i></span>
+                        <span class="flex-1 truncate">Konsumsi &amp; Rapat</span>
+                        <span id="sb-badge-konsumsi" class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tabular-nums">0</span>
+                    </button>
+                    <button type="button" id="main-nav-honor" onclick="switchMainModule('honor')" class="sidebar-nav-item w-full px-3 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]">
+                        <span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-money-check-dollar"></i></span>
+                        <span class="flex-1 truncate">Honor, Tukang &amp; Ekskul</span>
+                        <span id="sb-badge-honor" class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tabular-nums">0</span>
+                    </button>
+                    <button type="button" id="main-nav-transpor" onclick="switchMainModule('transpor')" class="sidebar-nav-item w-full px-3 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]">
+                        <span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-route"></i></span>
+                        <span class="flex-1 truncate">Transpor &amp; SPPD</span>
+                        <span id="sb-badge-transpor" class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tabular-nums">0</span>
+                    </button>
+
+                    <div class="sidebar-group-label pt-3">Penutupan &amp; Pengaturan</div>
+                    <button type="button" id="main-nav-pendukung" onclick="switchMainModule('pendukung')" class="sidebar-nav-item w-full px-3 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]">
+                        <span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-file-invoice"></i></span>
+                        <span class="flex-1 truncate">Data Pendukung</span>
+                        <span id="sb-badge-pendukung" class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tabular-nums">0</span>
+                    </button>
+                    <button type="button" id="main-nav-profil" onclick="switchMainModule('profil')" class="sidebar-nav-item w-full px-3 py-2.5 rounded-xl text-[13px] font-medium flex items-center gap-3 text-left cursor-pointer active:scale-[0.98]">
+                        <span class="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-gear"></i></span>
+                        <span class="flex-1 truncate">Profil &amp; Pegawai</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Pintasan Pintar Ctrl+K & Footer Operator -->
+            <div class="p-3 border-t border-white/12 space-y-2">
+                <button type="button" onclick="openSmartCommandPalette()" class="w-full px-3 py-2 rounded-xl bg-slate-950/25 hover:bg-slate-950/35 border border-white/12 flex items-center justify-between gap-2 text-left text-[11px] text-sky-100 cursor-pointer transition">
+                    <span class="inline-flex items-center gap-2 font-semibold truncate"><i class="fa-solid fa-bolt text-amber-300"></i><span>Pencarian Pintar</span></span>
+                    <kbd class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-mono font-bold text-white shrink-0">Ctrl K</kbd>
+                </button>
+                <button type="button" onclick="switchMainModule('profil')" class="w-full px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 flex items-center gap-2.5 text-left cursor-pointer transition">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-sky-300/40 to-blue-500/40 ring-1 ring-white/25 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                        <i class="fa-solid fa-user-tie"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div id="sb-user-name" class="text-xs font-bold text-white truncate">Admin Operator BOS</div>
+                        <div id="sb-user-sub" class="text-[10px] text-[#bae6fd] truncate">SD NEGERI CIPTAGUMATI</div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-white/50"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ===================================================================== -->
+        <!-- KOLOM KANAN: HEADER KACA PINTAR + KONTEN UTAMA SPA                    -->
+        <!-- ===================================================================== -->
+        <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+            <!-- Header Putih Kaca Atas (Tombol Titik Tiga di Sebelah Kiri) -->
+            <header class="no-print spj-glass-header sticky top-0 z-20">
+                <div class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+                    <!-- Kiri: Tombol Titik Tiga + Ikon & Judul Modul Aktif -->
+                    <div class="flex items-center gap-3 min-w-0">
+                        <button type="button" id="nav-hamburger-btn" onclick="toggleMainNavMenu(event)" aria-expanded="true" aria-label="Buka atau Tutup Menu Dashboard" title="Menu Navigasi Dashboard (Titik Tiga)" class="hamburger-btn w-9 h-9 rounded-xl bg-slate-100/90 hover:bg-blue-50 border border-slate-200/90 text-slate-700 hover:text-[#0d5da6] flex items-center justify-center cursor-pointer transition shrink-0 active:scale-95 shadow-2xs">
+                            <i id="nav-hamburger-icon" class="fa-solid fa-ellipsis-vertical text-base"></i>
+                        </button>
+                        <div class="hidden sm:flex w-9 h-9 rounded-xl bg-gradient-to-br from-[#eff6ff] to-[#dbeafe] border border-blue-200/70 text-[#0d5da6] items-center justify-center shrink-0 shadow-2xs">
+                            <i id="nav-cur-mod-icon" class="fa-solid fa-table-columns text-sm"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h2 id="nav-cur-mod-label" tabindex="-1" class="text-base sm:text-[17px] font-extrabold text-slate-900 tracking-tight leading-tight truncate outline-none">Dashboard</h2>
+                            <p id="nav-cur-mod-subtitle" class="text-[11px] text-slate-500 truncate">Ringkasan administrasi keuangan BOS &amp; SPJ ARKAS</p>
+                        </div>
+                    </div>
+
+                    <!-- Kanan: Pencarian Pintar Ctrl+K, Konteks Bulan, Tahun Anggaran, Disk, AI & Profil -->
+                    <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                        <!-- Tombol Pencarian Pintar Layar Kecil -->
+                        <button type="button" onclick="openSmartCommandPalette()" title="Pencarian &amp; Pintasan Pintar (Ctrl+K)" class="md:hidden w-9 h-9 rounded-xl bg-slate-100 hover:bg-blue-50 border border-slate-200 text-slate-700 hover:text-[#0d5da6] flex items-center justify-center cursor-pointer transition">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </button>
+
+                        <!-- Kotak Pencarian Cepat + Trigger Command Palette Ctrl+K -->
+                        <div class="hidden md:flex items-center relative w-56 lg:w-72">
+                            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 pointer-events-none"></i>
+                            <input type="text" id="global-top-search" onkeydown="if(event.key==='Enter') handleGlobalTopSearch(this.value)" placeholder="Cari BNU, SPJ, rapat, pajak..." class="w-full pl-9 pr-16 py-1.5 rounded-full bg-slate-100/90 hover:bg-slate-100 border border-slate-200/90 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-[#0d5da6] outline-none transition">
+                            <button type="button" onclick="openSmartCommandPalette(document.getElementById('global-top-search')?.value || '')" title="Buka Command Palette Pintar (Ctrl+K)" class="absolute right-1.5 px-2 py-0.5 rounded-full bg-white hover:bg-blue-50 border border-slate-200/90 text-[10px] font-mono font-bold text-slate-500 hover:text-[#0d5da6] cursor-pointer shadow-2xs transition">
+                                Ctrl K
+                            </button>
+                        </div>
+
+                        <!-- Indikator Konteks Filter Bulan Aktif (Pintar) -->
+                        <button type="button" id="header-active-month-pill" onclick="handleHeaderMonthPillClick()" title="Status filter bulan saat ini (Klik untuk menampilkan Semua Bulan)" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 border border-slate-200/90 text-slate-700 hover:text-[#107c41] text-[11px] font-bold cursor-pointer transition">
+                            <i class="fa-regular fa-calendar text-[#107c41]"></i>
+                            <span id="header-active-month-label">Semua Bulan</span>
+                        </button>
+
+                        <!-- Tahun Anggaran BOSP -->
+                        <div id="wrap-header-fy" class="relative inline-block">
+                            <button type="button" onclick="renderArkasFiscalYearCards(); document.getElementById('header-fy-dropdown')?.classList.toggle('hidden')" title="Pilih / Ganti Tahun Anggaran BOSP (2026 / 2027+)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-blue-50/90 hover:bg-blue-100 text-[#0d5da6] border border-blue-200/80 text-[11px] font-bold cursor-pointer transition">
+                                <i class="fa-solid fa-calendar-check"></i>
+                                <span id="dash-fiscal-year">TA 2026</span>
+                                <i class="fa-solid fa-chevron-down text-[9px] opacity-75"></i>
+                            </button>
+                            <div id="header-fy-dropdown" class="hidden absolute right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs spj-modal-card">
+                                <div class="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
+                                    <span>Tahun Anggaran BOSP</span>
+                                    <button type="button" onclick="document.getElementById('header-fy-dropdown')?.classList.add('hidden'); openAddFiscalYearModal();" class="text-[#0d5da6] hover:underline cursor-pointer font-bold">+ Tambah Tahun</button>
+                                </div>
+                                <div id="header-fy-dropdown-list" class="max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
+                            </div>
+                        </div>
+
+                        <button type="button" id="btn-header-disk-status" onclick="showDiskStorageInfoToast()" title="Status Auto-Save Harddisk Lokal" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-200/90 text-emerald-800 text-[11px] font-bold cursor-pointer transition">
+                            <i id="header-disk-icon" class="fa-solid fa-hard-drive text-emerald-600"></i>
+                            <span id="header-disk-label">Disk Auto-Save</span>
+                        </button>
+                        <button type="button" onclick="toggleAiAgentDrawer(true)" title="AI Agen Operator BOS" class="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-100/90 hover:bg-blue-50 border border-slate-200/90 text-slate-700 hover:text-[#0d5da6] text-xs font-bold cursor-pointer transition">
+                            <i class="fa-solid fa-robot text-[#0d5da6]"></i>
+                            <span class="hidden sm:inline">AI Operator</span>
+                            <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"></span>
+                        </button>
+                        <button type="button" id="btn-header-lock" onclick="handleHeaderLockClick()" title="Keamanan &amp; Kunci Brankas Aplikasi" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-100/90 hover:bg-amber-50 border border-slate-200/90 text-slate-700 hover:text-amber-700 text-xs font-bold cursor-pointer transition">
+                            <i id="header-lock-icon" class="fa-solid fa-shield-halved text-slate-500"></i>
+                            <span id="header-lock-label" class="hidden lg:inline">Keamanan</span>
+                        </button>
+                        <button type="button" onclick="switchMainModule('profil')" title="Profil Sekolah &amp; Pegawai" class="w-9 h-9 rounded-full bg-gradient-to-br from-[#0d5da6] to-[#083b6b] hover:brightness-110 text-white font-extrabold text-xs flex items-center justify-center shadow-sm ring-2 ring-blue-100 cursor-pointer transition shrink-0">
+                            <span id="top-avatar-initials">SD</span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- ===================================================================== -->
+            <!-- KONTEN UTAMA SPA                                                      -->
+            <!-- ===================================================================== -->
+            <main id="app-main" class="flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-6 space-y-6">
+                <!-- Modul dimuat paralel dari folder views/*.html oleh js/core/view-loader.js -->
+            </main>
+
+            <footer id="footer-storage-note" class="no-print text-center text-[11px] text-slate-500 py-4 border-t border-slate-200/70 bg-white/70 backdrop-blur-xs">
+                <span class="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4">
+                    <span><i class="fa-solid fa-circle-check text-[#107c41] mr-1"></i>Tersimpan otomatis di Harddisk Lokal (<strong>data_lokal/database_spj_bos.json</strong>)</span>
+                    <span class="text-slate-300">&bull;</span>
+                    <span>Tekan <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Ctrl + K</kbd> untuk pencarian pintar lintas modul</span>
+                </span>
+            </footer>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- COMMAND PALETTE PINTAR NATIVE <DIALOG> (CTRL + K)                     -->
+    <!-- ===================================================================== -->
+    <dialog id="smart-cmd-palette" closedby="any" aria-labelledby="cmd-palette-title" class="no-print">
+        <h1 id="cmd-palette-title" class="sr-only">Pencarian &amp; Pintasan Pintar SPJ BOS Terpadu</h1>
+        <div class="px-4 py-3.5 border-b border-slate-200/90 flex items-center gap-3 bg-slate-50/70">
+            <i class="fa-solid fa-magnifying-glass text-[#0d5da6] text-sm shrink-0"></i>
+            <input type="search" id="cmd-palette-input" autofocus autocomplete="off" oninput="renderSmartCommandResults()" onkeydown="handleSmartCommandKeydown(event)" placeholder="Ketik BNU (mis. BNU86), uraian belanja, rapat, penerima, pajak, atau perintah..." class="flex-1 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none border-none shadow-none">
+            <form method="dialog" class="shrink-0">
+                <button type="submit" value="cancel" aria-label="Tutup Pencarian Pintar" class="px-2 py-1 rounded-lg bg-slate-200/70 hover:bg-slate-200 text-[10px] font-mono font-bold text-slate-600 cursor-pointer transition">ESC</button>
+            </form>
+        </div>
+        <div class="px-4 py-2 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto bg-white text-[11px]">
+            <button type="button" data-cmd-scope="all" onclick="setSmartCommandScope('all')" class="cmd-scope-pill px-2.5 py-1 rounded-full bg-[#0d5da6] text-white font-bold cursor-pointer transition whitespace-nowrap">Semua</button>
+            <button type="button" data-cmd-scope="action" onclick="setSmartCommandScope('action')" class="cmd-scope-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold cursor-pointer transition whitespace-nowrap">Pintasan Cepat</button>
+            <button type="button" data-cmd-scope="spj" onclick="setSmartCommandScope('spj')" class="cmd-scope-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold cursor-pointer transition whitespace-nowrap">SPJ &amp; BKU</button>
+            <button type="button" data-cmd-scope="konsumsi" onclick="setSmartCommandScope('konsumsi')" class="cmd-scope-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold cursor-pointer transition whitespace-nowrap">Konsumsi Rapat</button>
+            <button type="button" data-cmd-scope="honor" onclick="setSmartCommandScope('honor')" class="cmd-scope-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold cursor-pointer transition whitespace-nowrap">Honor &amp; SPPD</button>
+            <button type="button" data-cmd-scope="pajak" onclick="setSmartCommandScope('pajak')" class="cmd-scope-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold cursor-pointer transition whitespace-nowrap">Pajak &amp; Kas</button>
+        </div>
+        <div id="cmd-palette-results" role="listbox" aria-label="Hasil Pencarian Pintar" class="p-2.5 overflow-y-auto flex-1 space-y-1 max-h-[360px]"></div>
+        <div class="px-4 py-2.5 border-t border-slate-100 bg-slate-50/90 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div class="flex items-center gap-3">
+                <span><kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-700">&uarr;&darr;</kbd> Navigasi</span>
+                <span><kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-700">&crarr;</kbd> Buka Langsung</span>
+            </div>
+            <span id="cmd-palette-count" class="font-semibold text-slate-400">Siap mencari di 7 modul</span>
+        </div>
+    </dialog>
+
+    <!-- Modal & Security Overlay dimuat dari views/modals.html tepat setelah #app-shell -->
+    <div id="toast-container" class="no-print fixed top-16 right-4 z-[110] space-y-2 pointer-events-none max-w-sm"></div>
+
+    <!-- ===================================================================== -->
+    <!-- LOGIKA JAVASCRIPT MODULAR TERURUT                                     -->
+    <!-- ===================================================================== -->
+    <script src="js/core/constants.js"></script>
+    <script src="js/data/arkas-rekening-dict.js"></script>
+    <script src="js/data/bosp-12-master.js"></script>
+    <script src="js/data/sample-bku.js"></script>
+    <script src="js/core/helpers.js"></script>
+    <script src="js/core/state.js"></script>
+    <script src="js/core/media-excel-utils.js"></script>
+    <script src="js/core/navigation.js"></script>
+    <script src="js/core/view-loader.js"></script>
+    <script src="js/modules/dashboard.js"></script>
+    <script src="js/modules/bku-parser.js"></script>
+    <script src="js/modules/bku-distributors.js"></script>
+    <script src="js/modules/transpor.js"></script>
+    <script src="js/modules/spj.js"></script>
+    <script src="js/modules/spj-modals-vendor.js"></script>
+    <script src="js/modules/konsumsi.js"></script>
+    <script src="js/modules/konsumsi-ai-excel.js"></script>
+    <script src="js/modules/honor.js"></script>
+    <script src="js/modules/honor-ekskul-excel.js"></script>
+    <script src="js/modules/profil.js"></script>
+    <script src="js/modules/backup-ai.js"></script>
+    <script src="js/modules/rkas12.js"></script>
+    <script src="js/modules/security-vault.js"></script>
+    <script src="js/print/print-engine.js"></script>
+    <script src="js/print/spj-docs.js"></script>
+    <script src="js/print/konsumsi-docs.js"></script>
+    <script src="js/print/honor-docs.js"></script>
+    <script src="js/print/transpor-docs.js"></script>
+    <script src="js/boot.js"></script>
+</body>
+</html>

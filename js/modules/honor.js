@@ -1,0 +1,929 @@
+// ==================== MODUL HONORARIUM, UPAH TUKANG & PEMBINA EKSTRAKURIKULER (TERPISAH LENGKAP) ====================
+function getPayModeConfig(modeOverride = null) {
+    const raw = modeOverride || appState.activeHonorMode;
+    const mode = ['guru', 'tukang', 'ekskul', 'kuota'].includes(raw) ? raw : 'guru';
+    if (mode === 'tukang') {
+        return {
+            mode: 'tukang',
+            periodKey: 'tukangPeriods',
+            recKey: 'tukangRecipients',
+            activeIdxKey: 'activeTukangPeriodIndex',
+            periodTbodyId: 'tukang-periods-tbody',
+            recTbodyId: 'tukang-recipients-tbody',
+            recTfootId: 'tukang-recipients-tfoot',
+            rowPrefix: 'tkg',
+            perPrefix: 'tper',
+            idPfx: 'trec',
+            accentClass: 'accent-orange-600',
+            textAccent: 'text-orange-700',
+            bgActiveRow: 'bg-orange-50/90',
+            bgBtnActive: 'bg-orange-600 text-white',
+            bgTfoot: 'bg-orange-50',
+            badgeCls: 'bg-orange-100 text-orange-800',
+            shortLabel: 'UPAH TUKANG',
+            defaultProgram: '05.08.01.',
+            defaultRekening: '5.1.02.02.01.0016',
+            defaultBnuPrefix: 'BNU11',
+            defaultJabatan: 'TUKANG / PEKERJA',
+            defaultSatuan: 'HOK',
+            defaultNama: 'NAMA TUKANG / PEKERJA BARU',
+            defaultTarif: 150000,
+            satuanOptions: ['HOK', 'OH', 'Hari', 'Minggu', 'Kegiatan'],
+            uraianPrefix: 'Pembayaran Upah Tukang / Pekerja Pemeliharaan Sekolah',
+            docTitleDaftar: 'DAFTAR PENERIMAAN UPAH TUKANG / TENAGA KERJA PEMELIHARAAN SEKOLAH',
+            docTitleRekap: 'REKAPITULASI PEMBAYARAN UPAH TUKANG &amp; PEKERJA PEMELIHARAAN',
+            docTitleRekapPlain: 'REKAPITULASI PEMBAYARAN UPAH TUKANG & PEKERJA PEMELIHARAAN',
+            excelPrefix: 'Upah_Tukang',
+            colNama: 'Nama Tukang / Pekerja',
+            colId: 'NIK / Ket',
+            colJabatan: 'Keahlian / Kerja',
+            colVol: 'Hari',
+            colTarif: 'Upah Satuan (Rp)',
+            colPenerimaUnit: 'Tukang',
+            emptyPerMsg: 'Belum ada periode upah tukang pada bulan ini. Upload BKU bulan terkait atau klik "+ Tambah Periode Upah".'
+        };
+    }
+    if (mode === 'ekskul') {
+        return {
+            mode: 'ekskul',
+            periodKey: 'ekskulPeriods',
+            recKey: 'ekskulRecipients',
+            activeIdxKey: 'activeEkskulPeriodIndex',
+            periodTbodyId: 'ekskul-periods-tbody',
+            recTbodyId: 'ekskul-recipients-tbody',
+            recTfootId: 'ekskul-recipients-tfoot',
+            rowPrefix: 'eks',
+            perPrefix: 'eper',
+            idPfx: 'erec',
+            accentClass: 'accent-indigo-600',
+            textAccent: 'text-indigo-700',
+            bgActiveRow: 'bg-indigo-50/90',
+            bgBtnActive: 'bg-indigo-600 text-white',
+            bgTfoot: 'bg-indigo-50',
+            badgeCls: 'bg-indigo-100 text-indigo-800',
+            shortLabel: 'HONOR EKSKUL',
+            defaultProgram: '03.03.13.',
+            defaultRekening: '5.1.02.02.01.0029',
+            defaultBnuPrefix: 'BNU12',
+            defaultJabatan: 'PEMBINA EKSTRAKURIKULER',
+            defaultSatuan: 'OB',
+            defaultNama: 'PEMBINA EKSTRAKURIKULER',
+            defaultTarif: 250000,
+            satuanOptions: ['OB', 'Kegiatan', 'Pertemuan', 'Jam'],
+            uraianPrefix: 'Pembayaran Honorarium Pembina Ekstrakurikuler Sekolah',
+            docTitleDaftar: 'DAFTAR PENERIMAAN HONORARIUM PEMBINA EKSTRAKURIKULER',
+            docTitleRekap: 'REKAPITULASI PEMBAYARAN HONORARIUM PEMBINA EKSTRAKURIKULER',
+            docTitleRekapPlain: 'REKAPITULASI PEMBAYARAN HONORARIUM PEMBINA EKSTRAKURIKULER',
+            excelPrefix: 'Honor_Pembina_Ekskul',
+            colNama: 'Nama Pembina',
+            colId: 'NIP/NUPTK/NIK',
+            colJabatan: 'Bidang Ekskul',
+            colVol: 'Hadir',
+            colTarif: 'Tarif (Rp)',
+            colPenerimaUnit: 'Pembina',
+            emptyPerMsg: 'Belum ada periode honor pembina ekstrakurikuler pada bulan ini. Upload BKU bulan terkait atau klik "+ Tambah Periode Ekskul".'
+        };
+    }
+    if (mode === 'kuota') {
+        return {
+            mode: 'kuota',
+            periodKey: 'kuotaPeriods',
+            recKey: 'kuotaRecipients',
+            activeIdxKey: 'activeKuotaPeriodIndex',
+            periodTbodyId: 'kuota-periods-tbody',
+            recTbodyId: 'kuota-recipients-tbody',
+            recTfootId: 'kuota-recipients-tfoot',
+            rowPrefix: 'kta',
+            perPrefix: 'kper',
+            idPfx: 'krec',
+            accentClass: 'accent-cyan-600',
+            textAccent: 'text-cyan-700',
+            bgActiveRow: 'bg-cyan-50/90',
+            bgBtnActive: 'bg-cyan-600 text-white',
+            bgTfoot: 'bg-cyan-50',
+            badgeCls: 'bg-cyan-100 text-cyan-800',
+            shortLabel: 'PULSA / KUOTA',
+            defaultProgram: '06.07.05.',
+            defaultRekening: '5.1.02.02.01.0063',
+            defaultBnuPrefix: 'BNU13',
+            defaultJabatan: 'OPERATOR / BENDAHARA',
+            defaultSatuan: 'Paket',
+            defaultNama: 'NAMA PENERIMA KUOTA',
+            defaultTarif: 100000,
+            satuanOptions: ['Paket', 'Bulan', 'GB', 'Voucher'],
+            uraianPrefix: 'Pengisian / Penerimaan Pulsa & Kuota Internet Operator dan Bendahara',
+            docTitleDaftar: 'BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET (OPERATOR & BENDAHARA)',
+            docTitleRekap: 'REKAPITULASI BUKTI PENERIMAAN / PENGISIAN PULSA &amp; KUOTA INTERNET',
+            docTitleRekapPlain: 'REKAPITULASI BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET',
+            excelPrefix: 'Bukti_Kuota_Internet',
+            colNama: 'Nama Penerima',
+            colId: 'No. HP / Provider',
+            colJabatan: 'Jabatan',
+            colVol: 'Vol',
+            colTarif: 'Nominal (Rp)',
+            colPenerimaUnit: 'Penerima',
+            emptyPerMsg: 'Belum ada periode bukti penerimaan pulsa / kuota internet pada bulan ini. Upload BKU bulan terkait atau klik "+ Tambah Periode Kuota".'
+        };
+    }
+    return {
+        mode: 'guru',
+        periodKey: 'honorPeriods',
+        recKey: 'honorRecipients',
+        activeIdxKey: 'activeHonorPeriodIndex',
+        periodTbodyId: 'honor-periods-tbody',
+        recTbodyId: 'honor-recipients-tbody',
+        recTfootId: 'honor-recipients-tfoot',
+        rowPrefix: 'rec',
+        perPrefix: 'per',
+        idPfx: 'rec',
+        accentClass: 'accent-[#107c41]',
+        textAccent: 'text-[#107c41]',
+        bgActiveRow: 'bg-emerald-50/90',
+        bgBtnActive: 'bg-[#107c41] text-white',
+        bgTfoot: 'bg-emerald-50',
+        badgeCls: 'bg-emerald-100 text-emerald-800',
+        shortLabel: 'HONOR GURU/TENDIK',
+        defaultProgram: '07.12.02.',
+        defaultRekening: '5.1.02.02.01.0013',
+        defaultBnuPrefix: 'BNU10',
+        defaultJabatan: 'GURU HONORER',
+        defaultSatuan: 'OB',
+        defaultNama: 'NAMA PENERIMA BARU',
+        defaultTarif: 1000000,
+        satuanOptions: ['OB', 'Bulan', 'Jam', 'Kegiatan'],
+        uraianPrefix: 'Pembayaran Honorarium Guru & Tendik Honorer',
+        docTitleDaftar: 'DAFTAR PENERIMAAN HONORARIUM GURU DAN TENAGA KEPENDIDIKAN HONORER',
+        docTitleRekap: 'REKAPITULASI PEMBAYARAN HONORARIUM GURU &amp; TENDIK HONORER',
+        docTitleRekapPlain: 'REKAPITULASI PEMBAYARAN HONORARIUM GURU & TENDIK HONORER',
+        excelPrefix: 'Honorarium',
+        colNama: 'Nama',
+        colId: 'NUPTK/NIK',
+        colJabatan: 'Jabatan',
+        colVol: 'Vol',
+        colTarif: 'Tarif (Rp)',
+        colPenerimaUnit: 'Orang',
+        emptyPerMsg: 'Belum ada periode honorarium guru/tendik pada bulan ini. Upload BKU bulan terkait atau klik "+ Tambah Periode".'
+    };
+}
+
+function syncStateByPayMode(mode) {
+    if (mode === 'tukang') syncStateTukangRecipientsToActivePeriod();
+    else if (mode === 'ekskul') syncStateEkskulRecipientsToActivePeriod();
+    else if (mode === 'kuota') syncStateKuotaRecipientsToActivePeriod();
+    else syncStateRecipientsToActivePeriod();
+}
+
+function syncActiveByPayMode(mode) {
+    if (mode === 'tukang') syncActiveTukangPeriodRecipientsToState();
+    else if (mode === 'ekskul') syncActiveEkskulPeriodRecipientsToState();
+    else if (mode === 'kuota') syncActiveKuotaPeriodRecipientsToState();
+    else syncActivePeriodRecipientsToState();
+}
+
+function getFilteredPeriodsByMode(mode = null) {
+    const cfg = getPayModeConfig(mode);
+    const mk = appState.activeMonth || 'all';
+    const list = appState[cfg.periodKey] || [];
+    if (mk === 'all') return list;
+    return list.filter(p => getHonorPeriodMonthKey(p) === mk);
+}
+
+function getActivePeriodByMode(mode = null) {
+    const cfg = getPayModeConfig(mode);
+    const allList = appState[cfg.periodKey] || [];
+    const filtered = getFilteredPeriodsByMode(cfg.mode);
+    if (!filtered || filtered.length === 0) return null;
+    const cur = allList[appState[cfg.activeIdxKey]];
+    if (cur && filtered.some(p => p.id === cur.id)) return cur;
+    const firstIdx = allList.findIndex(p => p.id === filtered[0].id);
+    appState[cfg.activeIdxKey] = firstIdx >= 0 ? firstIdx : 0;
+    if (filtered[0] && Array.isArray(filtered[0].recipients)) {
+        appState[cfg.recKey] = JSON.parse(JSON.stringify(filtered[0].recipients));
+    }
+    return filtered[0];
+}
+
+function getActiveHonorPeriod() { return getActivePeriodByMode('guru'); }
+function getActiveTukangPeriod() { return getActivePeriodByMode('tukang'); }
+function getActiveEkskulPeriod() { return getActivePeriodByMode('ekskul'); }
+function getActiveKuotaPeriod() { return getActivePeriodByMode('kuota'); }
+function getActivePayPeriod() { return getActivePeriodByMode(appState.activeHonorMode); }
+
+function closeHonorModeDropdown() {
+    const menu = document.getElementById('dd-honor-mode');
+    const trigger = document.getElementById('btn-honor-mode-dropdown');
+    if (menu) menu.classList.add('hidden');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+
+function toggleHonorModeDropdown(ev = null) {
+    if (ev) ev.stopPropagation();
+    document.querySelectorAll('.month-dropdown-menu').forEach(m => m.classList.add('hidden'));
+    const menu = document.getElementById('dd-honor-mode');
+    const trigger = document.getElementById('btn-honor-mode-dropdown');
+    const willOpen = Boolean(menu && menu.classList.contains('hidden'));
+    if (menu) menu.classList.toggle('hidden', !willOpen);
+    if (trigger) trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+
+function applyHonorModeUI() {
+    const mode = ['guru', 'tukang', 'ekskul', 'kuota'].includes(appState.activeHonorMode) ? appState.activeHonorMode : 'guru';
+    const isGuru = mode === 'guru';
+    const isTukang = mode === 'tukang';
+    const isEkskul = mode === 'ekskul';
+    const isKuota = mode === 'kuota';
+
+    const btnGuru = document.getElementById('btn-honor-mode-guru');
+    const btnTukang = document.getElementById('btn-honor-mode-tukang');
+    const btnEkskul = document.getElementById('btn-honor-mode-ekskul');
+    const btnKuota = document.getElementById('btn-honor-mode-kuota');
+    const badgeGuru = document.getElementById('badge-active-mode-guru');
+    const badgeTukang = document.getElementById('badge-active-mode-tukang');
+    const badgeEkskul = document.getElementById('badge-active-mode-ekskul');
+    const badgeKuota = document.getElementById('badge-active-mode-kuota');
+    const secGuru = document.getElementById('master-guru-section');
+    const secTukang = document.getElementById('master-tukang-section');
+    const secEkskul = document.getElementById('master-ekskul-section');
+    const secKuota = document.getElementById('master-kuota-section');
+    const tabDaftarLbl = document.getElementById('honor-tab-daftar-label');
+    const tabJadwal = document.getElementById('honor-tab-jadwal');
+    const tabFoto = document.getElementById('honor-tab-foto');
+    const ribbonTitle = document.getElementById('honor-ribbon-title');
+
+    const guruPer = getActiveHonorPeriod();
+    const tukangPer = getActiveTukangPeriod();
+    const ekskulPer = getActiveEkskulPeriod();
+    const kuotaPer = getActiveKuotaPeriod();
+    const guruCnt = getActiveHonorTotals(guruPer?.recipients || appState.honorRecipients).count;
+    const tukangCnt = getActiveHonorTotals(tukangPer?.recipients || appState.tukangRecipients).count;
+    const ekskulCnt = getActiveHonorTotals(ekskulPer?.recipients || appState.ekskulRecipients).count;
+    const kuotaCnt = getActiveHonorTotals(kuotaPer?.recipients || appState.kuotaRecipients).count;
+
+    const modeMetaMap = {
+        guru: {
+            active: isGuru,
+            sec: secGuru,
+            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-emerald-50/40 border-2 border-[#107c41] shadow-sm',
+            btn: btnGuru,
+            iconEl: document.getElementById('icon-mode-guru'),
+            iconInactive: 'fa-chalkboard-user',
+            badge: badgeGuru,
+            countEl: document.getElementById('badge-mode-guru-count'),
+            countText: `${guruCnt} Org`,
+            fullLabel: 'Honor Guru & Tendik Honorer',
+            triggerCls: 'px-3 py-1.5 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-emerald-900/20 transition',
+            caretCls: 'fa-solid fa-chevron-down text-[10px] text-emerald-200 ml-0.5',
+            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 cursor-pointer bg-emerald-50/90 text-[#107c41] font-bold',
+            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
+            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#107c41] text-white',
+            iconColorCls: 'text-[#107c41]',
+            hint: 'Menampilkan khusus Data Master Honor Guru & Tendik (kategori lain disembunyikan).'
+        },
+        tukang: {
+            active: isTukang,
+            sec: secTukang,
+            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-orange-50/50 border-2 border-orange-500 shadow-sm',
+            btn: btnTukang,
+            iconEl: document.getElementById('icon-mode-tukang'),
+            iconInactive: 'fa-hammer',
+            badge: badgeTukang,
+            countEl: document.getElementById('badge-mode-tukang-count'),
+            countText: `${tukangCnt} Org`,
+            fullLabel: 'Pembayaran Upah Tukang / Pekerja',
+            triggerCls: 'px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-orange-800/20 transition',
+            caretCls: 'fa-solid fa-chevron-down text-[10px] text-orange-200 ml-0.5',
+            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer bg-orange-50/90 text-orange-700 font-bold',
+            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
+            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-600 text-white',
+            iconColorCls: 'text-orange-600',
+            hint: 'Menampilkan khusus Data Master Upah Tukang / Pekerja (kategori lain disembunyikan).'
+        },
+        ekskul: {
+            active: isEkskul,
+            sec: secEkskul,
+            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-indigo-50/40 border-2 border-indigo-600 shadow-sm',
+            btn: btnEkskul,
+            iconEl: document.getElementById('icon-mode-ekskul'),
+            iconInactive: 'fa-medal',
+            badge: badgeEkskul,
+            countEl: document.getElementById('badge-mode-ekskul-count'),
+            countText: `${ekskulCnt} Pmb`,
+            fullLabel: 'Honor Pembina Ekstrakurikuler',
+            triggerCls: 'px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-indigo-800/20 transition',
+            caretCls: 'fa-solid fa-chevron-down text-[10px] text-indigo-200 ml-0.5',
+            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-indigo-50 flex items-center justify-between gap-2 cursor-pointer bg-indigo-50/90 text-indigo-700 font-bold',
+            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-indigo-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
+            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white',
+            iconColorCls: 'text-indigo-600',
+            hint: 'Menampilkan khusus Data Master Pembina Ekstrakurikuler, Jadwal & Foto (kategori lain disembunyikan).'
+        },
+        kuota: {
+            active: isKuota,
+            sec: secKuota,
+            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-cyan-50/40 border-2 border-cyan-600 shadow-sm',
+            btn: btnKuota,
+            iconEl: document.getElementById('icon-mode-kuota'),
+            iconInactive: 'fa-wifi',
+            badge: badgeKuota,
+            countEl: document.getElementById('badge-mode-kuota-count'),
+            countText: `${kuotaCnt} Org`,
+            fullLabel: 'Pulsa & Kuota Internet (Opt/Bend)',
+            triggerCls: 'px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-cyan-800/20 transition',
+            caretCls: 'fa-solid fa-chevron-down text-[10px] text-cyan-200 ml-0.5',
+            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer bg-cyan-50/90 text-cyan-700 font-bold',
+            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
+            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-600 text-white',
+            iconColorCls: 'text-cyan-600',
+            hint: 'Menampilkan khusus Data Master Bukti Penerimaan / Pengisian Pulsa & Kuota Internet (Operator & Bendahara).'
+        }
+    };
+
+    Object.values(modeMetaMap).forEach(item => {
+        if (item.countEl) {
+            item.countEl.textContent = item.countText;
+            item.countEl.className = item.active ? item.badgeActiveCls : 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+        }
+        if (item.btn) item.btn.className = item.active ? item.rowActiveCls : item.rowInactiveCls;
+        if (item.iconEl) item.iconEl.className = `fa-solid ${item.active ? 'fa-circle-check ' + item.iconColorCls : item.iconInactive + ' text-slate-400'} text-[11px]`;
+        item.badge?.classList.toggle('hidden', !item.active);
+        if (item.sec) item.sec.className = item.active ? item.secBase : `${item.secBase} hidden`;
+    });
+
+    const activeMeta = modeMetaMap[mode];
+    const ddTrigger = document.getElementById('btn-honor-mode-dropdown');
+    const ddIcon = document.getElementById('honor-mode-trigger-icon');
+    const ddLabel = document.getElementById('honor-mode-trigger-label');
+    const ddCaret = document.getElementById('honor-mode-trigger-caret');
+    const hintEl = document.getElementById('honor-mode-hint');
+    if (ddTrigger) ddTrigger.className = activeMeta.triggerCls;
+    if (ddIcon) ddIcon.className = `fa-solid ${activeMeta.iconInactive} text-white/90`;
+    if (ddLabel) ddLabel.textContent = `${activeMeta.fullLabel} (${activeMeta.countText})`;
+    if (ddCaret) ddCaret.className = activeMeta.caretCls;
+    if (hintEl) hintEl.textContent = activeMeta.hint;
+
+    tabJadwal?.classList.toggle('hidden', !isEkskul);
+    tabFoto?.classList.toggle('hidden', !isEkskul);
+
+    if (tabDaftarLbl) {
+        tabDaftarLbl.textContent = isTukang ? 'DAFTAR_UPAH_TUKANG (Landscape)' : (isEkskul ? 'DAFTAR_EKSKUL (Landscape)' : (isKuota ? 'BUKTI_KUOTA (Landscape)' : 'DAFTAR_HONOR (Landscape)'));
+    }
+    if (ribbonTitle) {
+        ribbonTitle.textContent = isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet (Operator & Bendahara)' : 'Honorarium Guru & Tendik'));
+    }
+}
+
+function switchHonorMode(mode) {
+    appState.activeHonorMode = ['guru', 'tukang', 'ekskul', 'kuota'].includes(mode) ? mode : 'guru';
+    closeHonorModeDropdown();
+    if (appState.activeHonorMode !== 'ekskul' && (appState.activeHonorSheet === 'jadwal' || appState.activeHonorSheet === 'foto')) {
+        appState.activeHonorSheet = 'master';
+    }
+    saveState();
+    applyHonorModeUI();
+    updateHonorHeaderAndFormula();
+    switchHonorSheet(appState.activeHonorSheet || 'master');
+    if (appState.activeHonorMode === 'ekskul') {
+        renderEkskulScheduleTable();
+        renderEkskulPhotosList();
+    }
+    renderHonorActivePrintSheets();
+}
+
+function switchHonorSheet(sheetName) {
+    const valid = ['master', 'daftar', 'kwitansi', 'jadwal', 'foto', 'rekap'];
+    if (!valid.includes(sheetName)) sheetName = 'master';
+    if ((sheetName === 'jadwal' || sheetName === 'foto') && appState.activeHonorMode !== 'ekskul') {
+        appState.activeHonorMode = 'ekskul';
+        applyHonorModeUI();
+    }
+    appState.activeHonorSheet = sheetName;
+    saveState();
+
+    valid.forEach(s => {
+        document.getElementById('honor-sheet-' + s)?.classList.toggle('hidden', s !== sheetName);
+        document.getElementById('honor-tab-' + s)?.classList.toggle('active', s === sheetName);
+    });
+    if (sheetName !== 'master') renderHonorActivePrintSheets();
+}
+
+function updateHonorHeaderAndFormula() {
+    const cfg = getPayModeConfig();
+    const filtered = getFilteredPeriodsByMode(cfg.mode);
+    const per = getActivePeriodByMode(cfg.mode);
+    const total = filtered.length;
+    const idx = (total > 0 && per) ? (filtered.findIndex(p => p.id === per.id) + 1) : 0;
+    const lbl = document.getElementById('nav-period-label');
+    const sum = document.getElementById('active-period-summary');
+    const totals = getActiveHonorTotals(per?.recipients || appState[cfg.recKey]);
+
+    applyHonorModeUI();
+    const navLabelMap = { tukang: 'Upah', ekskul: 'Ekskul', kuota: 'Kuota', guru: 'Honor' };
+    if (lbl) lbl.textContent = `${navLabelMap[cfg.mode] || 'Honor'} #${idx} / ${total}`;
+    if (sum) {
+        if (!per) sum.textContent = `Belum ada data periode (${formatMonthKeyLabel(appState.activeMonth || 'all')}).`;
+        else {
+            const tglDok = per.tanggal || per.tanggalLunas || '';
+            const tglLunas = per.tanggalLunas || per.tanggal || '';
+            const datePart = (tglDok && tglLunas && tglDok !== tglLunas)
+                ? `Tgl: ${esc(fmtDateId(tglDok))} &bull; Lunas Bayar: ${esc(fmtDateId(tglLunas))}`
+                : `Lunas Bayar: ${esc(fmtDateId(tglLunas))}`;
+            sum.innerHTML = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold mr-1 ${cfg.badgeCls}">${cfg.shortLabel}</span>` +
+                `<span class="font-bold ${cfg.textAccent}">[${esc(per.nomorBnu || '-')}]</span> ` +
+                `<span class="font-semibold">${esc(per.bulanTahun || '-')}</span> &bull; ` +
+                `<span class="text-slate-600">${datePart}</span> &bull; ` +
+                `<span>${esc(per.uraian || '-')}</span> &bull; ` +
+                `<span class="font-bold text-slate-900">Total Diterima: ${esc(fmtRp(totals.netto))} (${totals.count} ${cfg.colPenerimaUnit} Aktif)</span>`;
+        }
+    }
+}
+
+function selectPeriodByIdByMode(mode, id) {
+    const cfg = getPayModeConfig(mode);
+    syncStateByPayMode(cfg.mode);
+    const allList = appState[cfg.periodKey] || [];
+    const idx = allList.findIndex(p => p.id === id);
+    if (idx < 0) return;
+    appState[cfg.activeIdxKey] = idx;
+    appState.activeHonorMode = cfg.mode;
+    syncActiveByPayMode(cfg.mode);
+    saveState();
+    updateHonorHeaderAndFormula();
+    renderPeriodsTableByMode(cfg.mode);
+    renderRecipientsTableByMode(cfg.mode);
+    if (cfg.mode === 'ekskul') {
+        renderEkskulScheduleTable();
+        renderEkskulPhotosList();
+    }
+    renderHonorActivePrintSheets();
+}
+
+function selectHonorPeriodById(id) { selectPeriodByIdByMode('guru', id); }
+function selectTukangPeriodById(id) { selectPeriodByIdByMode('tukang', id); }
+function selectEkskulPeriodById(id) { selectPeriodByIdByMode('ekskul', id); }
+function selectKuotaPeriodById(id) { selectPeriodByIdByMode('kuota', id); }
+
+function selectHonorPeriodIndex(idx) {
+    const filtered = getFilteredPeriodsByMode(appState.activeHonorMode);
+    if (idx < 0 || idx >= filtered.length) return;
+    selectPeriodByIdByMode(appState.activeHonorMode, filtered[idx].id);
+}
+
+function prevHonorPeriod() {
+    const mode = appState.activeHonorMode;
+    const filtered = getFilteredPeriodsByMode(mode);
+    if (filtered.length === 0) return;
+    const cur = getActivePeriodByMode(mode);
+    const relIdx = cur ? Math.max(0, filtered.findIndex(p => p.id === cur.id)) : 0;
+    selectPeriodByIdByMode(mode, filtered[(relIdx - 1 + filtered.length) % filtered.length].id);
+}
+
+function nextHonorPeriod() {
+    const mode = appState.activeHonorMode;
+    const filtered = getFilteredPeriodsByMode(mode);
+    if (filtered.length === 0) return;
+    const cur = getActivePeriodByMode(mode);
+    const relIdx = cur ? Math.max(0, filtered.findIndex(p => p.id === cur.id)) : 0;
+    selectPeriodByIdByMode(mode, filtered[(relIdx + 1) % filtered.length].id);
+}
+
+function renderPeriodsTableByMode(mode) {
+    const cfg = getPayModeConfig(mode);
+    updateHonorHeaderAndFormula();
+    const tbody = document.getElementById(cfg.periodTbodyId);
+    if (!tbody) return;
+    const filtered = getFilteredPeriodsByMode(cfg.mode);
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400 italic">${esc(cfg.emptyPerMsg)}</td></tr>`;
+        return;
+    }
+    const cur = getActivePeriodByMode(cfg.mode);
+    const fnMap = {
+        guru: ['selectHonorPeriodById', 'updateHonorPeriod', 'deleteHonorPeriod'],
+        tukang: ['selectTukangPeriodById', 'updateTukangPeriod', 'deleteTukangPeriod'],
+        ekskul: ['selectEkskulPeriodById', 'updateEkskulPeriod', 'deleteEkskulPeriod'],
+        kuota: ['selectKuotaPeriodById', 'updateKuotaPeriod', 'deleteKuotaPeriod']
+    };
+    const [selFn, updFn, delFn] = fnMap[cfg.mode] || fnMap.guru;
+    tbody.innerHTML = filtered.map((p, idx) => {
+        const isSel = Boolean(cur && cur.id === p.id);
+        const pTot = getActiveHonorTotals(p.recipients || appState[cfg.recKey]);
+        const extraInfo = cfg.mode === 'ekskul'
+            ? `<span class="block text-[9px] text-slate-500">${(p.schedules || []).length} Jdw / ${(p.photos || []).length} Foto</span>`
+            : '';
+        return `
+        <tr class="${isSel ? cfg.bgActiveRow : 'bg-white hover:bg-slate-50'}">
+            <td class="p-1.5 text-center">
+                <button type="button" onclick="${selFn}('${esc(p.id)}')" class="w-full py-1 px-2 rounded font-bold cursor-pointer ${isSel ? cfg.bgBtnActive : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">#${idx + 1}</button>
+                <span class="block text-[9px] ${cfg.textAccent} font-semibold mt-0.5">${pTot.count} ${cfg.colPenerimaUnit}</span>
+                ${extraInfo}
+            </td>
+            <td class="p-0"><input type="text" value="${esc(p.nomorBnu)}" oninput="${updFn}('${esc(p.id)}','nomorBnu',this.value)" class="excel-cell-input font-bold text-center"></td>
+            <td class="p-0"><input type="text" value="${esc(p.program)}" oninput="${updFn}('${esc(p.id)}','program',this.value)" class="excel-cell-input text-center"></td>
+            <td class="p-0"><input type="text" value="${esc(p.kodeRekening)}" oninput="${updFn}('${esc(p.id)}','kodeRekening',this.value)" class="excel-cell-input font-mono text-[11px] text-center"></td>
+            <td class="p-0"><input type="text" value="${esc(p.bulanTahun)}" oninput="${updFn}('${esc(p.id)}','bulanTahun',this.value)" class="excel-cell-input font-semibold"></td>
+            <td class="p-0"><input type="date" value="${esc(p.tanggal || p.tanggalLunas || '')}" onchange="${updFn}('${esc(p.id)}','tanggal',this.value)" class="excel-cell-input"></td>
+            <td class="p-0"><input type="date" value="${esc(p.tanggalLunas || p.tanggal || '')}" onchange="${updFn}('${esc(p.id)}','tanggalLunas',this.value)" class="excel-cell-input"></td>
+            <td class="p-0"><input type="text" value="${esc(p.uraian)}" oninput="${updFn}('${esc(p.id)}','uraian',this.value)" class="excel-cell-input"></td>
+            <td class="p-1.5 text-center"><button type="button" onclick="${delFn}('${esc(p.id)}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
+        </tr>`;
+    }).join('');
+}
+
+function renderHonorPeriodsTable() { renderPeriodsTableByMode('guru'); }
+function renderTukangPeriodsTable() { renderPeriodsTableByMode('tukang'); }
+function renderEkskulPeriodsTable() { renderPeriodsTableByMode('ekskul'); }
+function renderKuotaPeriodsTable() { renderPeriodsTableByMode('kuota'); }
+
+function updatePeriodByMode(mode, id, field, val) {
+    const cfg = getPayModeConfig(mode);
+    const p = (appState[cfg.periodKey] || []).find(x => x.id === id);
+    if (!p) return;
+    p[field] = val;
+    if (field === 'tanggal' && !p.tanggalLunas) p.tanggalLunas = val;
+    if (field === 'tanggalLunas' && !p.tanggal) p.tanggal = val;
+    if (['bulanTahun', 'tanggal', 'tanggalLunas'].includes(field)) {
+        p.bulanKey = getMonthKeyFromLabel(p.bulanTahun) || getMonthKeyFromIso(p.tanggal || p.tanggalLunas);
+        if (appState.activeMonth !== 'all' && p.bulanKey !== appState.activeMonth) {
+            appState.activeMonth = p.bulanKey;
+        }
+    }
+    saveState();
+    if (['bulanTahun', 'tanggal', 'tanggalLunas'].includes(field)) renderAllMonthBars();
+    updateHonorHeaderAndFormula();
+    renderHonorActivePrintSheets();
+}
+
+function updateHonorPeriod(id, field, val) { updatePeriodByMode('guru', id, field, val); }
+function updateTukangPeriod(id, field, val) { updatePeriodByMode('tukang', id, field, val); }
+function updateEkskulPeriod(id, field, val) { updatePeriodByMode('ekskul', id, field, val); }
+function updateKuotaPeriod(id, field, val) { updatePeriodByMode('kuota', id, field, val); }
+
+function addPeriodByMode(mode) {
+    const cfg = getPayModeConfig(mode);
+    syncStateByPayMode(cfg.mode);
+    const list = appState[cfg.periodKey] || (appState[cfg.periodKey] = []);
+    const n = list.length + 1;
+    const actMk = appState.activeMonth && appState.activeMonth !== 'all' ? appState.activeMonth : '';
+    let yr = appState.school.tahun || '2026';
+    let mIdx = (n - 1) % 12;
+    if (actMk && /^\d{4}-\d{2}$/.test(actMk)) {
+        yr = actMk.slice(0, 4);
+        mIdx = Math.max(0, Math.min(11, parseInt(actMk.slice(5, 7), 10) - 1));
+    }
+    const bln = NAMA_BULAN[mIdx];
+    const mKey = `${yr}-${String(mIdx + 1).padStart(2, '0')}`;
+    const lastDay = new Date(parseInt(yr, 10) || 2026, mIdx + 1, 0).getDate();
+    const defaultTgl = `${mKey}-${String(lastDay).padStart(2, '0')}`;
+    const newPer = {
+        id: `${cfg.perPrefix}-${Date.now()}`,
+        bulanKey: mKey,
+        nomorBnu: `${cfg.defaultBnuPrefix}${n}`,
+        program: cfg.defaultProgram,
+        kodeRekening: cfg.defaultRekening,
+        bulanTahun: `${bln} ${yr}`,
+        tanggal: defaultTgl,
+        tanggalLunas: defaultTgl,
+        uraian: `${cfg.uraianPrefix} Bulan ${bln} ${yr}`,
+        recipients: JSON.parse(JSON.stringify(appState[cfg.recKey] || []))
+    };
+    if (cfg.mode === 'ekskul') {
+        newPer.schedules = [];
+        newPer.photoLayout = '2';
+        newPer.photos = [];
+    }
+    list.push(newPer);
+    appState[cfg.activeIdxKey] = list.length - 1;
+    appState.activeHonorMode = cfg.mode;
+    syncActiveByPayMode(cfg.mode);
+    saveState();
+    renderAllMonthBars();
+    renderPeriodsTableByMode(cfg.mode);
+    renderRecipientsTableByMode(cfg.mode);
+    if (cfg.mode === 'ekskul') {
+        renderEkskulScheduleTable();
+        renderEkskulPhotosList();
+    }
+    renderHonorActivePrintSheets();
+    const labelMode = cfg.mode === 'tukang' ? 'Upah Tukang' : (cfg.mode === 'ekskul' ? 'Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Pulsa / Kuota Internet' : 'Honorarium'));
+    toast(`Periode ${labelMode} ${bln} ${yr} ditambahkan!`, 'success');
+}
+
+function addHonorPeriod() { addPeriodByMode('guru'); }
+function addTukangPeriod() { addPeriodByMode('tukang'); }
+function addEkskulPeriod() { addPeriodByMode('ekskul'); }
+function addKuotaPeriod() { addPeriodByMode('kuota'); }
+
+function generate12MonthsByMode(mode) {
+    const cfg = getPayModeConfig(mode);
+    syncStateByPayMode(cfg.mode);
+    const yr = appState.school.tahun || '2026';
+    const recSnapshot = JSON.parse(JSON.stringify(appState[cfg.recKey] || []));
+    const bnuPfx = cfg.mode === 'tukang' ? 'BNU-T' : (cfg.mode === 'ekskul' ? 'BNU-E' : (cfg.mode === 'kuota' ? 'BNU-K' : 'BNU'));
+    appState[cfg.periodKey] = NAMA_BULAN.map((bln, i) => {
+        const mKey = `${yr}-${String(i + 1).padStart(2, '0')}`;
+        const lastDay = new Date(parseInt(yr, 10) || 2026, i + 1, 0).getDate();
+        const defaultTgl = `${mKey}-${String(lastDay).padStart(2, '0')}`;
+        const obj = {
+            id: `${cfg.perPrefix}-${yr}-${i + 1}-${Date.now()}`,
+            bulanKey: mKey,
+            nomorBnu: `${bnuPfx}${String(i + 1).padStart(2, '0')}`,
+            program: cfg.defaultProgram,
+            kodeRekening: cfg.defaultRekening,
+            bulanTahun: `${bln} ${yr}`,
+            tanggal: defaultTgl,
+            tanggalLunas: defaultTgl,
+            uraian: `${cfg.uraianPrefix} Bulan ${bln} ${yr}`,
+            recipients: JSON.parse(JSON.stringify(recSnapshot))
+        };
+        if (cfg.mode === 'ekskul') {
+            obj.schedules = [];
+            obj.photoLayout = '2';
+            obj.photos = [];
+        }
+        return obj;
+    });
+    appState.activeMonth = 'all';
+    appState[cfg.activeIdxKey] = 0;
+    appState.activeHonorMode = cfg.mode;
+    syncActiveByPayMode(cfg.mode);
+    saveState();
+    renderAllMonthBars();
+    renderPeriodsTableByMode(cfg.mode);
+    renderRecipientsTableByMode(cfg.mode);
+    if (cfg.mode === 'ekskul') {
+        renderEkskulScheduleTable();
+        renderEkskulPhotosList();
+    }
+    renderHonorActivePrintSheets();
+    const labelMode = cfg.mode === 'tukang' ? 'Upah Tukang' : (cfg.mode === 'ekskul' ? 'Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Pulsa / Kuota Internet' : 'Honorarium'));
+    toast(`12 Periode ${labelMode} (Jan - Des ${yr}) dibuat!`, 'success');
+}
+
+function generate12MonthsHonor() { generate12MonthsByMode('guru'); }
+function generate12MonthsTukang() { generate12MonthsByMode('tukang'); }
+function generate12MonthsEkskul() { generate12MonthsByMode('ekskul'); }
+function generate12MonthsKuota() { generate12MonthsByMode('kuota'); }
+
+function deletePeriodByMode(mode, id) {
+    const cfg = getPayModeConfig(mode);
+    const list = appState[cfg.periodKey] || [];
+    if (list.length <= 1) { toast('Minimal tersisa 1 periode.', 'error'); return; }
+    appState[cfg.periodKey] = list.filter(p => p.id !== id);
+    if (appState[cfg.activeIdxKey] >= appState[cfg.periodKey].length) {
+        appState[cfg.activeIdxKey] = appState[cfg.periodKey].length - 1;
+    }
+    syncActiveByPayMode(cfg.mode);
+    saveState();
+    renderAllMonthBars();
+    renderPeriodsTableByMode(cfg.mode);
+    renderRecipientsTableByMode(cfg.mode);
+    if (cfg.mode === 'ekskul') {
+        renderEkskulScheduleTable();
+        renderEkskulPhotosList();
+    }
+    renderHonorActivePrintSheets();
+}
+
+function deleteHonorPeriod(id) { deletePeriodByMode('guru', id); }
+function deleteTukangPeriod(id) { deletePeriodByMode('tukang', id); }
+function deleteEkskulPeriod(id) { deletePeriodByMode('ekskul', id); }
+function deleteKuotaPeriod(id) { deletePeriodByMode('kuota', id); }
+
+function renderRecipientsFooterByMode(mode) {
+    const cfg = getPayModeConfig(mode);
+    const tfoot = document.getElementById(cfg.recTfootId);
+    if (!tfoot) return;
+    const t = getActiveHonorTotals(appState[cfg.recKey]);
+    const labelMap = { tukang: 'Tukang/Pekerja', ekskul: 'Pembina Ekskul', kuota: 'Penerima Kuota', guru: 'Penerima' };
+    tfoot.innerHTML = `
+        <tr class="${cfg.bgTfoot} font-bold text-slate-800">
+            <td colspan="9" class="py-2 px-3 text-right uppercase">Total ${labelMap[cfg.mode] || 'Penerima'} Aktif (${t.count} Orang)</td>
+            <td class="py-2 px-2 text-right font-mono">${fmtRp(t.bruto, false)}</td>
+            <td class="py-2 px-2 text-right font-mono text-rose-700">${fmtRp(t.pajak, false)}</td>
+            <td class="py-2 px-2 text-right font-mono ${cfg.textAccent}">${fmtRp(t.netto, false)}</td>
+            <td></td>
+        </tr>`;
+}
+
+function renderRecipientsTableByMode(mode) {
+    const cfg = getPayModeConfig(mode);
+    const tbody = document.getElementById(cfg.recTbodyId);
+    if (!tbody) return;
+    const recs = appState[cfg.recKey] || [];
+    const fnMap = {
+        guru: ['updateHonorRec', 'deleteHonorRec'],
+        tukang: ['updateTukangRec', 'deleteTukangRec'],
+        ekskul: ['updateEkskulRec', 'deleteEkskulRec'],
+        kuota: ['updateKuotaRec', 'deleteKuotaRec']
+    };
+    const [updFn, delFn] = fnMap[cfg.mode] || fnMap.guru;
+    const idPfx = cfg.idPfx;
+    tbody.innerHTML = recs.map((r, idx) => {
+        const c = calcHonorRecipient(r);
+        const satOpts = Array.from(new Set([...cfg.satuanOptions, r.satuan].filter(Boolean)))
+            .map(opt => `<option value="${esc(opt)}" ${r.satuan === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('');
+        return `
+        <tr class="${r.aktif ? 'bg-white' : 'bg-slate-100 text-slate-400'}">
+            <td class="p-1 text-center"><input type="checkbox" ${r.aktif ? 'checked' : ''} onchange="${updFn}('${esc(r.id)}','aktif',this.checked,true)" class="w-4 h-4 ${cfg.accentClass} cursor-pointer"></td>
+            <td class="p-1 text-center font-semibold text-slate-500">${idx + 1}</td>
+            <td class="p-0"><input type="text" value="${esc(r.nama)}" oninput="${updFn}('${esc(r.id)}','nama',this.value,false)" class="excel-cell-input font-semibold"></td>
+            <td class="p-0"><input type="text" value="${esc(r.nuptk)}" oninput="${updFn}('${esc(r.id)}','nuptk',this.value,false)" class="excel-cell-input text-center"></td>
+            <td class="p-0"><input type="text" value="${esc(r.jabatan)}" oninput="${updFn}('${esc(r.id)}','jabatan',this.value,false)" class="excel-cell-input text-center"></td>
+            <td class="p-0"><input type="number" min="0" step="0.5" value="${esc(r.volume)}" oninput="${updFn}('${esc(r.id)}','volume',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-center font-bold"></td>
+            <td class="p-0">
+                <select onchange="${updFn}('${esc(r.id)}','satuan',this.value,false)" class="excel-cell-input bg-transparent text-center">${satOpts}</select>
+            </td>
+            <td class="p-0"><input type="number" min="0" step="${cfg.mode === 'guru' ? '50000' : '10000'}" value="${esc(r.tarif)}" oninput="${updFn}('${esc(r.id)}','tarif',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-right font-semibold"></td>
+            <td class="p-0"><input type="number" min="0" max="30" step="0.5" value="${esc(r.pphPersen)}" oninput="${updFn}('${esc(r.id)}','pphPersen',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-center"></td>
+            <td id="${idPfx}-bruto-${esc(r.id)}" class="px-2 py-1 text-right font-mono">${fmtRp(c.bruto, false)}</td>
+            <td id="${idPfx}-pajak-${esc(r.id)}" class="px-2 py-1 text-right font-mono text-rose-700">${fmtRp(c.pajak, false)}</td>
+            <td id="${idPfx}-netto-${esc(r.id)}" class="px-2 py-1 text-right font-mono font-bold ${cfg.textAccent}">${fmtRp(c.netto, false)}</td>
+            <td class="p-1 text-center"><button type="button" onclick="${delFn}('${esc(r.id)}')" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
+        </tr>`;
+    }).join('');
+    renderRecipientsFooterByMode(cfg.mode);
+}
+
+function renderHonorRecipientsTable() { renderRecipientsTableByMode('guru'); }
+function renderTukangRecipientsTable() { renderRecipientsTableByMode('tukang'); }
+function renderEkskulRecipientsTable() { renderRecipientsTableByMode('ekskul'); }
+function renderKuotaRecipientsTable() { renderRecipientsTableByMode('kuota'); }
+
+function updateRecByMode(modeName, id, field, val, mode = false) {
+    const cfg = getPayModeConfig(modeName);
+    const r = (appState[cfg.recKey] || []).find(x => x.id === id);
+    if (!r) return;
+    r[field] = val;
+    syncStateByPayMode(cfg.mode);
+    saveState();
+    const idPfx = cfg.idPfx;
+    if (mode === true) {
+        renderPeriodsTableByMode(cfg.mode);
+        renderRecipientsTableByMode(cfg.mode);
+    } else if (mode === 'calc') {
+        const c = calcHonorRecipient(r);
+        const elB = document.getElementById(`${idPfx}-bruto-${r.id}`);
+        const elP = document.getElementById(`${idPfx}-pajak-${r.id}`);
+        const elN = document.getElementById(`${idPfx}-netto-${r.id}`);
+        if (elB) elB.textContent = fmtRp(c.bruto, false);
+        if (elP) elP.textContent = fmtRp(c.pajak, false);
+        if (elN) elN.textContent = fmtRp(c.netto, false);
+        renderRecipientsFooterByMode(cfg.mode);
+    }
+    updateHonorHeaderAndFormula();
+    renderHonorActivePrintSheets();
+}
+
+function updateHonorRec(id, field, val, mode = false) { updateRecByMode('guru', id, field, val, mode); }
+function updateTukangRec(id, field, val, mode = false) { updateRecByMode('tukang', id, field, val, mode); }
+function updateEkskulRec(id, field, val, mode = false) { updateRecByMode('ekskul', id, field, val, mode); }
+function updateKuotaRec(id, field, val, mode = false) { updateRecByMode('kuota', id, field, val, mode); }
+
+function toggleAllRecipientsByMode(mode, checked) {
+    const cfg = getPayModeConfig(mode);
+    (appState[cfg.recKey] || []).forEach(r => { r.aktif = checked; });
+    syncStateByPayMode(cfg.mode);
+    saveState();
+    renderPeriodsTableByMode(cfg.mode);
+    renderRecipientsTableByMode(cfg.mode);
+    updateHonorHeaderAndFormula();
+    renderHonorActivePrintSheets();
+    toast(checked ? `Semua ${cfg.colPenerimaUnit.toLowerCase()} diaktifkan.` : `Semua centang ${cfg.colPenerimaUnit.toLowerCase()} dikosongkan.`, 'info');
+}
+
+function toggleAllHonorRecipients(checked) { toggleAllRecipientsByMode('guru', checked); }
+function toggleAllTukangRecipients(checked) { toggleAllRecipientsByMode('tukang', checked); }
+function toggleAllEkskulRecipients(checked) { toggleAllRecipientsByMode('ekskul', checked); }
+function toggleAllKuotaRecipients(checked) { toggleAllRecipientsByMode('kuota', checked); }
+
+function addRecipientByMode(mode) {
+    const cfg = getPayModeConfig(mode);
+    if (!Array.isArray(appState[cfg.recKey])) appState[cfg.recKey] = [];
+    appState[cfg.recKey].push({
+        id: `${cfg.rowPrefix}-${Date.now()}`,
+        aktif: true,
+        nama: cfg.defaultNama,
+        nuptk: cfg.mode === 'kuota' ? '08xx-xxxx-xxxx' : '-',
+        jabatan: cfg.defaultJabatan,
+        volume: 1,
+        satuan: cfg.defaultSatuan,
+        tarif: cfg.defaultTarif,
+        pphPersen: 0
+    });
+    syncStateByPayMode(cfg.mode);
+    saveState();
+    renderPeriodsTableByMode(cfg.mode);
+    renderRecipientsTableByMode(cfg.mode);
+    updateHonorHeaderAndFormula();
+    renderHonorActivePrintSheets();
+}
+
+function addHonorRecipient() { addRecipientByMode('guru'); }
+function addTukangRecipient() { addRecipientByMode('tukang'); }
+function addEkskulRecipient() { addRecipientByMode('ekskul'); }
+function addKuotaRecipient() { addRecipientByMode('kuota'); }
+
+function deleteRecByMode(mode, id) {
+    const cfg = getPayModeConfig(mode);
+    const list = appState[cfg.recKey] || [];
+    if (list.length <= 1) { toast(`Minimal tersisa 1 ${cfg.colPenerimaUnit.toLowerCase()}.`, 'error'); return; }
+    appState[cfg.recKey] = list.filter(x => x.id !== id);
+    syncStateByPayMode(cfg.mode);
+    saveState();
+    renderPeriodsTableByMode(cfg.mode);
+    renderRecipientsTableByMode(cfg.mode);
+    updateHonorHeaderAndFormula();
+    renderHonorActivePrintSheets();
+}
+
+function deleteHonorRec(id) { deleteRecByMode('guru', id); }
+function deleteTukangRec(id) { deleteRecByMode('tukang', id); }
+function deleteEkskulRec(id) { deleteRecByMode('ekskul', id); }
+function deleteKuotaRec(id) { deleteRecByMode('kuota', id); }
+
+// --- HELPER PENERIMA PULSA & KUOTA INTERNET (OPERATOR & BENDAHARA) ---
+function renderKuotaEmpPickDropdown() {
+    const sel = document.getElementById('kuota-pick-emp-select');
+    if (!sel) return;
+    sel.innerHTML = (appState.employees || []).map(e =>
+        `<option value="${esc(e.id)}">${esc(e.nama)} (${esc(e.jabatan || 'GURU')})</option>`
+    ).join('');
+}
+
+function addKuotaRecFromEmployee() {
+    const sel = document.getElementById('kuota-pick-emp-select');
+    if (!sel) return;
+    const emp = (appState.employees || []).find(e => e.id === sel.value);
+    if (!emp) return;
+    if (!Array.isArray(appState.kuotaRecipients)) appState.kuotaRecipients = [];
+    const jabUp = (emp.jabatan || '').toUpperCase();
+    const roleLabel = jabUp.includes('BENDAHARA')
+        ? 'BENDAHARA BOS'
+        : (jabUp.includes('OPERATOR') ? 'OPERATOR SEKOLAH' : (jabUp || 'OPERATOR / BENDAHARA'));
+    appState.kuotaRecipients.push({
+        id: `kta-${Date.now()}`,
+        aktif: true,
+        nama: (emp.nama || '-').toUpperCase(),
+        nuptk: '08xx-xxxx-xxxx',
+        jabatan: roleLabel,
+        volume: 1,
+        satuan: 'Paket',
+        tarif: 100000,
+        pphPersen: 0
+    });
+    syncStateKuotaRecipientsToActivePeriod();
+    saveState();
+    renderKuotaPeriodsTable();
+    renderKuotaRecipientsTable();
+    updateHonorHeaderAndFormula();
+    renderHonorActivePrintSheets();
+    toast(`${emp.nama} ditambahkan ke daftar penerima kuota.`, 'success');
+}
+
+function fillKuotaOperatorBendahara() {
+    const emps = Array.isArray(appState.employees) ? appState.employees : [];
+    const sc = appState.school || {};
+    if (!Array.isArray(appState.kuotaRecipients)) appState.kuotaRecipients = [];
+
+    const bendEmp = emps.find(e => e.id === sc.bendaharaId) || emps.find(e => (e.jabatan || '').toUpperCase().includes('BENDAHARA'));
+    const opEmp = emps.find(e => /\b(OPERATOR|OPS)\b/i.test(e.jabatan || '') || (e.jabatan || '').toUpperCase().includes('OPERATOR'));
+    const candidates = [];
+    const bendNama = (sc.bendaharaNama || bendEmp?.nama || '').trim();
+    if (bendNama) candidates.push({ nama: bendNama.toUpperCase(), jabatan: 'BENDAHARA BOS' });
+    if (opEmp && (opEmp.nama || '').trim()) {
+        candidates.push({ nama: opEmp.nama.trim().toUpperCase(), jabatan: 'OPERATOR SEKOLAH' });
+    } else {
+        candidates.push({ nama: 'OPERATOR SEKOLAH', jabatan: 'OPERATOR SEKOLAH' });
+    }
+
+    const existingNames = new Set(appState.kuotaRecipients.map(r => (r.nama || '').trim().toUpperCase()));
+    let added = 0;
+    candidates.forEach((cand, idx) => {
+        if (existingNames.has(cand.nama)) return;
+        existingNames.add(cand.nama);
+        appState.kuotaRecipients.push({
+            id: `kta-ob-${Date.now()}-${idx}`,
+            aktif: true,
+            nama: cand.nama,
+            nuptk: '08xx-xxxx-xxxx',
+            jabatan: cand.jabatan,
+            volume: 1,
+            satuan: 'Paket',
+            tarif: 100000,
+            pphPersen: 0
+        });
+        added++;
+    });
+
+    if (added > 0) {
+        syncStateKuotaRecipientsToActivePeriod();
+        saveState();
+        renderKuotaPeriodsTable();
+        renderKuotaRecipientsTable();
+        updateHonorHeaderAndFormula();
+        renderHonorActivePrintSheets();
+        toast(`${added} penerima (Operator & Bendahara) ditambahkan ke periode aktif!`, 'success');
+    } else {
+        toast('Operator & Bendahara sudah ada pada daftar penerima kuota periode ini.', 'info');
+    }
+}
