@@ -1,4 +1,4 @@
-// ==================== PEMUAT PARSIAL VIEW HTML (LOCALHOST MODULAR) ====================
+// ==================== PEMUAT PARSIAL VIEW HTML (LOCALHOST MODULAR LINTAS-OS) ====================
 const APP_VIEW_MODULES = [
     'views/dashboard.html',
     'views/spj.html',
@@ -7,6 +7,13 @@ const APP_VIEW_MODULES = [
     'views/transpor.html',
     'views/profil.html'
 ];
+
+function getLauncherHintForCurrentOS() {
+    const ua = String(navigator?.userAgent || navigator?.platform || '').toLowerCase();
+    if (ua.includes('linux')) return '<code>./buka_spj_bos.sh</code> (atau ikon aplikasi <strong>SPJ BOS Terpadu</strong> di Menu Linux)';
+    if (ua.includes('mac')) return '<code>./buka_spj_bos.sh</code> melalui Terminal';
+    return '<strong>Buka_SPJ_BOS.bat</strong> (untuk Windows) atau <code>./buka_spj_bos.sh</code> (untuk Linux/macOS)';
+}
 
 function renderViewLoaderNotice(title, htmlBody, showRetry = false) {
     const mainEl = document.getElementById('app-main');
@@ -27,9 +34,9 @@ function renderViewLoaderNotice(title, htmlBody, showRetry = false) {
 async function loadAppViews() {
     if (window.location.protocol === 'file:') {
         renderViewLoaderNotice(
-            'Buka Aplikasi Melalui Shortcut Desktop / Localhost',
+            'Buka Aplikasi Melalui Peluncur Localhost (Windows / Linux / macOS)',
             `<p>Aplikasi SPJ BOS Terpadu versi modular tidak dapat memuat komponen HTML saat dibuka langsung lewat protokol <code>file:///</code> karena pembatasan keamanan browser.</p>
-             <p class="font-semibold text-slate-800">Silakan tutup tab ini lalu jalankan <strong>Buka_SPJ_BOS.bat</strong> (atau shortcut Desktop) agar aplikasi berjalan normal di <code>http://localhost:5784/</code>.</p>`
+             <p class="font-semibold text-slate-800">Silakan tutup tab ini lalu jalankan ${getLauncherHintForCurrentOS()} agar aplikasi berjalan normal di <code>http://localhost:5784/</code>.</p>`
         );
         return false;
     }
@@ -57,7 +64,7 @@ async function loadAppViews() {
     } catch (err) {
         renderViewLoaderNotice(
             'Gagal Memuat Tampilan Aplikasi',
-            `<p>Pastikan server lokal <strong>server_spj_bos.ps1</strong> berjalan aktif dan folder <code>views/</code> lengkap.</p>
+            `<p>Pastikan server lokal (<strong>server_spj_bos.ps1</strong> di Windows atau <strong>server_spj_bos.py</strong> di Linux/macOS) berjalan aktif dan folder <code>views/</code> lengkap.</p>
              <p class="font-mono text-rose-700 bg-rose-50 px-3 py-2 rounded-lg border border-rose-200">${esc(err?.message || String(err))}</p>`,
             true
         );

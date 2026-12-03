@@ -236,11 +236,11 @@ function renderSecurityStatusUI() {
         if (!info.hasCrypto) {
             notice.className = 'rounded-xl border border-rose-200 bg-rose-50 text-rose-800 p-3.5 text-xs space-y-1';
             notice.innerHTML = `<div class="font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Enkripsi Web Crypto Tidak Tersedia di Mode Ini</div>
-                <p>Browser memblokir fitur enkripsi modern pada pembukaan langsung <code>file:///</code>. Jalankan file <strong>Buka_SPJ_BOS.bat</strong> agar aplikasi berjalan di <strong>http://localhost:5784/</strong> dan enkripsi AES-256 dapat diaktifkan.</p>`;
+                <p>Browser memblokir fitur enkripsi modern pada pembukaan langsung <code>file:///</code>. Jalankan <strong>Buka_SPJ_BOS.bat</strong> (Windows) atau <strong>./buka_spj_bos.sh</strong> (Linux/macOS) agar berjalan di <strong>http://localhost:5784/</strong>.</p>`;
         } else if (info.proto === 'file:') {
             notice.className = 'rounded-xl border border-amber-200 bg-amber-50 text-amber-900 p-3.5 text-xs space-y-1';
             notice.innerHTML = `<div class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i>Disarankan Membuka Lewat Mode Localhost Desktop</div>
-                <p>Anda sedang membuka HTML langsung (<code>file:///</code>). Untuk berjalan seperti aplikasi laptop di <strong>http://localhost:5784/</strong> (terpisah dari Dapodik 5774), jalankan <strong>Buka_SPJ_BOS.bat</strong>. Bila sudah punya data di mode file ini, klik <strong>Backup JSON</strong> di Dashboard lalu <strong>Restore</strong> 1 kali di versi Localhost.</p>`;
+                <p>Anda sedang membuka HTML langsung (<code>file:///</code>). Untuk berjalan di <strong>http://localhost:5784/</strong>, jalankan <strong>Buka_SPJ_BOS.bat</strong> (Windows) atau <strong>./buka_spj_bos.sh</strong> (Linux/macOS).</p>`;
         } else if (info.isLocalhost) {
             notice.className = 'rounded-xl border border-sky-200 bg-sky-50 text-sky-900 p-3.5 text-xs space-y-1';
             notice.innerHTML = `<div class="font-bold"><i class="fa-solid fa-circle-check text-sky-600 mr-1"></i>Mode Aplikasi Laptop Localhost Aktif (http://${esc(info.host)})</div>

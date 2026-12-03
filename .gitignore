@@ -1,0 +1,3 @@
+# Abaikan berkas sementara penulisan atomik & log runtime server
+*.tmp
+data_lokal/server_spj_bos.log

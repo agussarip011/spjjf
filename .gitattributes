@@ -1,0 +1,6 @@
+# Pastikan skrip Linux/macOS selalu berformat LF dan skrip Windows selalu CRLF di GitHub
+*.sh text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
