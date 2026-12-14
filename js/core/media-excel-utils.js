@@ -130,23 +130,23 @@ function updateHeaderDiskStatusUI(status, detail = '') {
     if (!btn || !icon || !lbl) return;
 
     if (status === 'saving') {
-        btn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-bold cursor-pointer transition';
+        btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-rotate fa-spin text-sky-600';
-        lbl.textContent = 'Simpan Disk...';
+        lbl.textContent = 'Menyimpan...';
     } else if (status === 'saved') {
         const sizeTxt = diskSyncRuntime.lastSavedBytes > 0 ? ` (${formatByteSizeId(diskSyncRuntime.lastSavedBytes)})` : '';
-        btn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer transition';
-        icon.className = 'fa-solid fa-hard-drive text-emerald-600';
-        lbl.textContent = `Disk Aman${sizeTxt}`;
+        btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition';
+        icon.className = 'fa-solid fa-circle-check text-[#107c41] text-[10px]';
+        lbl.textContent = `Tersimpan${sizeTxt}`;
         btn.title = `Tersimpan otomatis di harddisk lokal: data_lokal\\database_spj_bos.json${sizeTxt}. Bebas batas 5 MB browser & aman walau riwayat browser dihapus.`;
         if (foot) {
-            foot.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Auto-Save Harddisk Aktif: <strong>data_lokal/database_spj_bos.json</strong>${sizeTxt} (bebas batas 5 MB browser &amp; aman dari Clear History).`;
+            foot.innerHTML = `<i class="fa-solid fa-circle-check text-[#107c41] mr-1"></i>Database lokal aktif: <strong>data_lokal/database_spj_bos.json</strong>${sizeTxt} &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
         }
     } else if (status === 'browser_only') {
-        btn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer transition';
+        btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-database text-amber-600';
         lbl.textContent = detail || 'Memori Browser';
-        btn.title = 'Jalankan lewat Buka_SPJ_BOS.bat agar Auto-Save ke folder data_lokal\\database_spj_bos.json aktif.';
+        btn.title = 'Jalankan lewat Buka_SPJ_BOS.bat (Windows) atau ./buka_spj_bos.sh (Linux/macOS) agar Auto-Save ke data_lokal/database_spj_bos.json aktif.';
     }
 }
 

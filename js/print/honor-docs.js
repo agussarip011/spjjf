@@ -762,8 +762,8 @@ function renderBukuPembantuView() {
         const b = document.getElementById('buku-sub-' + k);
         if (!b) return;
         b.className = k === jenisBuku
-            ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-700 text-white cursor-pointer transition shadow-sm'
-            : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-white cursor-pointer transition';
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0d5da6] text-white cursor-pointer transition shadow-2xs'
+            : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white cursor-pointer transition';
     });
 
     const selEl = document.getElementById('buku-pembantu-bulan');

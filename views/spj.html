@@ -52,16 +52,16 @@
                         <input type="file" id="inp-file-bku" accept=".pdf,.xlsx,.xls,.csv" onchange="handleArkasFileSelect(this)" class="hidden">
                     </label>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" id="btn-process-file" onclick="processUploadedArkasFile()" class="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm transition">
+                        <button type="button" id="btn-process-file" onclick="processUploadedArkasFile()" class="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                             <i class="fa-solid fa-wand-magic-sparkles"></i> Proses File BKU
                         </button>
-                        <button type="button" onclick="loadSampleBkuTahunan2026()" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition" title="Muat BKU Tahunan 2026 Lengkap (Januari s.d. November 2026 • 397 Baris / 353 Belanja • Desember Belum Dikerjakan)">
+                        <button type="button" onclick="loadSampleBkuTahunan2026()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Muat BKU Tahunan 2026 Lengkap (Januari s.d. November 2026 • 397 Baris / 353 Belanja • Desember Belum Dikerjakan)">
                             <i class="fa-solid fa-book-bookmark text-indigo-600"></i> BKU Tahunan 2026 (Jan–Nov • 397)
                         </button>
-                        <button type="button" onclick="loadSampleArkasDrafts()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition" title="Muat 53 transaksi pengeluaran dari BKU Agustus 2026 (tanpa menghapus bulan lain)">
+                        <button type="button" onclick="loadSampleArkasDrafts()" class="px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Muat 53 transaksi pengeluaran dari BKU Agustus 2026 (tanpa menghapus bulan lain)">
                             <i class="fa-solid fa-flask text-amber-600"></i> Agt 2026 (53)
                         </button>
-                        <button type="button" onclick="loadSampleArkasSeptember2026()" class="px-3 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition" title="Simulasi tambah BKU bulan September 2026 tanpa menghapus data Agustus 2026">
+                        <button type="button" onclick="loadSampleArkasSeptember2026()" class="px-3 py-2.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Simulasi tambah BKU bulan September 2026 tanpa menghapus data Agustus 2026">
                             <i class="fa-solid fa-calendar-plus text-teal-600"></i> + Sept 2026
                         </button>
                     </div>
@@ -74,7 +74,7 @@
                         <span>Atau Tempel (Paste) Teks dari PDF / Excel BKU ARKAS</span>
                     </div>
                     <textarea id="inp-paste-bku" rows="5" class="w-full rounded-2xl border border-slate-300 p-3 text-xs font-mono focus:border-emerald-600 outline-none" placeholder="Salin baris tabel dari Excel maupun langsung copy-paste dari PDF BKU ARKAS lalu tempel di sini...&#10;Contoh Excel/TSV:&#10;24-08-2026	03.03.06.	5.1.02.01.01.0055	BNU87	Konsumsi (makan) kegiatan perkemahan HUT pramuka	0	540.000	82.657.500&#10;Contoh copy langsung dari PDF:&#10;24-08-2026 03.03.06. Tongkat Pramuka 0 300.000 83.456.500 5.1.02.01.01.00 36 BNU86"></textarea>
-                    <button type="button" onclick="processPastedBkuText()" class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="processPastedBkuText()" class="w-full px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-paste"></i> Ekstrak dari Teks Paste (PDF / Excel)
                     </button>
                 </div>
@@ -91,7 +91,7 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-[11px] text-emerald-800">Upload BKU bulan baru otomatis menyimpan bulan sebelumnya.</span>
-                    <button type="button" onclick="switchSpjTab('komponen')" class="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="switchSpjTab('komponen')" class="px-3 py-1 rounded-xl text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-chart-pie"></i><span>12 Komponen Juknis BOSP (Daya Serap)</span>
                     </button>
                 </div>
@@ -112,7 +112,7 @@
                         </div>
                     </div>
                     <div class="shrink-0 flex flex-col items-stretch sm:items-end gap-1.5 w-full lg:w-auto">
-                        <button id="btn-distribute-all-bku" type="button" onclick="autoDistributeAllDrafts(false)" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#0d5da6] via-[#0e6f8c] to-[#107c41] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2 shadow-md transition">
+                        <button id="btn-distribute-all-bku" type="button" onclick="autoDistributeAllDrafts(false)" class="px-4 py-2.5 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2 shadow-md transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                             <i class="fa-solid fa-paper-plane"></i>
                             <span>Kirim ke Semua Modul (1-Klik)</span>
                             <span id="bku-dist-all-count" class="px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">0 Baris</span>
@@ -172,7 +172,7 @@
             <!-- 3 Kartu Kas Utama (Total Penerimaan, Total Pengeluaran, Saldo Akhir) -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <!-- Kartu 1: Total Penerimaan -->
-                <div class="rounded-2xl border-2 border-emerald-500/80 bg-white p-4 shadow-xs flex flex-col justify-between">
+                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col justify-between">
                     <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
                         <span>Total Penerimaan</span>
                         <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -184,7 +184,7 @@
                 </div>
 
                 <!-- Kartu 2: Total Pengeluaran -->
-                <div class="rounded-2xl border-2 border-rose-500/80 bg-white p-4 shadow-xs flex flex-col justify-between">
+                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col justify-between">
                     <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
                         <span>Total Pengeluaran</span>
                         <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -196,7 +196,7 @@
                 </div>
 
                 <!-- Kartu 3: Saldo Akhir -->
-                <div class="rounded-2xl bg-gradient-to-br from-[#0b4fd4] via-[#0d5da6] to-[#0a3f9e] text-white p-4 shadow-md flex flex-col justify-between">
+                <div class="rounded-2xl bg-[#0d5da6] text-white p-4 shadow-md flex flex-col justify-between">
                     <div class="flex items-center justify-between text-xs font-semibold text-blue-100">
                         <span>Saldo Akhir</span>
                         <span class="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
@@ -226,7 +226,7 @@
             <div class="relative flex-1">
                 <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                 <input type="text" id="draft-search-input" oninput="renderDraftsTable()" onkeydown="if(event.key==='Escape'){clearDraftSearch();}" placeholder="Cari No. Bukti (BNU02, BNU86), uraian belanja, kode rekening, kegiatan, tanggal, atau nominal..." class="w-full pl-9 pr-9 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0d5da6] focus:ring-2 focus:ring-blue-100 outline-none transition">
-                <button type="button" id="btn-clear-draft-search" onclick="clearDraftSearch()" title="Bersihkan pencarian" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-rose-100 text-slate-600 hover:text-rose-700 text-[11px] flex items-center justify-center cursor-pointer transition">
+                <button type="button" id="btn-clear-draft-search" onclick="clearDraftSearch()" title="Bersihkan pencarian" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-[11px] flex items-center justify-center cursor-pointer transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -250,7 +250,7 @@
                     <p id="bku-ref-school-sub" class="text-[11px] text-slate-500 mt-0.5">Data dari SD NEGERI CIPTAGUMATI - Tahun 2026</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <select id="bku-ref-month-select" onchange="setActiveMonth(this.value)" class="rounded-xl border-2 border-[#0d5da6] px-3 py-1.5 text-xs font-extrabold text-slate-800 bg-white outline-none cursor-pointer shadow-2xs">
+                    <select id="bku-ref-month-select" onchange="setActiveMonth(this.value)" class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-extrabold text-slate-800 bg-white outline-none cursor-pointer shadow-2xs">
                         <option value="all">Semua Bulan (Tahunan)</option>
                     </select>
                     <select id="draft-filter-cat" onchange="renderDraftsTable()" class="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white outline-none cursor-pointer">
@@ -267,11 +267,11 @@
                         <i class="fa-solid fa-layer-group"></i>
                         <span>Smart BNU: ON</span>
                     </button>
-                    <button type="button" id="btn-bku-expand-all" onclick="expandCollapseAllBkuGroups()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 transition" title="Buka atau lipat seluruh rincian kelompok BNU">
+                    <button type="button" id="btn-bku-expand-all" onclick="expandCollapseAllBkuGroups()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Buka atau lipat seluruh rincian kelompok BNU">
                         <i class="fa-solid fa-up-right-and-down-left-from-center text-[10px]"></i>
                         <span>Buka Semua</span>
                     </button>
-                    <button type="button" onclick="switchSpjTab('transaksi'); openPickDraftModal();" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition">
+                    <button type="button" onclick="switchSpjTab('transaksi'); openPickDraftModal();" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-hand-pointer"></i> Pilih Manual SPJ
                     </button>
                     <button type="button" onclick="clearDrafts()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition">
@@ -282,7 +282,7 @@
 
             <!-- Banner Deteksi Kode Baru 2027 & Peringatan Bulan Belum Dikerjakan -->
             <div id="bku-new-codes-review-banner" class="hidden"></div>
-            <div id="bku-unworked-month-banner" class="hidden m-4 rounded-2xl border-2 border-amber-300 bg-amber-50/90 p-4 text-amber-950"></div>
+            <div id="bku-unworked-month-banner" class="hidden m-4 rounded-2xl border border-slate-200 bg-amber-50/90 p-4 text-amber-950"></div>
 
             <div class="overflow-x-auto max-h-[560px] spj-table-contain">
                 <table class="w-full text-xs border-collapse tabular-nums">
@@ -313,7 +313,7 @@
 
         <!-- Ribbon Navigasi Worksheet SPJ -->
         <div class="spj-card overflow-visible">
-            <div class="spj-ribbon bg-gradient-to-r from-[#0b2545] via-[#0f3460] to-[#0d5da6] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl">
+            <div class="spj-ribbon bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl">
                 <div class="flex flex-wrap items-center gap-2.5">
                     <div class="flex items-center gap-2 pr-2.5 border-r border-white/25">
                         <i class="fa-solid fa-file-invoice-dollar text-lg text-amber-300"></i>
@@ -334,11 +334,11 @@
                     <button type="button" onclick="printCurrentSpjSheet()" class="px-3 py-1.5 rounded-lg bg-white text-[#0f294a] hover:bg-blue-50 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
                         <i class="fa-solid fa-print"></i><span>Cetak Lembar Ini</span>
                     </button>
-                    <button type="button" onclick="printActiveTxPaket5()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                    <button type="button" onclick="printActiveTxPaket5()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-layer-group"></i><span>Cetak Paket 5 SPJ</span>
                     </button>
                     <div class="relative" id="wrap-menu-cetak">
-                        <button type="button" onclick="toggleDropdown('menu-cetak-dokumen')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 border border-white/20 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                        <button type="button" onclick="toggleDropdown('menu-cetak-dokumen')" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white/10 hover:bg-white/20 text-white border border-white/20">
                             <i class="fa-solid fa-copy"></i>
                             <span>Cetak Banyak</span>
                             <i class="fa-solid fa-chevron-down text-[10px]"></i>
@@ -371,7 +371,7 @@
                             </button>
                         </div>
                     </div>
-                    <button type="button" onclick="exportSpjToExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5" title="Ekspor Excel Lengkap">
+                    <button type="button" onclick="exportSpjToExcel()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Ekspor Excel Lengkap">
                         <i class="fa-solid fa-file-excel"></i><span>Excel</span>
                     </button>
                 </div>
@@ -397,10 +397,10 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" onclick="openPickDraftModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                    <button type="button" onclick="openPickDraftModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-file-import"></i><span>Ambil dari BKU</span>
                     </button>
-                    <button type="button" onclick="createBlankQuickTx()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                    <button type="button" onclick="createBlankQuickTx()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-plus"></i><span>+ Transaksi Baru</span>
                     </button>
                 </div>
@@ -439,7 +439,7 @@
         <!-- SHEET 1: HALAMAN AWAL SIMPEL (PANDUAN 3 LANGKAH + DAFTAR TRANSAKSI + DATA UTAMA & RINCIAN) -->
         <div id="spj-sheet-utama" class="space-y-4">
             <!-- Banner Panduan 3 Langkah Mudah -->
-            <div class="bg-gradient-to-r from-emerald-50 via-white to-blue-50 border border-emerald-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-700 shadow-sm">
+            <div class="bg-white border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-700 shadow-sm">
                 <span class="px-2.5 py-1 rounded-full bg-[#107c41] text-white font-bold text-[11px] shrink-0">
                     <i class="fa-solid fa-lightbulb mr-1 text-amber-300"></i>CARA PAKAI MUDAH:
                 </span>
@@ -486,7 +486,7 @@
             <div id="du-form-container" class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
                 <!-- KOLOM KIRI: DATA UTAMA SIMPEL -->
                 <div class="xl:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
-                    <div class="bg-[#107c41] text-white px-4 py-2.5 flex items-center justify-between">
+                    <div class="bg-[#0f172a] text-white px-4 py-2.5 flex items-center justify-between">
                         <h3 class="font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center gap-2">
                             <i class="fa-solid fa-pen-to-square text-emerald-200"></i>
                             <span>DATA UTAMA TRANSAKSI (Simpel &amp; Mudah)</span>
@@ -558,7 +558,7 @@
                                     <span class="w-5 h-5 rounded-full bg-blue-600 text-white inline-flex items-center justify-center text-[10px] font-bold">2</span>
                                     <span>TOKO / PENYEDIA BARANG &amp; JASA</span>
                                 </div>
-                                <button type="button" onclick="openVendorModal()" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer">+ Tambah Toko Baru</button>
+                                <button type="button" onclick="openVendorModal()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">+ Tambah Toko Baru</button>
                             </div>
                             <div>
                                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Pilih Toko / Penyedia</label>
@@ -610,7 +610,7 @@
                                 </div>
                                 <div class="flex flex-wrap gap-1">
                                     <button type="button" onclick="syncActiveTxDates('same')" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold cursor-pointer">Samakan Semua Tanggal</button>
-                                    <button type="button" onclick="syncActiveTxDates('h-1')" class="px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-bold cursor-pointer">Otomatis Pesan H-1</button>
+                                    <button type="button" onclick="syncActiveTxDates('h-1')" class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Otomatis Pesan H-1</button>
                                 </div>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -632,8 +632,8 @@
                                 <summary class="cursor-pointer font-bold text-[11px] text-amber-900">Pengaturan Nomor Surat (SP, BAST, SHP) &amp; Kalimat Kuitansi (Sudah Otomatis — Klik jika ingin ubah manual)</summary>
                                 <div class="space-y-2.5 pt-2.5 mt-2 border-t border-amber-200 text-[11px]">
                                     <div class="flex flex-wrap gap-1.5">
-                                        <button type="button" onclick="autoComposeActiveTxNumbers()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold cursor-pointer">Susun Ulang Nomor Otomatis</button>
-                                        <button type="button" onclick="autoComposeActiveTxNarrative()" class="px-2.5 py-1 rounded-lg bg-[#107c41] hover:bg-emerald-800 text-white font-bold cursor-pointer">Susun Ulang Kalimat Kuitansi</button>
+                                        <button type="button" onclick="autoComposeActiveTxNumbers()" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Susun Ulang Nomor Otomatis</button>
+                                        <button type="button" onclick="autoComposeActiveTxNarrative()" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">Susun Ulang Kalimat Kuitansi</button>
                                     </div>
                                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                         <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">No. Urut</label><input type="text" id="du-no-urut" oninput="updateActiveTxField('noUrut', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-bold outline-none"></div>
@@ -668,12 +668,12 @@
                 <div class="xl:col-span-6 space-y-4">
                     <!-- Kartu Rincian Barang / Jasa -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
-                        <div class="bg-[#0f294a] text-white px-4 py-2.5 flex items-center justify-between">
+                        <div class="bg-[#0f172a] text-white px-4 py-2.5 flex items-center justify-between">
                             <h3 class="font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center gap-2">
                                 <i class="fa-solid fa-boxes-stacked text-amber-300"></i>
                                 <span>RINCIAN BARANG / JASA (Untuk Nota, BAST, SHP &amp; SP)</span>
                             </h3>
-                            <button type="button" onclick="addActiveTxItemRow()" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold cursor-pointer">+ Tambah Rincian</button>
+                            <button type="button" onclick="addActiveTxItemRow()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">+ Tambah Rincian</button>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full excel-grid text-xs">
@@ -710,14 +710,14 @@
                     </div>
 
                     <!-- Kartu BARU: LAMPIRAN GAMBAR / FOTO BARANG (Cetak Setelah Surat SHP) -->
-                    <div class="bg-white rounded-2xl shadow-sm border border-pink-300 overflow-hidden">
-                        <div class="bg-gradient-to-r from-pink-700 to-teal-700 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                             <h3 class="font-bold text-xs uppercase tracking-wide flex items-center gap-2">
                                 <i class="fa-solid fa-images text-pink-200"></i>
                                 <span>LAMPIRAN GAMBAR / FOTO BARANG (Cetak Setelah Surat SHP)</span>
                             </h3>
                             <div class="flex items-center gap-1.5">
-                                <label class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 shadow-sm">
+                                <label class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                                     <i class="fa-solid fa-camera"></i><span>+ Upload Foto Barang</span>
                                     <input type="file" id="du-photo-input" accept="image/*" multiple onchange="handleTxPhotoUpload(this)" class="hidden">
                                 </label>
@@ -745,7 +745,7 @@
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
                         <div class="bg-slate-100 border-b border-slate-300 px-4 py-2 flex items-center justify-between">
                             <span class="font-bold text-xs text-slate-800"><i class="fa-solid fa-percent text-rose-600 mr-1.5"></i>Potongan Pajak BOSP (PPN / PPh 22 / PPh 23 / PB1)</span>
-                            <button type="button" onclick="addActiveTxTaxRow()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">+ Tambah Pajak</button>
+                            <button type="button" onclick="addActiveTxTaxRow()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-white hover:bg-rose-50 text-rose-700 border border-rose-200">+ Tambah Pajak</button>
                         </div>
                         <div id="du-taxes-list" class="p-3 space-y-2 text-xs"></div>
                         <div class="bg-slate-50 px-4 py-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
@@ -779,11 +779,11 @@
             <div class="no-print max-w-[210mm] mx-auto bg-white rounded-xl border border-slate-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
                 <div class="font-bold text-slate-700"><i class="fa-solid fa-images text-pink-600 mr-1.5"></i>Lampiran Gambar / Dokumentasi Barang (Setelah Surat SHP)</div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <label class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <label class="px-3 py-1.5 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-camera"></i><span>+ Upload Foto Barang</span>
                         <input type="file" accept="image/*" multiple onchange="handleTxPhotoUpload(this)" class="hidden">
                     </label>
-                    <button type="button" onclick="printCurrentSpjSheet()" class="px-3 py-1.5 rounded-lg bg-[#0f294a] hover:bg-slate-800 text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <button type="button" onclick="printCurrentSpjSheet()" class="px-3 py-1.5 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                         <i class="fa-solid fa-print"></i><span>Cetak Lampiran Gambar</span>
                     </button>
                 </div>
@@ -802,7 +802,7 @@
                     <h3 class="font-bold text-sm text-slate-800">Database Penyedia / Toko / CV</h3>
                     <p class="text-xs text-slate-500">Digunakan otomatis untuk Nota Pesanan, BAST, Invoice, dan Kwitansi.</p>
                 </div>
-                <button type="button" onclick="openVendorModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                <button type="button" onclick="openVendorModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                     <i class="fa-solid fa-plus"></i> Tambah Penyedia
                 </button>
             </div>
@@ -839,17 +839,17 @@
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <label class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <label class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                         <i class="fa-solid fa-file-arrow-up"></i><span>Impor RKAS (.pdf / .xlsx)</span>
                         <input type="file" id="inp-file-rkas-12" accept=".pdf,.xlsx,.xls,.csv" onchange="handleRkas12FileUpload(this)" class="hidden">
                     </label>
-                    <button type="button" onclick="resetRkas12ToVerified2026()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition" title="Muat ulang data hasil audit penuh 24 halaman RKAS 2026 SDN Ciptagumati (Rp 162.240.000)">
+                    <button type="button" onclick="resetRkas12ToVerified2026()" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Muat ulang data hasil audit penuh 24 halaman RKAS 2026 SDN Ciptagumati (Rp 162.240.000)">
                         <i class="fa-solid fa-rotate-left"></i><span>Muat RKAS 2026 Terverifikasi</span>
                     </button>
-                    <button type="button" onclick="printRkas12Doc()" class="px-3.5 py-2 rounded-xl bg-[#0f294a] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="printRkas12Doc()" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                         <i class="fa-solid fa-print"></i><span>Cetak Lembar Resmi</span>
                     </button>
-                    <button type="button" onclick="exportRkas12ToExcel()" class="px-3.5 py-2 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="exportRkas12ToExcel()" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                         <i class="fa-solid fa-file-excel"></i><span>Ekspor Excel (.xlsx)</span>
                     </button>
                 </div>
@@ -920,7 +920,7 @@
                     <p class="text-[11px] text-slate-500">Kolom Belanja Operasi &amp; Belanja Modal RKAS dapat disesuaikan manual; kolom Realisasi BKU terhitung otomatis dari Draf BKU terimpor.</p>
                 </div>
                 <div class="inline-flex items-center rounded-xl bg-slate-200/80 p-1 text-xs">
-                    <button type="button" id="rkas12-mode-rkas" onclick="setRkas12ViewMode('rkas')" class="px-3 py-1.5 rounded-lg font-bold bg-[#0d5da6] text-white cursor-pointer transition">Cetak Data RKAS</button>
+                    <button type="button" id="rkas12-mode-rkas" onclick="setRkas12ViewMode('rkas')" class="px-3 py-1.5 rounded-lg font-bold cursor-pointer transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">Cetak Data RKAS</button>
                     <button type="button" id="rkas12-mode-bku" onclick="setRkas12ViewMode('bku')" class="px-3 py-1.5 rounded-lg font-bold text-slate-700 hover:text-slate-900 cursor-pointer transition">Cetak Realisasi BKU</button>
                 </div>
             </div>

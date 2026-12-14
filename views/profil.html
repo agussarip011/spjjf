@@ -87,20 +87,20 @@
                 <div class="flex flex-col items-center text-center">
                     <span class="font-bold text-slate-700 mb-1.5">Logo Kiri (Pemda)</span>
                     <div id="prev-logo-kiri" class="w-20 h-20 rounded-xl border border-dashed border-slate-400 bg-white flex items-center justify-center text-[10px] text-slate-400 overflow-hidden mb-2 p-1">Kosong</div>
-                    <label class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer mb-1 w-full">
+                    <label class="px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer mb-1 w-full bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         Pilih Logo
                         <input type="file" accept="image/*" onchange="handleLogoUpload('kiri', this)" class="hidden">
                     </label>
-                    <button type="button" onclick="clearLogo('kiri')" class="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 w-full cursor-pointer">Hapus</button>
+                    <button type="button" onclick="clearLogo('kiri')" class="px-2 py-1 rounded-lg w-full cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Hapus</button>
                 </div>
                 <div class="flex flex-col items-center text-center">
                     <span class="font-bold text-slate-700 mb-1.5">Logo Kanan (Sekolah)</span>
                     <div id="prev-logo-kanan" class="w-20 h-20 rounded-xl border border-dashed border-slate-400 bg-white flex items-center justify-center text-[10px] text-slate-400 overflow-hidden mb-2 p-1">Kosong</div>
-                    <label class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer mb-1 w-full">
+                    <label class="px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer mb-1 w-full bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         Pilih Logo
                         <input type="file" accept="image/*" onchange="handleLogoUpload('kanan', this)" class="hidden">
                     </label>
-                    <button type="button" onclick="clearLogo('kanan')" class="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 w-full cursor-pointer">Hapus</button>
+                    <button type="button" onclick="clearLogo('kanan')" class="px-2 py-1 rounded-lg w-full cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Hapus</button>
                 </div>
                 <div class="col-span-2 pt-2 border-t border-slate-200">
                     <label class="flex justify-between font-semibold text-slate-700 mb-1">
@@ -126,16 +126,16 @@
                 <p class="text-xs text-slate-500">Centang kolom <strong>Hadir</strong> untuk mengikutsertakan pegawai di Daftar Hadir Kegiatan &amp; Bukti Penerima Konsumsi.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="openImportEmployeesModal()" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                <button type="button" onclick="openImportEmployeesModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     <i class="fa-solid fa-file-import"></i> Impor Guru (Excel / Paste)
                 </button>
-                <button type="button" onclick="toggleAllEmployeesHadir(true)" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold cursor-pointer">
+                <button type="button" onclick="toggleAllEmployeesHadir(true)" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     Centang Semua
                 </button>
-                <button type="button" onclick="toggleAllEmployeesHadir(false)" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold cursor-pointer">
+                <button type="button" onclick="toggleAllEmployeesHadir(false)" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     Kosongkan
                 </button>
-                <button type="button" onclick="addEmployeeRow()" class="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                <button type="button" onclick="addEmployeeRow()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     <i class="fa-solid fa-user-plus"></i> Tambah Pegawai
                 </button>
             </div>
@@ -214,7 +214,7 @@
                 <p class="text-[11px] text-slate-500 max-w-2xl">
                     Password tidak pernah disimpan polos. Saat diaktifkan, aplikasi akan membuat <strong>Kode Pemulihan 20 karakter</strong> untuk berjaga-jaga jika lupa password.
                 </p>
-                <button type="button" onclick="enableSecurityVault()" class="px-4 py-2.5 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm transition">
+                <button type="button" onclick="enableSecurityVault()" class="px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                     <i class="fa-solid fa-lock"></i> Aktifkan Password &amp; Enkripsi AES-256
                 </button>
             </div>
@@ -224,10 +224,10 @@
         <div id="sec-active-panel" class="hidden space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs">
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="lockSecurityVault(true)" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="lockSecurityVault(true)" class="px-3.5 py-2 rounded-xl font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-lock"></i> Kunci Aplikasi Sekarang
                     </button>
-                    <button type="button" onclick="openEncryptedBackupModal()" class="px-3.5 py-2 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <button type="button" onclick="openEncryptedBackupModal()" class="px-3.5 py-2 rounded-xl font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                         <i class="fa-solid fa-file-shield"></i> Backup JSON Terenkripsi
                     </button>
                 </div>
@@ -263,7 +263,7 @@
                             <button type="button" onclick="togglePasswordInputVisibility('sec-change-pw-confirm', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
                         </div>
                     </div>
-                    <button type="button" onclick="changeSecurityPassword()" class="px-3.5 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <button type="button" onclick="changeSecurityPassword()" class="px-3.5 py-2 rounded-xl font-bold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                         <i class="fa-solid fa-floppy-disk"></i> Simpan Password Baru
                     </button>
                 </div>
@@ -274,7 +274,7 @@
                         <div class="font-bold text-slate-800 flex items-center gap-1.5">
                             <i class="fa-solid fa-life-ring text-indigo-600"></i> Pemulihan &amp; Nonaktifkan
                         </div>
-                        <button type="button" onclick="regenerateRecoveryKey()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer inline-flex items-center gap-1">
+                        <button type="button" onclick="regenerateRecoveryKey()" class="px-3 py-1.5 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                             <i class="fa-solid fa-rotate"></i> Buat Ulang Kode Pemulihan
                         </button>
                     </div>
@@ -286,7 +286,7 @@
                             <input type="password" id="sec-disable-pw" autocomplete="current-password" placeholder="Konfirmasi password aktif..." class="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-9 py-2 outline-none focus:border-rose-500">
                             <button type="button" onclick="togglePasswordInputVisibility('sec-disable-pw', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
                         </div>
-                        <button type="button" onclick="disableSecurityVault()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                        <button type="button" onclick="disableSecurityVault()" class="px-3.5 py-2 rounded-xl font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200">
                             <i class="fa-solid fa-unlock-keyhole"></i> Nonaktifkan Keamanan
                         </button>
                     </div>
@@ -295,7 +295,7 @@
         </div>
 
         <!-- Kotak Kode Pemulihan (Recovery Key) -->
-        <div id="sec-recovery-display" class="hidden rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 space-y-2.5 text-xs">
+        <div id="sec-recovery-display" class="hidden rounded-2xl border border-slate-200 bg-amber-50 p-4 space-y-2.5 text-xs">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div class="flex items-start gap-2.5">
                     <div class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
@@ -308,13 +308,13 @@
                         </p>
                     </div>
                 </div>
-                <button type="button" onclick="document.getElementById('sec-recovery-display').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-300 text-amber-950 font-bold cursor-pointer">
+                <button type="button" onclick="document.getElementById('sec-recovery-display').classList.add('hidden')" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     Tutup
                 </button>
             </div>
             <div class="flex flex-wrap items-center gap-2 bg-white border border-amber-300 rounded-xl p-3">
                 <code id="sec-recovery-code-text" class="font-mono text-sm sm:text-base font-extrabold tracking-widest text-slate-900 select-all flex-1">XXXX-XXXX-XXXX-XXXX-XXXX</code>
-                <button type="button" onclick="copyRecoveryKeyToClipboard()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer inline-flex items-center gap-1.5">
+                <button type="button" onclick="copyRecoveryKeyToClipboard()" class="px-3 py-1.5 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     <i class="fa-solid fa-copy"></i> Salin Kode
                 </button>
             </div>

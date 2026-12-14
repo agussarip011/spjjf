@@ -1,6 +1,5 @@
 @layer base, theme, components, motion, utilities;
 
-/* Custom @property untuk interpolasi animasi Figma Motion & Scroll Fade Hints */
 @property --spj-ty {
     syntax: "<length>";
     inherits: false;
@@ -24,32 +23,30 @@
 
 @layer theme {
     :root {
-        /* Tier 1 & 2: Semantic Enterprise Financial Tokens */
-        --spj-bg-canvas: #eef3f9;
+        /* Palet Terkendali Anti-Slop: Navy/Slate Tenang + Biru Institusi + Kanvas Bersih */
+        --spj-bg-canvas: #f4f6fa;
         --spj-bg-surface: #ffffff;
         --spj-bg-subtle: #f8fafc;
         --spj-bg-muted: #f1f5f9;
+        --spj-navy: #0f172a;
         --spj-brand-primary: #0d5da6;
         --spj-brand-mid: #0b4f90;
-        --spj-brand-deep: #073463;
-        --spj-brand-active: #2563eb;
+        --spj-brand-deep: #083a6b;
         --spj-brand-soft: #eff6ff;
-        --spj-emerald-bg: #ecfdf5;
-        --spj-emerald: #107c41;
-        --spj-amber-bg: #fffbeb;
-        --spj-amber: #d97706;
+        --spj-status-ok: #107c41;
+        --spj-status-warn: #d97706;
+        --spj-status-danger: #dc2626;
         --spj-text-primary: #0f172a;
         --spj-text-secondary: #334155;
         --spj-text-muted: #64748b;
         --spj-border-subtle: rgba(15, 23, 42, 0.08);
-        --spj-border-strong: rgba(15, 23, 42, 0.14);
-        --spj-radius-md: 12px;
-        --spj-radius-lg: 16px;
-        --spj-radius-xl: 20px;
-        --spj-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-        --spj-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -6px rgba(15, 23, 42, 0.06);
-        --spj-shadow-card-hover: 0 4px 10px rgba(15, 23, 42, 0.05), 0 16px 32px -8px rgba(13, 93, 166, 0.12);
-        --spj-shadow-float: 0 20px 45px -12px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.06);
+        --spj-border-strong: #cbd5e1;
+        --spj-radius-md: 10px;
+        --spj-radius-lg: 14px;
+        --spj-radius-xl: 18px;
+        --spj-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+        --spj-shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.06), 0 10px 24px -6px rgba(13, 93, 166, 0.09);
+        --spj-shadow-float: 0 20px 44px -12px rgba(15, 23, 42, 0.2), 0 4px 12px rgba(15, 23, 42, 0.06);
         --spj-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 }
@@ -62,64 +59,166 @@
         background-color: var(--spj-bg-canvas);
         color: var(--spj-text-primary);
         line-height: 1.5;
+        text-align: start;
     }
 
     #app-shell {
         background-color: var(--spj-bg-canvas);
-        background-image:
-            radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.06) 0px, transparent 48%),
-            radial-gradient(at 100% 0%, rgba(16, 124, 65, 0.05) 0px, transparent 42%);
+    }
+
+    /* Tipografi Modern & Terbaca (WCAG 1.4.12, tanpa global *) */
+    @media screen {
+        @scope (#app-shell) to (.paper-sheet, .preview-paper) {
+            h1, h2, h3, th {
+                text-wrap: balance;
+            }
+            p {
+                text-wrap: pretty;
+                overflow-wrap: break-word;
+            }
+        }
     }
 
     .tabular-nums {
         font-variant-numeric: tabular-nums;
     }
 
-    /* Native <dialog> scroll containment sesuai modern-web-guidance */
     dialog:modal {
         overscroll-behavior: contain;
     }
     dialog::backdrop {
         overflow: hidden;
         overscroll-behavior: contain;
-        background: rgba(15, 23, 42, 0.48);
-        backdrop-filter: blur(5px);
+        background: rgba(15, 23, 42, 0.46);
+        backdrop-filter: blur(3px);
     }
 }
 
 @layer components {
-    /* Kartu Modern Enterprise */
+    /* Kartu Permukaan Putih Bersih (Tanpa Border Tebal Ganda) */
     .spj-card {
         background-color: var(--spj-bg-surface);
         border: 1px solid var(--spj-border-subtle);
         border-radius: var(--spj-radius-lg);
         box-shadow: var(--spj-shadow-card);
         container-type: inline-size;
-        transition: transform 0.22s var(--spj-ease-out), box-shadow 0.22s var(--spj-ease-out), border-color 0.22s ease;
+        transition: transform 0.2s var(--spj-ease-out), box-shadow 0.2s var(--spj-ease-out), border-color 0.2s ease;
     }
     .spj-card-interactive:hover:not(:disabled) {
-        transform: translateY(-2px);
+        transform: translateY(-1.5px);
         box-shadow: var(--spj-shadow-card-hover);
-        border-color: rgba(37, 99, 235, 0.28);
+        border-color: rgba(13, 93, 166, 0.24);
     }
 
-    /* Sidebar Biru Kiri Responsif (Wajib #0d5da6 -> #0b4f90) */
+    /* Sistem Tombol Anti-Slop (1 Warna Utama Solid + Sekunder Netral Bersih, Area Sentuh Nyaman) */
+    .btn-spj-primary {
+        min-block-size: 2.25rem;
+        padding-inline: 0.875rem;
+        padding-block: 0.45rem;
+        border-radius: 0.65rem;
+        background-color: var(--spj-brand-primary);
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        cursor: pointer;
+        border: 1px solid transparent;
+        box-shadow: 0 1px 2px rgba(13, 93, 166, 0.18);
+        transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+    }
+    .btn-spj-primary:hover:not(:disabled) {
+        background-color: var(--spj-brand-mid);
+    }
+    .btn-spj-secondary {
+        min-block-size: 2.25rem;
+        padding-inline: 0.75rem;
+        padding-block: 0.45rem;
+        border-radius: 0.65rem;
+        background-color: #ffffff;
+        color: #334155;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        cursor: pointer;
+        border: 1px solid #cbd5e1;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .btn-spj-secondary:hover:not(:disabled) {
+        background-color: #f8fafc;
+        border-color: #94a3b8;
+        color: #0f172a;
+    }
+    .btn-spj-ribbon {
+        min-block-size: 2.125rem;
+        padding-inline: 0.75rem;
+        padding-block: 0.375rem;
+        border-radius: 0.55rem;
+        background-color: rgba(255, 255, 255, 0.1);
+        color: #f8fafc;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-spj-ribbon:hover:not(:disabled) {
+        background-color: rgba(255, 255, 255, 0.18);
+        border-color: rgba(255, 255, 255, 0.28);
+    }
+    .btn-spj-danger {
+        min-block-size: 2.25rem;
+        padding-inline: 0.75rem;
+        padding-block: 0.45rem;
+        border-radius: 0.65rem;
+        background-color: #ffffff;
+        color: #b91c1c;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        cursor: pointer;
+        border: 1px solid #fecaca;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-spj-danger:hover:not(:disabled) {
+        background-color: #fef2f2;
+        border-color: #fca5a5;
+    }
+
+    @media (max-width: 639px) {
+        .btn-spj-primary,
+        .btn-spj-secondary,
+        .btn-spj-danger {
+            min-block-size: 2.375rem;
+        }
+    }
+
+    /* Sidebar Biru Kiri Responsif (Wajib #0d5da6 -> #0b4f90, Hierarki z-index Ketat: Mobile z-80, Backdrop z-75) */
     .app-sidebar {
-        width: 264px;
-        min-width: 264px;
-        background:
-            radial-gradient(circle at 12% 6%, rgba(96, 165, 250, 0.22) 0%, transparent 46%),
-            linear-gradient(180deg, #0d5da6 0%, #0b4f90 58%, #073666 100%);
+        width: 256px;
+        min-width: 256px;
+        background: linear-gradient(180deg, #0d5da6 0%, #0b4f90 100%);
         border-inline-end: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 4px 0 24px rgba(7, 52, 99, 0.12);
-        transition: width 0.28s var(--spj-ease-out), min-width 0.28s var(--spj-ease-out), transform 0.28s var(--spj-ease-out), opacity 0.22s ease;
+        transition: width 0.26s var(--spj-ease-out), min-width 0.26s var(--spj-ease-out), transform 0.26s var(--spj-ease-out), opacity 0.2s ease;
     }
     @media (min-width: 1024px) {
         .app-sidebar {
             position: sticky;
             top: 0;
             height: 100vh;
-            z-index: 30;
+            z-index: 35;
         }
         body.sidebar-collapsed .app-sidebar {
             width: 0;
@@ -136,9 +235,9 @@
             top: 0;
             bottom: 0;
             left: 0;
-            z-index: 40;
+            z-index: 80;
             transform: translateX(-100%);
-            box-shadow: 0 24px 48px rgba(7, 52, 99, 0.42);
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.35);
         }
         .app-sidebar.mobile-open {
             transform: translateX(0);
@@ -146,74 +245,62 @@
     }
 
     .sidebar-group-label {
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
+        font-size: 0.64rem;
+        font-weight: 700;
+        letter-spacing: 0.07em;
         text-transform: uppercase;
-        color: rgba(186, 230, 253, 0.68);
-        padding: 10px 12px 4px;
+        color: rgba(224, 242, 254, 0.65);
+        padding: 0.65rem 0.75rem 0.25rem;
     }
 
     .sidebar-nav-item {
         position: relative;
-        color: rgba(255, 255, 255, 0.84);
-        transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.2s ease, transform 0.16s ease;
-        animation: sidebarItemSlide 0.3s var(--spj-ease-out) both;
+        min-block-size: 2.4rem;
+        color: rgba(255, 255, 255, 0.86);
+        transition: background-color 0.16s ease, color 0.16s ease;
     }
-    .sidebar-nav-item:nth-of-type(1) { animation-delay: 20ms; }
-    .sidebar-nav-item:nth-of-type(2) { animation-delay: 45ms; }
-    .sidebar-nav-item:nth-of-type(3) { animation-delay: 70ms; }
-    .sidebar-nav-item:nth-of-type(4) { animation-delay: 95ms; }
-    .sidebar-nav-item:nth-of-type(5) { animation-delay: 120ms; }
-    .sidebar-nav-item:nth-of-type(6) { animation-delay: 145ms; }
-    .sidebar-nav-item:nth-of-type(7) { animation-delay: 170ms; }
-
     .sidebar-nav-item:hover:not(.active) {
-        background-color: rgba(255, 255, 255, 0.11);
+        background-color: rgba(255, 255, 255, 0.1);
         color: #ffffff;
     }
     .sidebar-nav-item.active,
     .sidebar-nav-item.active:hover {
-        background: linear-gradient(135deg, #2c82f6 0%, #1d6ae5 100%);
+        background-color: rgba(255, 255, 255, 0.18);
         color: #ffffff;
         font-weight: 700;
-        box-shadow: 0 6px 16px rgba(6, 34, 74, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
     }
     .sidebar-nav-item.active::before {
         content: "";
         position: absolute;
-        inset-inline-start: -6px;
+        inset-inline-start: 0;
         top: 22%;
         bottom: 22%;
-        width: 3.5px;
+        width: 3px;
         border-radius: 999px;
-        background: #7dd3fc;
-        box-shadow: 0 0 8px rgba(125, 211, 252, 0.8);
+        background: #ffffff;
     }
 
     .hamburger-btn i {
-        transition: transform 0.22s var(--spj-ease-out), color 0.18s ease;
+        transition: transform 0.2s var(--spj-ease-out), color 0.16s ease;
     }
     .hamburger-btn.open i {
         transform: rotate(90deg);
     }
 
-    /* Header Kaca Pintar */
+    /* Header Putih Bersih & Mudah Dibaca (Tanpa Glassmorphism Berlebihan, z-30) */
     .spj-glass-header {
-        background: rgba(255, 255, 255, 0.86);
-        backdrop-filter: blur(16px) saturate(180%);
-        -webkit-backdrop-filter: blur(16px) saturate(180%);
-        border-bottom: 1px solid rgba(226, 232, 240, 0.88);
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        background-color: rgba(255, 255, 255, 0.97);
+        border-bottom: 1px solid #e2e8f0;
     }
 
-    /* Command Palette Native <dialog> */
+    /* Command Palette Native <dialog> (z-100 di Top Layer) */
     #smart-cmd-palette {
-        border: 1px solid rgba(226, 232, 240, 0.9);
-        border-radius: 20px;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
         padding: 0;
         width: min(640px, calc(100vw - 24px));
-        max-height: min(560px, calc(100vh - 64px));
+        max-height: min(540px, calc(100vh - 64px));
         background: #ffffff;
         color: var(--spj-text-primary);
         box-shadow: var(--spj-shadow-float);
@@ -222,12 +309,12 @@
     #smart-cmd-palette[open] {
         display: flex;
         flex-direction: column;
-        animation: spjModalPop 0.2s var(--spj-ease-out) both;
+        animation: spjModalPop 0.18s var(--spj-ease-out) both;
     }
     .cmd-item-btn[aria-selected="true"],
     .cmd-item-btn:hover {
-        background-color: #eff6ff;
-        border-color: rgba(37, 99, 235, 0.28);
+        background-color: #f8fafc;
+        border-color: #cbd5e1;
     }
     .cmd-item-btn[aria-selected="true"] .cmd-enter-hint {
         opacity: 1;
@@ -254,7 +341,7 @@
         }
     }
 
-    /* Isolasi Performa Tabel Kompleks (60fps INP pada ratusan baris BKU) */
+    /* Isolasi Performa Tabel Kompleks (60fps INP) */
     .spj-table-contain {
         content-visibility: auto;
         contain-intrinsic-size: auto 100% auto 420px;
@@ -268,62 +355,59 @@
     /* Scoped Modernisasi UI Modul: OTOMATIS BERHENTI pada batas Kertas Cetak (.paper-sheet & .preview-paper) */
     @media screen {
         @scope (#app-main) to (.paper-sheet, .preview-paper) {
-            /* Sub-tab Pill Modern */
             .subtab-btn {
-                transition: all 0.18s var(--spj-ease-out);
+                min-block-size: 2.25rem;
+                transition: background-color 0.15s ease, color 0.15s ease;
             }
             .subtab-btn.active {
-                background: linear-gradient(135deg, #0d5da6 0%, #2563eb 100%);
+                background-color: var(--spj-brand-primary);
                 color: #ffffff;
-                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
             }
             .subtab-btn.active span[id^="badge-"] {
-                background-color: rgba(255, 255, 255, 0.22);
+                background-color: rgba(255, 255, 255, 0.2);
                 color: #ffffff;
             }
 
-            /* Ribbon Modul & Tab Sheet Ala Workbench Modern */
+            /* Ribbon Modul Formal Seragam (Navy Tenang #0f172a) */
             .spj-ribbon {
-                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+                background-color: #0f172a;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             }
             .sheet-tab-strip {
-                background: linear-gradient(180deg, #eef2f6 0%, #e2e8f0 100%);
-                border-top: 1px solid rgba(15, 23, 42, 0.06);
+                background-color: #f1f5f9;
+                border-top: 1px solid #e2e8f0;
             }
             .sheet-tab {
                 position: relative;
-                transition: all 0.16s var(--spj-ease-out);
-                border-bottom: 3px solid transparent;
+                min-block-size: 2.25rem;
+                transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+                border-bottom: 2.5px solid transparent;
                 font-weight: 600;
                 color: #475569;
             }
             .sheet-tab:hover:not(.active) {
-                background-color: rgba(255, 255, 255, 0.65);
+                background-color: rgba(255, 255, 255, 0.7);
                 color: #0f172a;
             }
             .sheet-tab.active {
                 background-color: #ffffff;
-                color: #0f766e;
+                color: var(--spj-brand-primary);
                 font-weight: 700;
-                border-bottom-color: #107c41;
-                box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.05);
+                border-bottom-color: var(--spj-brand-primary);
             }
 
-            /* Dropzone Modern */
             .dropzone-box {
-                border: 2px dashed #cbd5e1;
-                background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-                transition: all 0.22s var(--spj-ease-out);
+                border: 1.5px dashed #cbd5e1;
+                background-color: #f8fafc;
+                transition: border-color 0.18s ease, background-color 0.18s ease;
             }
             .dropzone-box:hover,
             .dropzone-box.dragover {
-                border-color: #2563eb;
-                background: #eff6ff;
-                transform: translateY(-1px);
-                box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.16);
+                border-color: var(--spj-brand-primary);
+                background-color: #eff6ff;
             }
 
-            /* Tabel Kerja & Spreadsheet Modern (tanpa menyentuh Kertas Cetak!) */
+            /* Tabel Kerja & Spreadsheet Rapi */
             .excel-grid {
                 border-collapse: collapse;
                 font-variant-numeric: tabular-nums;
@@ -333,48 +417,44 @@
                 border: 1px solid #e2e8f0;
             }
             .excel-header {
-                background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+                background-color: #f8fafc;
                 font-weight: 700;
                 color: #334155;
-                font-size: 0.71rem;
-                letter-spacing: 0.02em;
+                font-size: 0.72rem;
             }
             .excel-grid tbody tr {
-                transition: background-color 0.12s ease;
+                transition: background-color 0.1s ease;
             }
             .excel-grid tbody tr:hover {
-                background-color: rgba(241, 245, 249, 0.75);
+                background-color: #f8fafc;
             }
-            /* Highlight otomatis baris saat sel sedang diedit (:has selector modern) */
             .excel-grid tbody tr:has(.excel-cell-input:focus) {
-                background-color: #f0fdf4 !important;
+                background-color: #eff6ff !important;
             }
             .excel-cell-input {
                 width: 100%;
-                height: 100%;
+                min-block-size: 1.95rem;
                 padding: 5px 8px;
                 font-size: 0.75rem;
                 background: transparent;
                 border: none;
                 outline: none;
-                transition: background-color 0.12s ease, box-shadow 0.12s ease;
             }
             .excel-cell-input:focus {
                 background-color: #ffffff;
-                box-shadow: inset 0 0 0 2px #107c41;
-                border-radius: 3px;
+                box-shadow: inset 0 0 0 1.5px var(--spj-brand-primary);
             }
 
-            /* Input & Select Form Reguler */
             input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.excel-cell-input),
             select:not(.bg-transparent),
             textarea {
-                transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+                transition: border-color 0.15s ease, box-shadow 0.15s ease;
             }
             input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.excel-cell-input):focus,
             select:not(.bg-transparent):focus,
             textarea:focus {
-                box-shadow: 0 0 0 3px rgba(13, 93, 166, 0.12);
+                border-color: var(--spj-brand-primary);
+                box-shadow: 0 0 0 3px rgba(13, 93, 166, 0.11);
             }
         }
     }
@@ -385,7 +465,7 @@
         color: #000000;
         font-family: 'Times New Roman', Times, serif;
         line-height: 1.35;
-        box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
         box-sizing: border-box;
     }
     .kop-line {
@@ -409,7 +489,7 @@
         font-family: 'Times New Roman', Times, serif;
         font-size: 10pt;
         line-height: 1.35;
-        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
         margin: 0 auto;
         box-sizing: border-box;
     }
@@ -429,111 +509,80 @@
 }
 
 @layer motion {
-    @keyframes sidebarItemSlide {
-        from { opacity: 0; transform: translateX(-8px); }
-        to { opacity: 1; transform: translateX(0); }
-    }
     @keyframes reveal-fade-start {
         to { --fade-start: var(--fade-size); }
     }
     @keyframes hide-fade-end {
         from { --fade-end: var(--fade-size); }
     }
-
-    /* Koreografi Masuk dari Figma Motion (get_motion_context 4:2, cubic-bezier(0.16, 1, 0.3, 1)) */
     @keyframes spjFigmaEntrance {
-        from {
-            opacity: 0;
-            --spj-ty: 16px;
-            transform: translateY(var(--spj-ty));
-        }
-        to {
-            opacity: 1;
-            --spj-ty: 0px;
-            transform: translateY(0px);
-        }
+        from { opacity: 0; --spj-ty: 10px; transform: translateY(var(--spj-ty)); }
+        to { opacity: 1; --spj-ty: 0px; transform: translateY(0px); }
     }
     @keyframes spjFigmaBarGrow {
-        from {
-            opacity: 0;
-            --spj-sy: 0.15;
-            transform: scaleY(var(--spj-sy));
-        }
-        to {
-            opacity: 1;
-            --spj-sy: 1;
-            transform: scaleY(1);
-        }
+        from { opacity: 0; --spj-sy: 0.2; transform: scaleY(var(--spj-sy)); }
+        to { opacity: 1; --spj-sy: 1; transform: scaleY(1); }
     }
     @keyframes spjFigmaHBarGrow {
-        from {
-            opacity: 0.25;
-            transform: scaleX(0.15);
-        }
-        to {
-            opacity: 1;
-            transform: scaleX(1);
-        }
+        from { opacity: 0.3; transform: scaleX(0.2); }
+        to { opacity: 1; transform: scaleX(1); }
     }
     @keyframes spjModalPop {
-        from { opacity: 0; transform: translateY(10px) scale(0.985); }
+        from { opacity: 0; transform: translateY(6px) scale(0.99); }
         to { opacity: 1; transform: translateY(0) scale(1); }
     }
     @keyframes spjToastIn {
-        from { opacity: 0; transform: translateX(16px) scale(0.96); }
-        to { opacity: 1; transform: translateX(0) scale(1); }
+        from { opacity: 0; transform: translateX(12px); }
+        to { opacity: 1; transform: translateX(0); }
     }
 
     @media screen {
         .spj-motion-enter {
-            animation: spjFigmaEntrance 0.38s var(--spj-ease-out) both;
-            animation-delay: calc(var(--stagger, 0) * 55ms);
+            animation: spjFigmaEntrance 0.28s var(--spj-ease-out) both;
+            animation-delay: calc(var(--stagger, 0) * 35ms);
         }
         .spj-bar-grow {
             transform-origin: 50% 100%;
-            animation: spjFigmaBarGrow 0.42s var(--spj-ease-out) both;
-            animation-delay: calc(120ms + var(--bar-idx, 0) * 28ms);
+            animation: spjFigmaBarGrow 0.34s var(--spj-ease-out) both;
+            animation-delay: calc(60ms + var(--bar-idx, 0) * 20ms);
         }
         .spj-hbar-grow {
             transform-origin: 0% 50%;
-            animation: spjFigmaHBarGrow 0.44s var(--spj-ease-out) both;
-            animation-delay: calc(80ms + var(--bar-idx, 0) * 45ms);
+            animation: spjFigmaHBarGrow 0.34s var(--spj-ease-out) both;
+            animation-delay: calc(50ms + var(--bar-idx, 0) * 35ms);
         }
         .spj-modal-card {
-            animation: spjModalPop 0.22s var(--spj-ease-out) both;
+            animation: spjModalPop 0.18s var(--spj-ease-out) both;
         }
         .spj-toast-item {
-            animation: spjToastIn 0.24s var(--spj-ease-out) both;
+            animation: spjToastIn 0.2s var(--spj-ease-out) both;
         }
 
-        /* SPA View Transitions (same-document-transitions) */
         #app-main.vt-active {
             view-transition-name: spj-main;
         }
         ::view-transition-old(spj-main) {
-            animation: 130ms ease-out both spjVtFadeOut;
+            animation: 110ms ease-out both spjVtFadeOut;
         }
         ::view-transition-new(spj-main) {
-            animation: 220ms var(--spj-ease-out) both spjVtSlideIn;
+            animation: 180ms var(--spj-ease-out) both spjVtSlideIn;
         }
     }
 
     @keyframes spjVtFadeOut {
-        to { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 0; }
     }
     @keyframes spjVtSlideIn {
-        from { opacity: 0; transform: translateY(8px); }
+        from { opacity: 0; transform: translateY(4px); }
         to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Wajib Aksesibilitas: Matikan animasi bila pengguna memilih Reduced Motion */
     @media (prefers-reduced-motion: reduce) {
         .spj-motion-enter,
         .spj-bar-grow,
         .spj-hbar-grow,
         .spj-modal-card,
         .spj-toast-item,
-        .sidebar-nav-item,
         ::view-transition-group(*),
         ::view-transition-old(*),
         ::view-transition-new(*) {
@@ -544,6 +593,11 @@
 }
 
 @layer utilities {
+    /* Naikkan seluruh overlay modal ke z-[95]+ sesuai aturan Anti-Slop Bagian 3 */
+    .fixed.inset-0.z-50 {
+        z-index: 95;
+    }
+
     ::-webkit-scrollbar {
         width: 7px;
         height: 7px;

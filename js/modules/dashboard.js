@@ -210,10 +210,10 @@ function renderMonthBarInto(containerId, countFn) {
 
     el.innerHTML = `
     <div class="month-dropdown-wrap relative inline-block">
-        <button type="button" onclick="toggleMonthDropdown('${menuId}', event)" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#107c41] to-[#0f766e] hover:brightness-105 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-emerald-900/20 transition">
-            <i class="fa-regular fa-calendar-check text-emerald-200"></i>
+        <button type="button" onclick="toggleMonthDropdown('${menuId}', event)" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer inline-flex items-center gap-2 border border-slate-300 transition">
+            <i class="fa-regular fa-calendar-check text-slate-500"></i>
             <span class="tabular-nums">${esc(activeLabel)} (${activeCount})</span>
-            <i class="fa-solid fa-chevron-down text-[10px] text-emerald-200 ml-0.5"></i>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 ml-0.5"></i>
         </button>
         <div id="${menuId}" class="month-dropdown-menu spj-modal-card hidden absolute left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs max-h-72 overflow-y-auto">
             <div class="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
@@ -335,8 +335,8 @@ function setDashboardChartMode(mode) {
     dashboardChartMode = mode === 'kategori' ? 'kategori' : 'bulan';
     const tabB = document.getElementById('dash-chart-tab-bulan');
     const tabK = document.getElementById('dash-chart-tab-kategori');
-    const clsOn = 'px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#0d5da6] text-white shadow-2xs cursor-pointer transition';
-    const clsOff = 'px-3 py-1.5 rounded-lg text-[11px] font-semibold text-[#475569] hover:text-[#0f172a] cursor-pointer transition';
+    const clsOn = 'px-3 py-1.5 rounded-md text-[11px] font-bold bg-[#0d5da6] text-white cursor-pointer transition';
+    const clsOff = 'px-3 py-1.5 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer transition';
     if (tabB) tabB.className = dashboardChartMode === 'bulan' ? clsOn : clsOff;
     if (tabK) tabK.className = dashboardChartMode === 'kategori' ? clsOn : clsOff;
     refreshDashboardStats();
@@ -396,7 +396,7 @@ function renderDashboardAnalyticsBars(months, drafts, catTotals) {
         const maxVal = Math.max(1, ...activeCols.map(c => c.total));
         const curMk = appState.activeMonth || 'all';
         barsEl.innerHTML = `
-        <div class="relative rounded-2xl bg-gradient-to-b from-[#f8fafc] to-white border border-slate-200/80 px-3.5 pt-5 pb-3 overflow-x-auto">
+        <div class="relative rounded-xl bg-white border border-slate-200/80 px-3.5 pt-5 pb-3 overflow-x-auto">
             <div aria-hidden="true" class="pointer-events-none absolute inset-x-4 top-10 bottom-10 flex flex-col justify-between">
                 <div class="border-b border-dashed border-slate-200/80"></div>
                 <div class="border-b border-dashed border-slate-200/80"></div>
@@ -410,10 +410,10 @@ function renderDashboardAnalyticsBars(months, drafts, catTotals) {
                     const barCls = c.total === 0
                         ? 'bg-slate-200/80'
                         : (isSelectedMonth
-                            ? 'bg-gradient-to-t from-[#107c41] to-emerald-400 ring-2 ring-emerald-300 shadow-sm'
+                            ? 'bg-[#107c41]'
                             : (isPeak
-                                ? 'bg-gradient-to-t from-[#083b6b] via-[#0d5da6] to-[#2c82f6] group-hover:brightness-110 shadow-xs'
-                                : 'bg-gradient-to-t from-[#2c82f6]/80 to-[#60a5fa]/85 group-hover:from-[#0d5da6] group-hover:to-[#2c82f6]'));
+                                ? 'bg-[#0d5da6] group-hover:bg-[#0b4f90]'
+                                : 'bg-[#93c5fd] group-hover:bg-[#60a5fa]'));
                     return `
                     <button type="button" onclick="setActiveMonth('${esc(c.mk)}'); switchMainModule('spj');" title="${esc(c.full)}: ${fmtRp(c.total)} (${c.count} baris BKU)" class="flex-1 min-w-0 flex flex-col items-center justify-end gap-1.5 cursor-pointer group rounded-xl py-1 hover:bg-blue-50/50 transition">
                         <span class="text-[9.5px] font-semibold tabular-nums ${isSelectedMonth ? 'text-[#107c41] font-extrabold' : (isPeak ? 'text-[#0d5da6] font-extrabold' : 'text-[#64748b]')} truncate max-w-full">${esc(fmtShortJt(c.total))}</span>
@@ -444,12 +444,12 @@ function renderDashboardAnalyticsBars(months, drafts, catTotals) {
                     <span class="text-[#64748b] ml-1.5">&bull; ${esc(r.sub)}</span>
                 </div>
                 <div class="flex items-center gap-2 tabular-nums">
-                    <span class="px-2 py-0.2 rounded-full bg-emerald-50 text-[10.5px] font-bold text-[#107c41]">${sharePct}%</span>
+                    <span class="text-[10.5px] font-semibold text-slate-500">${sharePct}%</span>
                     <span class="font-extrabold text-[#0f172a]">${fmtRp(r.total)}</span>
                 </div>
             </div>
             <div class="w-full h-6 bg-slate-100/90 border border-slate-200/80 rounded-xl overflow-hidden flex items-center p-0.5">
-                <div style="width:${widthPct}%; --bar-idx:${idx}" class="spj-hbar-grow h-full bg-gradient-to-r from-[#0d5da6] to-[#2c82f6] rounded-lg flex items-center justify-end pr-2.5 text-[10px] font-bold text-white shadow-2xs">
+                <div style="width:${widthPct}%; --bar-idx:${idx}" class="spj-hbar-grow h-full bg-[#0d5da6] rounded-lg flex items-center justify-end pr-2.5 text-[10px] font-bold text-white shadow-2xs">
                     ${sharePct}%
                 </div>
             </div>
@@ -499,15 +499,15 @@ function renderDashboardLiveActivity(txs, meetings, transporList) {
         return;
     }
     el.innerHTML = top4.map(item => `
-        <button type="button" onclick="switchMainModule('${esc(item.mod)}')" class="group w-full text-left flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50/80 hover:bg-[#eff6ff]/70 border border-slate-200/80 hover:border-[#2c82f6]/40 transition cursor-pointer">
+        <button type="button" onclick="switchMainModule('${esc(item.mod)}')" class="group w-full text-left flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/80 transition cursor-pointer">
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                <span class="px-2 py-1 rounded-lg border ${item.pillCls} font-mono font-bold text-[10px] shrink-0 tabular-nums">${esc(item.bnu)}</span>
+                <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-mono font-bold text-[10px] shrink-0 tabular-nums">${esc(item.bnu)}</span>
                 <div class="min-w-0 flex-1">
-                    <div class="text-xs font-bold text-[#0f172a] group-hover:text-[#0d5da6] truncate transition">${esc(item.uraian)}</div>
-                    <div class="text-[10px] text-[#64748b] truncate mt-0.5"><i class="fa-solid ${item.icon} mr-1 opacity-70"></i>${esc(fmtDateId(item.date))} &bull; ${esc(item.modLabel)}</div>
+                    <div class="text-xs font-semibold text-slate-900 group-hover:text-[#0d5da6] truncate transition">${esc(item.uraian)}</div>
+                    <div class="text-[10px] text-slate-500 truncate mt-0.5">${esc(fmtDateId(item.date))} &bull; ${esc(item.modLabel)}</div>
                 </div>
             </div>
-            <span class="text-xs font-extrabold text-[#107c41] tabular-nums shrink-0">${fmtRp(item.val)}</span>
+            <span class="text-xs font-bold text-slate-900 tabular-nums shrink-0">${fmtRp(item.val)}</span>
         </button>`).join('');
 }
 
@@ -516,32 +516,28 @@ function renderDashboardTopRanking(catTotals, grandTotal) {
     if (!el) return;
     const sorted = [...catTotals].sort((a, b) => b.total - a.total).slice(0, 3);
     const badges = [
-        { bg: 'bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-xs', bar: 'bg-amber-500' },
-        { bg: 'bg-gradient-to-br from-[#0d5da6] to-blue-500 text-white shadow-xs', bar: 'bg-[#0d5da6]' },
-        { bg: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs', bar: 'bg-[#107c41]' }
+        { bg: 'bg-[#0d5da6] text-white', bar: 'bg-[#0d5da6]' },
+        { bg: 'bg-slate-700 text-white', bar: 'bg-slate-600' },
+        { bg: 'bg-slate-200 text-slate-700', bar: 'bg-slate-400' }
     ];
     el.innerHTML = sorted.map((c, idx) => {
         const st = badges[idx] || badges[2];
         const share = grandTotal > 0 ? Math.round((c.total / grandTotal) * 100) : 0;
         return `
-        <button type="button" onclick="switchMainModule('${esc(c.mod)}')" class="group w-full text-left rounded-2xl border border-slate-200/85 hover:border-blue-300 bg-slate-50/60 hover:bg-white p-3.5 transition cursor-pointer shadow-2xs hover:shadow-sm">
+        <button type="button" onclick="switchMainModule('${esc(c.mod)}')" class="group w-full text-left rounded-xl border border-slate-200/85 hover:border-slate-300 bg-slate-50/60 hover:bg-slate-50 p-3 transition cursor-pointer">
             <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <div class="relative w-10 h-10 rounded-xl ${st.bg} font-extrabold text-xs flex items-center justify-center shrink-0">
-                        <span>${esc(c.short)}</span>
-                        <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-slate-900 text-white text-[9px] flex items-center justify-center ring-2 ring-white">${idx + 1}</span>
-                    </div>
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-7 h-7 rounded-lg ${st.bg} font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">#${idx + 1}</span>
                     <div class="min-w-0">
-                        <div class="text-xs font-extrabold text-slate-900 group-hover:text-[#0d5da6] truncate transition">${esc(c.label)}</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">${c.count} item &bull; <span class="text-[#107c41] font-bold">${share}% porsi</span></div>
+                        <div class="text-xs font-bold text-slate-900 group-hover:text-[#0d5da6] truncate transition">${esc(c.label)}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">${c.count} item &bull; ${share}% dari total</div>
                     </div>
                 </div>
                 <div class="text-right shrink-0 tabular-nums">
-                    <div class="text-xs sm:text-sm font-extrabold text-slate-900">${fmtRp(c.total)}</div>
-                    <div class="text-[10px] text-slate-400">Realisasi</div>
+                    <div class="text-xs sm:text-sm font-bold text-slate-900">${fmtRp(c.total)}</div>
                 </div>
             </div>
-            <div class="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mt-2.5">
+            <div class="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mt-2">
                 <div class="h-full ${st.bar} rounded-full transition-all duration-500" style="width:${Math.max(4, share)}%"></div>
             </div>
         </button>`;

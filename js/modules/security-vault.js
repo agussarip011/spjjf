@@ -186,12 +186,12 @@ function renderSecurityStatusUI() {
     const hdrLbl = document.getElementById('header-lock-label');
     if (hdrBtn && hdrIcon && hdrLbl) {
         if (enabled) {
-            hdrBtn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer transition';
+            hdrBtn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold cursor-pointer transition';
             hdrIcon.className = 'fa-solid fa-lock text-amber-600';
             hdrLbl.textContent = 'Kunci';
             hdrBtn.title = 'Kunci Aplikasi Sekarang';
         } else {
-            hdrBtn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-100 hover:bg-blue-50 border border-slate-200 text-slate-700 hover:text-[#0d5da6] text-xs font-bold cursor-pointer transition';
+            hdrBtn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition';
             hdrIcon.className = 'fa-solid fa-shield-halved text-slate-500';
             hdrLbl.textContent = 'Keamanan';
             hdrBtn.title = 'Aktifkan Password & Keamanan Brankas';

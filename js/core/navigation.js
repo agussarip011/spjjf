@@ -46,11 +46,11 @@ function syncHeaderMonthPillUI() {
     const text = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(mk) : mk;
     if (mk === 'all') {
         lbl.textContent = 'Semua Bulan';
-        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100/90 hover:bg-emerald-50 border border-slate-200/90 text-slate-700 hover:text-[#107c41] text-[11px] font-bold cursor-pointer transition';
+        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-semibold cursor-pointer transition';
         pill.title = 'Menampilkan Semua Bulan (Klik untuk memilih bulan di Import BKU)';
     } else {
         lbl.innerHTML = `${esc(text)} <i class="fa-solid fa-xmark text-[9px] ml-0.5 opacity-75"></i>`;
-        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs transition';
+        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-[#107c41] text-[11px] font-semibold cursor-pointer transition';
         pill.title = `Sedang disaring ke bulan ${text}. Klik untuk kembali menampilkan Semua Bulan.`;
     }
 }
@@ -245,8 +245,8 @@ function setSmartCommandScope(scope) {
     document.querySelectorAll('.cmd-scope-pill').forEach(btn => {
         const on = btn.getAttribute('data-cmd-scope') === _smartCmdScope;
         btn.className = on
-            ? 'cmd-scope-pill px-2.5 py-1 rounded-full bg-[#0d5da6] text-white font-bold cursor-pointer transition whitespace-nowrap'
-            : 'cmd-scope-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold cursor-pointer transition whitespace-nowrap';
+            ? 'cmd-scope-pill px-2.5 py-1 rounded-md bg-[#0d5da6] text-white font-semibold cursor-pointer transition whitespace-nowrap'
+            : 'cmd-scope-pill px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-medium cursor-pointer transition whitespace-nowrap';
     });
     renderSmartCommandResults();
     document.getElementById('cmd-palette-input')?.focus();

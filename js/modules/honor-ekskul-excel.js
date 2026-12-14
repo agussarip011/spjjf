@@ -304,7 +304,7 @@ function openImportHonorRecipientsModal(target = 'guru') {
     const titleEl = document.getElementById('import-hrec-title');
     const colsEl = document.getElementById('import-hrec-cols');
     const pasteEl = document.getElementById('import-hrec-paste');
-    if (hdr) hdr.className = `${isTukang ? 'bg-orange-600' : (isEkskul ? 'bg-indigo-600' : (isKuota ? 'bg-cyan-600' : 'bg-sky-700'))} text-white px-4 py-3 flex items-center justify-between`;
+    if (hdr) hdr.className = 'bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between';
     if (titleEl) titleEl.textContent = isTukang ? 'Impor Data Master Upah Tukang / Pekerja' : (isEkskul ? 'Impor Data Pembina Ekstrakurikuler' : (isKuota ? 'Impor Data Penerima Pulsa & Kuota Internet' : 'Impor Data Penerima Honor Guru & Tendik'));
     if (colsEl) {
         colsEl.innerHTML = isTukang
