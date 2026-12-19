@@ -5,7 +5,7 @@
     <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[88vh]">
         <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
             <h3 class="font-bold text-sm"><i class="fa-solid fa-file-import mr-1.5 text-blue-300"></i>Pilih Baris BKU ARKAS ke Form SPJ</h3>
-            <button type="button" onclick="closeModal('modal-pick-draft')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-pick-draft')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
             <div class="border border-slate-200 rounded-xl overflow-x-auto">
@@ -41,7 +41,7 @@
     <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[92vh]">
         <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
             <h3 id="tx-form-title" class="font-bold text-sm"><i class="fa-solid fa-file-circle-plus mr-1.5 text-emerald-300"></i>Tambah Transaksi SPJ BOS</h3>
-            <button type="button" onclick="closeModal('modal-tx-form')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-tx-form')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-5 overflow-y-auto flex-1 space-y-5 text-xs">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -149,7 +149,7 @@
     <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[85vh]">
         <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
             <h3 id="print-select-title" class="font-bold text-sm"><i class="fa-solid fa-print mr-1.5"></i>Pilih Transaksi untuk Dicetak</h3>
-            <button type="button" onclick="closeModal('modal-print-select')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-print-select')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-4 overflow-y-auto flex-1 text-xs">
             <div class="border border-slate-200 rounded-xl overflow-x-auto">
@@ -182,7 +182,7 @@
     <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[92vh]">
         <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
             <h3 class="font-bold text-sm"><i class="fa-solid fa-file-signature mr-1.5"></i>Editor Notulen / Resume Rapat</h3>
-            <button type="button" onclick="closeModal('modal-resume-editor')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-resume-editor')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-4 space-y-3 text-xs overflow-y-auto">
             <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
@@ -200,11 +200,22 @@
                 </div>
             </div>
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
-                <label class="block font-semibold text-slate-700">Arahan / Poin Khusus Tambahan (Opsional):</label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="block font-semibold text-slate-700">Sudut Pandang &amp; Arahan Khusus Kegiatan:</label>
+                    <select id="res-ed-angle" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 outline-none">
+                        <option value="auto">Otomatis Berganti Gaya Tiap Klik</option>
+                        <option value="teknis">Fokus Teknis &amp; Pembagian Tugas</option>
+                        <option value="evaluasi">Fokus Evaluasi Kendala &amp; Solusi</option>
+                        <option value="dampak">Fokus Inovasi &amp; Dampak ke Murid</option>
+                        <option value="mutu">Fokus Instrumen &amp; Standar Mutu</option>
+                        <option value="kolaborasi">Fokus Kolaborasi &amp; Tindak Lanjut</option>
+                        <option value="akuntabilitas">Fokus Ketertiban RKAS &amp; Dokumentasi</option>
+                    </select>
+                </div>
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="text" id="res-ed-hint" class="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none focus:border-[#107c41]" placeholder="Misal: Penekanan disiplin waktu dan evaluasi program semester...">
-                    <button type="button" id="btn-modal-ai-generate" onclick="autoGenerateResumeInEditor()" class="px-3 py-1.5 rounded-lg font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Buat Notulen Otomatis
+                    <input type="text" id="res-ed-hint" class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 outline-none focus:border-[#0d5da6]" placeholder="Misal: Fokus persiapan lomba kecamatan dan pembagian pendamping siswa...">
+                    <button type="button" id="btn-modal-ai-generate" onclick="autoGenerateResumeInEditor()" class="px-3.5 py-1.5 rounded-lg font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Buat / Variasi Baru
                     </button>
                 </div>
             </div>
@@ -218,30 +229,79 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL PENGATURAN MODE AI PEMBUAT RESUME (OFFLINE / GEMINI OPSIONAL)   -->
+<!-- MODAL PENGATURAN KONEKSI AI SMART RESUME (GEMINI v1 / ENDPOINT LOKAL) -->
 <!-- ===================================================================== -->
-<div id="modal-ai-settings" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
+<div id="modal-ai-settings" class="no-print hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
         <div class="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between">
-            <h3 class="font-bold text-xs sm:text-sm"><i class="fa-solid fa-robot mr-1.5"></i> Pengaturan Pembuat Resume Otomatis</h3>
-            <button type="button" onclick="closeModal('modal-ai-settings')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <h3 class="font-bold text-xs sm:text-sm flex items-center gap-2"><i class="fa-solid fa-plug text-sky-300"></i><span>Koneksi AI Smart Resume Otomatis</span></h3>
+            <button type="button" onclick="closeModal('modal-ai-settings')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-4 space-y-3 text-xs text-slate-700">
             <div>
-                <label class="block font-semibold text-slate-700 mb-1">Mode Pembuatan Resume:</label>
-                <select id="ai-setting-mode" class="w-full rounded-xl border border-slate-300 p-2 bg-white outline-none">
-                    <option value="offline">Mode Offline Cerdas (Tanpa Internet &amp; Tanpa API Key - Direkomendasikan)</option>
-                    <option value="auto">Mode Otomatis (Gunakan Gemini AI Online jika API Key diisi, fallback Offline)</option>
+                <label class="block font-semibold text-slate-700 mb-1">Mode Pembuatan Notulen / Resume:</label>
+                <select id="ai-setting-mode" onchange="syncAiSettingsProviderFields()" class="w-full rounded-xl border border-slate-300 p-2 bg-white font-semibold outline-none focus:border-[#0d5da6]">
+                    <option value="auto">Terhubung ke AI (Gunakan AI untuk Variasi Kalimat Spesifik, Fallback Lokal)</option>
+                    <option value="offline">Generator Kontekstual Lokal Saja (Tanpa Internet &amp; Tanpa API Key)</option>
                 </select>
             </div>
-            <div>
-                <label class="block font-semibold text-slate-700 mb-1">Gemini API Key (Opsional - Kosongkan untuk Offline):</label>
-                <input type="password" id="ai-setting-key" class="w-full rounded-xl border border-slate-300 p-2 font-mono outline-none" placeholder="AIzaSy...">
+
+            <div id="ai-online-fields-wrap" class="space-y-3 pt-1 border-t border-slate-100">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Penyedia Layanan AI:</label>
+                    <select id="ai-setting-provider" onchange="syncAiSettingsProviderFields()" class="w-full rounded-xl border border-slate-300 p-2 bg-white font-semibold outline-none focus:border-[#0d5da6]">
+                        <option value="gemini">Google Gemini AI Resmi (Interactions API v1 — Direkomendasikan)</option>
+                        <option value="openai_compat">OpenAI-Compatible / Groq / OpenRouter / Ollama Lokal</option>
+                    </select>
+                </div>
+
+                <div id="ai-gemini-model-wrap">
+                    <label class="block font-semibold text-slate-700 mb-1">Model Gemini Terbaru:</label>
+                    <select id="ai-setting-model" class="w-full rounded-xl border border-slate-300 p-2 bg-white font-semibold outline-none focus:border-[#0d5da6]">
+                        <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Direkomendasikan • Cepat &amp; Bahasa Natural)</option>
+                        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Ultra-Cepat &amp; Hemat Kuota)</option>
+                        <option value="gemini-4-argon">Gemini 4 Argon (Analisis &amp; Diksi Mendalam)</option>
+                        <option value="gemini-4-carbon">Gemini 4 Carbon (Penalaran Tertinggi)</option>
+                    </select>
+                </div>
+
+                <div id="ai-custom-endpoint-wrap" class="hidden space-y-2.5">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">URL Endpoint Chat Completions:</label>
+                        <input type="text" id="ai-setting-endpoint" class="w-full rounded-xl border border-slate-300 p-2 font-mono text-[11px] outline-none focus:border-[#0d5da6]" placeholder="http://localhost:11434/v1/chat/completions">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nama Model Endpoint:</label>
+                        <input type="text" id="ai-setting-custom-model" class="w-full rounded-xl border border-slate-300 p-2 font-mono text-[11px] outline-none focus:border-[#0d5da6]" placeholder="llama3.2 / gpt-4o-mini / deepseek-chat">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="font-semibold text-slate-700">API Key (Tersimpan Aman di Perangkat Lokal Anda):</label>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-[11px] font-bold text-[#0d5da6] hover:underline">Ambil API Key Gratis &nearr;</a>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input type="password" id="ai-setting-key" class="w-full rounded-xl border border-slate-300 p-2 pr-9 font-mono outline-none focus:border-[#0d5da6]" placeholder="AIzaSy... (kosongkan jika memakai Ollama lokal)">
+                        <button type="button" onclick="toggleAiKeyVisibility()" aria-label="Tampilkan API Key" class="absolute right-2.5 text-slate-500 hover:text-slate-800 cursor-pointer">
+                            <i id="ai-key-eye-icon" class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <button type="button" id="btn-test-ai-conn" onclick="testAiConnectionInModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
+                        <i class="fa-solid fa-satellite-dish text-[#0d5da6]"></i><span>Tes Koneksi AI</span>
+                    </button>
+                    <span class="text-[10.5px] text-slate-500">Setiap klik ulang otomatis mengganti kalimat &amp; fokus acara.</span>
+                </div>
+
+                <div id="ai-test-status-box" class="hidden"></div>
             </div>
         </div>
         <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t border-slate-200">
             <button type="button" onclick="closeModal('modal-ai-settings')" class="px-4 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Batal</button>
-            <button type="button" onclick="saveAiSettingsModal()" class="px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">Simpan Pengaturan</button>
+            <button type="button" onclick="saveAiSettingsModal()" class="px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">Simpan &amp; Aktifkan</button>
         </div>
     </div>
 </div>
@@ -256,7 +316,7 @@
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
                 <span>Smart Impor BKU ARKAS (Otomatis Saring Konsumsi Makan &amp; Snack)</span>
             </h3>
-            <button type="button" onclick="closeModal('modal-konsumsi-arkas')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-base"></i></button>
+            <button type="button" onclick="closeModal('modal-konsumsi-arkas')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark text-base"></i></button>
         </div>
         <div class="p-4 space-y-3 text-xs text-slate-700 overflow-y-auto flex-1">
             <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
@@ -329,7 +389,7 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
         <div class="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between">
             <h3 class="font-bold text-xs sm:text-sm flex items-center gap-2"><i class="fa-solid fa-file-excel"></i><span>Impor Manual Daftar Rapat &amp; Konsumsi (Template Excel)</span></h3>
-            <button type="button" onclick="closeModal('modal-import-manual-meetings')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-base"></i></button>
+            <button type="button" onclick="closeModal('modal-import-manual-meetings')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark text-base"></i></button>
         </div>
         <div class="p-4 space-y-4 text-xs text-slate-700 overflow-y-auto flex-1">
             <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
@@ -454,7 +514,7 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300">
         <div id="import-hrec-header" class="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between">
             <h3 class="font-bold text-xs sm:text-sm"><i class="fa-solid fa-file-import mr-1.5"></i><span id="import-hrec-title">Impor Data Penerima Honorarium</span></h3>
-            <button type="button" onclick="closeModal('modal-import-honor-rec')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-import-honor-rec')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-4 space-y-4 text-xs text-slate-700 max-h-[80vh] overflow-y-auto">
             <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
@@ -494,7 +554,7 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300">
         <div class="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between">
             <h3 class="font-bold text-xs sm:text-sm"><i class="fa-solid fa-file-import mr-1.5"></i> Impor Data Guru &amp; Tenaga Kependidikan</h3>
-            <button type="button" onclick="closeModal('modal-import-employees')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-import-employees')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-4 space-y-4 text-xs text-slate-700 max-h-[80vh] overflow-y-auto">
             <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
@@ -534,7 +594,7 @@
     <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
         <div class="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between">
             <h3 id="vendor-modal-title" class="font-bold text-sm"><i class="fa-solid fa-store mr-1.5"></i>Tambah Penyedia / Toko</h3>
-            <button type="button" onclick="closeModal('modal-vendor')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-vendor')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-4 space-y-2.5 text-xs">
             <div><label class="block font-semibold text-slate-600 mb-1">Nama Penyedia / Toko / CV</label><input type="text" id="v-nama" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
@@ -609,8 +669,8 @@
                 </div>
             </div>
             <div class="flex items-center gap-1.5">
-                <button type="button" onclick="clearAiChat()" title="Bersihkan percakapan" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"><i class="fa-solid fa-trash-can text-xs"></i></button>
-                <button type="button" onclick="toggleAiAgentDrawer(false)" title="Tutup" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"><i class="fa-solid fa-xmark text-sm"></i></button>
+                <button type="button" onclick="clearAiChat()" title="Bersihkan percakapan" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer" aria-label="Bersihkan percakapan"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                <button type="button" onclick="toggleAiAgentDrawer(false)" title="Tutup" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer" aria-label="Tutup"><i class="fa-solid fa-xmark text-sm"></i></button>
             </div>
         </div>
         <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap gap-1.5">
@@ -622,7 +682,7 @@
         <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f8faf9] text-xs"></div>
         <form onsubmit="handleAiChatSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex items-end gap-2">
             <textarea id="ai-chat-input" rows="2" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); handleAiChatSubmit(event);}" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#107c41] outline-none resize-none" placeholder="Tanyakan tentang SPJ, pajak BOSP, atau ARKAS..."></textarea>
-            <button type="submit" id="ai-chat-send-btn" class="px-3.5 py-2.5 rounded-xl font-bold text-xs cursor-pointer shadow-sm shrink-0 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent"><i class="fa-solid fa-paper-plane"></i></button>
+            <button type="submit" id="ai-chat-send-btn" class="px-3.5 py-2.5 rounded-xl font-bold text-xs cursor-pointer shadow-sm shrink-0 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent" aria-label="Kirim pesan"><i class="fa-solid fa-paper-plane"></i></button>
         </form>
     </div>
 </div>
@@ -651,7 +711,7 @@
                 <label for="lock-password-input" class="block font-bold text-slate-700 mb-1">Masukkan Password Brankas</label>
                 <div class="relative">
                     <input type="password" id="lock-password-input" autocomplete="current-password" placeholder="Ketik password untuk membuka..." class="w-full rounded-xl border border-slate-300 pl-3.5 pr-10 py-2.5 text-sm font-medium outline-none focus:border-[#0d5da6] focus:ring-2 focus:ring-blue-100">
-                    <button type="button" onclick="togglePasswordInputVisibility('lock-password-input', this)" title="Tampilkan/Sembunyikan Password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    <button type="button" onclick="togglePasswordInputVisibility('lock-password-input', this)" title="Tampilkan/Sembunyikan Password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Tampilkan/Sembunyikan Password"><i class="fa-solid fa-eye"></i></button>
                 </div>
             </div>
             <div id="lock-error-msg" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-semibold"></div>
@@ -677,11 +737,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div class="relative">
                     <input type="password" id="lock-recovery-new-pw" autocomplete="new-password" placeholder="Password baru (min. 6)" class="w-full rounded-xl border border-slate-300 pl-3 pr-8 py-2 outline-none focus:border-[#0d5da6]">
-                    <button type="button" onclick="togglePasswordInputVisibility('lock-recovery-new-pw', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    <button type="button" onclick="togglePasswordInputVisibility('lock-recovery-new-pw', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Tampilkan atau sembunyikan password"><i class="fa-solid fa-eye"></i></button>
                 </div>
                 <div class="relative">
                     <input type="password" id="lock-recovery-new-pw2" autocomplete="new-password" placeholder="Ulangi password baru" class="w-full rounded-xl border border-slate-300 pl-3 pr-8 py-2 outline-none focus:border-[#0d5da6]">
-                    <button type="button" onclick="togglePasswordInputVisibility('lock-recovery-new-pw2', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    <button type="button" onclick="togglePasswordInputVisibility('lock-recovery-new-pw2', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Tampilkan atau sembunyikan password"><i class="fa-solid fa-eye"></i></button>
                 </div>
             </div>
             <div id="lock-recovery-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-semibold"></div>
@@ -706,7 +766,7 @@
             <h3 id="sec-pass-modal-title" class="font-bold text-sm flex items-center gap-2">
                 <i class="fa-solid fa-file-shield"></i> <span>Password File Backup</span>
             </h3>
-            <button type="button" onclick="closeSecPassphraseModal()" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeSecPassphraseModal()" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <form onsubmit="submitSecPassphraseModal(event)" class="p-4 space-y-3 text-xs">
             <p id="sec-pass-modal-desc" class="text-slate-600 leading-relaxed"></p>
@@ -714,14 +774,14 @@
                 <label for="sec-pass-modal-input" class="block font-bold text-slate-700 mb-1">Password</label>
                 <div class="relative">
                     <input type="password" id="sec-pass-modal-input" autocomplete="off" placeholder="Masukkan password..." class="w-full rounded-xl border border-slate-300 pl-3 pr-9 py-2.5 outline-none focus:border-[#0d5da6]">
-                    <button type="button" onclick="togglePasswordInputVisibility('sec-pass-modal-input', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    <button type="button" onclick="togglePasswordInputVisibility('sec-pass-modal-input', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Tampilkan atau sembunyikan password"><i class="fa-solid fa-eye"></i></button>
                 </div>
             </div>
             <div id="sec-pass-modal-confirm-wrap" class="hidden">
                 <label for="sec-pass-modal-confirm" class="block font-bold text-slate-700 mb-1">Ulangi Password</label>
                 <div class="relative">
                     <input type="password" id="sec-pass-modal-confirm" autocomplete="off" placeholder="Ketik ulang password..." class="w-full rounded-xl border border-slate-300 pl-3 pr-9 py-2.5 outline-none focus:border-[#0d5da6]">
-                    <button type="button" onclick="togglePasswordInputVisibility('sec-pass-modal-confirm', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"><i class="fa-solid fa-eye"></i></button>
+                    <button type="button" onclick="togglePasswordInputVisibility('sec-pass-modal-confirm', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Tampilkan atau sembunyikan password"><i class="fa-solid fa-eye"></i></button>
                 </div>
             </div>
             <div id="sec-pass-modal-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 font-semibold"></div>
@@ -742,7 +802,7 @@
             <h3 class="font-bold text-sm flex items-center gap-2">
                 <i class="fa-solid fa-folder-plus"></i> <span>Tambah / Atur Tahun Anggaran BOSP</span>
             </h3>
-            <button type="button" onclick="closeModal('modal-fiscal-year')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-fiscal-year')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <form onsubmit="submitAddFiscalYearModal(event)" class="p-4 space-y-3 text-xs">
             <p class="text-slate-600 leading-relaxed">Buat kantong Kertas Kerja / RKAS Tahun Anggaran baru (misal <strong>2027</strong> atau <strong>2028</strong>). Seluruh data Tahun <strong>2026</strong> tetap tersimpan utuh dan dapat dibuka kembali kapan saja.</p>
@@ -784,7 +844,7 @@
             <h3 class="font-bold text-sm flex items-center gap-2">
                 <i class="fa-solid fa-brain"></i> <span>Kamus &amp; Memori Pintar Aturan Kode ARKAS (2026–2027+)</span>
             </h3>
-            <button type="button" onclick="closeModal('modal-arkas-rules')" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" onclick="closeModal('modal-arkas-rules')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="p-5 overflow-y-auto space-y-4 text-xs">
             <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-indigo-950 leading-relaxed">

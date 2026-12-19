@@ -677,7 +677,8 @@ function buildWorkspaceSnapshotFromCurrent(yearStr, existingMeta = null) {
         transporItems: JSON.parse(JSON.stringify(appState.transporItems || [])),
         pajakItems: JSON.parse(JSON.stringify(appState.pajakItems || [])),
         pajakConfig: JSON.parse(JSON.stringify(appState.pajakConfig || {})),
-        rkas12: JSON.parse(JSON.stringify(appState.rkas12 || getDefaultRkas12State()))
+        rkas12: JSON.parse(JSON.stringify(appState.rkas12 || getDefaultRkas12State())),
+        rkasRincian: JSON.parse(JSON.stringify(appState.rkasRincian || null))
     };
 }
 
@@ -704,6 +705,15 @@ function createEmptyFiscalWorkspace(yearStr, customTitle = '', customStatus = 'D
             tahun: yr,
             sourceLabel: `Kertas Kerja RKAS TA ${yr}`,
             tglDok: `${yr}-01-15`
+        },
+        rkasRincian: {
+            tahun: yr,
+            pagu: 0,
+            sourceLabel: `Belum ada Rincian Kertas Kerja TA ${yr}`,
+            hasMonthlyColumns: false,
+            monthlyTargets: {},
+            kegiatan: [],
+            items: []
         }
     };
 }
@@ -742,6 +752,9 @@ function switchFiscalYearWorkspace(targetYear, silent = false) {
     if (ws.pajakConfig) appState.pajakConfig = JSON.parse(JSON.stringify(ws.pajakConfig));
     appState.rkas12 = JSON.parse(JSON.stringify(ws.rkas12 || createEmptyFiscalWorkspace(yr).rkas12));
     appState.rkas12.tahun = yr;
+    appState.rkasRincian = ws.rkasRincian && Array.isArray(ws.rkasRincian.items) && (ws.rkasRincian.items.length > 0 || yr !== '2026')
+        ? JSON.parse(JSON.stringify(ws.rkasRincian))
+        : (yr === '2026' && typeof getDefaultRkasRincian2026 === 'function' ? getDefaultRkasRincian2026() : createEmptyFiscalWorkspace(yr).rkasRincian);
     appState.activeTxIndex = 0;
     appState.activeMeetingIndex = 0;
     appState.activeHonorPeriodIndex = 0;

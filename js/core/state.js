@@ -332,6 +332,7 @@ function getDefaultState() {
             }
         ],
         rkas12: getDefaultRkas12State(),
+        rkasRincian: typeof getDefaultRkasRincian2026 === 'function' ? getDefaultRkasRincian2026() : null,
         pajakItems: [],
         pajakConfig: { periodeFilter: 'all', modeRincian: 'per_item', tampilBulanKosong: true, kotaTtd: 'BANDUNG BARAT', tanggalTtd: '' },
         customArkasRules: typeof getDefaultCustomArkasRules === 'function' ? getDefaultCustomArkasRules() : [],
@@ -735,6 +736,12 @@ function sanitizeState(parsed) {
     });
 
     const curSchoolYear = String(parsed?.school?.tahun || def.school.tahun || '2026').trim();
+    const rawRkasRincian = parsed?.rkasRincian;
+    const rkasRincian = (rawRkasRincian && typeof rawRkasRincian === 'object' && Array.isArray(rawRkasRincian.items) && rawRkasRincian.items.length > 0)
+        ? rawRkasRincian
+        : (curSchoolYear === '2026' && typeof getDefaultRkasRincian2026 === 'function'
+            ? getDefaultRkasRincian2026()
+            : { tahun: curSchoolYear, pagu: rkas12.pagu || 0, sourceLabel: `Belum ada Rincian Kertas Kerja TA ${curSchoolYear}`, hasMonthlyColumns: false, monthlyTargets: rawRkasRincian?.monthlyTargets || {}, kegiatan: [], items: [] });
     const rawWs = (parsed?.fiscalWorkspaces && typeof parsed.fiscalWorkspaces === 'object') ? parsed.fiscalWorkspaces : {};
     const fiscalWorkspaces = { ...rawWs };
 
@@ -844,6 +851,7 @@ function sanitizeState(parsed) {
         kuotaRecipients: activeKuotaPer && Array.isArray(activeKuotaPer.recipients) ? JSON.parse(JSON.stringify(activeKuotaPer.recipients)) : baseKuotaRecs,
         transporItems,
         rkas12,
+        rkasRincian,
         pajakItems: Array.isArray(parsed?.pajakItems) ? parsed.pajakItems : [],
         pajakConfig: { ...def.pajakConfig, ...(parsed?.pajakConfig || {}) },
         customArkasRules,
@@ -880,13 +888,21 @@ function loadState() {
 }
 
 function loadAiConfig() {
+    const fallback = { mode: 'offline', provider: 'gemini', model: 'gemini-4-hydrogen', apiKey: '', endpoint: 'http://localhost:11434/v1/chat/completions' };
     try {
         const raw = localStorage.getItem(AI_CONFIG_KEY);
-        if (!raw) return { mode: 'offline', apiKey: '' };
+        if (!raw) return fallback;
         const parsed = JSON.parse(raw);
-        return { mode: parsed.mode === 'auto' ? 'auto' : 'offline', apiKey: parsed.apiKey || '' };
+        if (typeof sanitizeAiConfigObject === 'function') return sanitizeAiConfigObject(parsed);
+        return {
+            mode: parsed.mode === 'auto' ? 'auto' : 'offline',
+            provider: ['gemini', 'openai_compat'].includes(parsed.provider) ? parsed.provider : 'gemini',
+            model: parsed.model || 'gemini-4-hydrogen',
+            apiKey: parsed.apiKey || '',
+            endpoint: parsed.endpoint || fallback.endpoint
+        };
     } catch (e) {
-        return { mode: 'offline', apiKey: '' };
+        return fallback;
     }
 }
 
@@ -924,8 +940,13 @@ function saveState() {
                 diskSyncRuntime.localQuotaExceeded = true;
                 toast('Kapasitas 5 MB browser penuh — data dialihkan & disimpan aman ke Harddisk Lokal (data_lokal/database_spj_bos.json)!', 'info');
             }
+        } else if (typeof diskSyncRuntime === 'object' && diskSyncRuntime.storageMode === 'web-idb') {
+            if (!diskSyncRuntime.localQuotaExceeded) {
+                diskSyncRuntime.localQuotaExceeded = true;
+                toast('Kapasitas 5 MB localStorage penuh — data otomatis disimpan aman di IndexedDB Browser!', 'info');
+            }
         } else {
-            toast('Penyimpanan browser penuh (jalankan lewat Buka_SPJ_BOS.bat agar kapasitas 150 MB di harddisk aktif).', 'error');
+            toast('Penyimpanan browser penuh (disarankan ekspor Backup JSON atau buka via localhost desktop).', 'error');
         }
     }
     if (typeof scheduleDiskAutoSave === 'function') {

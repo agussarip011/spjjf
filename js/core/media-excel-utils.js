@@ -13,7 +13,12 @@ function compressTxPhotoDataUrl(dataUrl, callback) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        callback(canvas.toDataURL('image/jpeg', 0.82));
+        const rawJpg = canvas.toDataURL('image/jpeg', 0.82);
+        if (typeof offloadDataUrlToLocalMedia === 'function') {
+            offloadDataUrlToLocalMedia(rawJpg).then(url => callback(url || rawJpg)).catch(() => callback(rawJpg));
+        } else {
+            callback(rawJpg);
+        }
     };
     img.onerror = () => callback(dataUrl);
     img.src = dataUrl;
@@ -65,7 +70,11 @@ function compressVisumStampDataUrl(dataUrl, callback) {
         let out = encodeAtMax(560, 'image/png');
         if (out.length > 260000) out = encodeAtMax(400, 'image/png');
         if (out.length > 260000) out = encodeAtMax(560, 'image/jpeg', 0.86);
-        callback(out);
+        if (typeof offloadDataUrlToLocalMedia === 'function') {
+            offloadDataUrlToLocalMedia(out).then(url => callback(url || out)).catch(() => callback(out));
+        } else {
+            callback(out);
+        }
     };
     img.onerror = () => callback(dataUrl);
     img.src = dataUrl;
@@ -101,6 +110,7 @@ const diskSyncRuntime = {
     lastSavedBytes: 0,
     lastSavedAt: '',
     diskAvailable: false,
+    storageMode: 'pending',
     localQuotaExceeded: false
 };
 
@@ -142,6 +152,15 @@ function updateHeaderDiskStatusUI(status, detail = '') {
         if (foot) {
             foot.innerHTML = `<i class="fa-solid fa-circle-check text-[#107c41] mr-1"></i>Database lokal aktif: <strong>data_lokal/database_spj_bos.json</strong>${sizeTxt} &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
         }
+    } else if (status === 'web_saved') {
+        const sizeTxt = diskSyncRuntime.lastSavedBytes > 0 ? ` (${formatByteSizeId(diskSyncRuntime.lastSavedBytes)})` : '';
+        btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition';
+        icon.className = 'fa-solid fa-circle-check text-[#107c41] text-[10px]';
+        lbl.textContent = `Tersimpan Web${sizeTxt}`;
+        btn.title = `Mode Web Aman (Cloudflare / Browser): Data tersimpan privat di IndexedDB browser${sizeTxt} (bebas batas 5 MB, tidak dikirim ke server publik). Gunakan Backup JSON untuk pindah perangkat.`;
+        if (foot) {
+            foot.innerHTML = `<i class="fa-solid fa-shield-halved text-[#107c41] mr-1"></i>Mode Web Aman (IndexedDB Lokal Browser${sizeTxt}) &bull; Data tidak dikirim ke server publik &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
+        }
     } else if (status === 'browser_only') {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-database text-amber-600';
@@ -150,16 +169,31 @@ function updateHeaderDiskStatusUI(status, detail = '') {
     }
 }
 
+function handleHeaderDiskStatusClick() {
+    if (typeof openDiskSnapshotsModal === 'function') {
+        openDiskSnapshotsModal();
+    } else {
+        showDiskStorageInfoToast();
+    }
+}
+
 function showDiskStorageInfoToast() {
     if (diskSyncRuntime.diskAvailable) {
         const sz = formatByteSizeId(diskSyncRuntime.lastSavedBytes);
         toast(`Auto-Save Harddisk Aktif! Data tersimpan otomatis di folder aplikasi: data_lokal\\database_spj_bos.json (${sz}, kapasitas hingga 150 MB).`, 'success');
+    } else if (diskSyncRuntime.storageMode === 'web-idb') {
+        const sz = formatByteSizeId(diskSyncRuntime.lastSavedBytes);
+        toast(`Mode Web Aman Aktif! Data tersimpan privat di IndexedDB browser (${sz}, bebas batas 5 MB). Disarankan rutin ekspor Backup JSON.`, 'success');
     } else {
         toast('Saat ini penyimpanan memakai localStorage browser. Buka aplikasi lewat Buka_SPJ_BOS.bat untuk mengaktifkan Auto-Save ke harddisk lokal.', 'info');
     }
 }
 
 async function flushDiskAutoSaveQueue() {
+    if (diskSyncRuntime.storageMode === 'web-idb' && typeof flushWebIdbSaveQueue === 'function') {
+        await flushWebIdbSaveQueue();
+        return;
+    }
     if (diskSyncRuntime.inFlight || diskSyncRuntime.pendingPayload === null) return;
     if (!isLocalhostDiskApiCandidate() || typeof fetch !== 'function') {
         diskSyncRuntime.pendingPayload = null;
@@ -179,9 +213,14 @@ async function flushDiskAutoSaveQueue() {
             if (res.ok) {
                 const info = await res.json().catch(() => ({}));
                 diskSyncRuntime.diskAvailable = true;
+                diskSyncRuntime.storageMode = 'local-disk';
                 diskSyncRuntime.lastSavedBytes = Number(info.bytes) || bodyStr.length;
                 diskSyncRuntime.lastSavedAt = info.savedAt || new Date().toISOString();
                 updateHeaderDiskStatusUI('saved');
+            } else if (typeof flushWebIdbSaveQueue === 'function') {
+                diskSyncRuntime.storageMode = 'web-idb';
+                diskSyncRuntime.diskAvailable = false;
+                scheduleWebIdbSave(bodyStr);
             } else {
                 updateHeaderDiskStatusUI('browser_only');
             }
@@ -194,7 +233,13 @@ async function flushDiskAutoSaveQueue() {
 }
 
 function scheduleDiskAutoSave(rawJsonStr) {
-    if (!rawJsonStr || !isLocalhostDiskApiCandidate() || typeof fetch !== 'function') return;
+    if (!rawJsonStr) return;
+    if ((diskSyncRuntime.storageMode === 'web-idb' || !isLocalhostDiskApiCandidate()) && typeof scheduleWebIdbSave === 'function') {
+        diskSyncRuntime.storageMode = 'web-idb';
+        scheduleWebIdbSave(rawJsonStr);
+        return;
+    }
+    if (typeof fetch !== 'function') return;
     diskSyncRuntime.pendingPayload = rawJsonStr;
     if (diskSyncRuntime.timer) clearTimeout(diskSyncRuntime.timer);
     diskSyncRuntime.timer = setTimeout(() => {
@@ -204,7 +249,11 @@ function scheduleDiskAutoSave(rawJsonStr) {
 }
 
 async function syncSecMetaToDisk(metaObj) {
-    if (!isLocalhostDiskApiCandidate() || typeof fetch !== 'function') return;
+    if ((diskSyncRuntime.storageMode === 'web-idb' || !isLocalhostDiskApiCandidate()) && typeof syncSecMetaToWebIdb === 'function') {
+        await syncSecMetaToWebIdb(metaObj);
+        return;
+    }
+    if (typeof fetch !== 'function') return;
     try {
         await fetch('/api/sec-meta', {
             method: 'POST',
@@ -216,11 +265,25 @@ async function syncSecMetaToDisk(metaObj) {
 
 async function tryRestoreFromLocalDiskOnBoot() {
     if (!isLocalhostDiskApiCandidate() || typeof fetch !== 'function') {
+        if (typeof tryRestoreFromWebIdbOnBoot === 'function') {
+            return await tryRestoreFromWebIdbOnBoot();
+        }
         updateHeaderDiskStatusUI('browser_only');
         return false;
     }
     let restored = false;
     try {
+        // 0. Deteksi runtime Cloudflare Worker (termasuk saat uji coba lokal wrangler dev di localhost:8787)
+        const healthRes = await fetch('/api/health', { cache: 'no-store' }).catch(() => null);
+        if (healthRes && healthRes.ok) {
+            const hData = await healthRes.json().catch(() => null);
+            if (hData && hData.mode === 'cloudflare-workers') {
+                if (typeof tryRestoreFromWebIdbOnBoot === 'function') {
+                    return await tryRestoreFromWebIdbOnBoot();
+                }
+            }
+        }
+
         // 1. Pulihkan metadata brankas jika localStorage sempat terhapus oleh Clear Browser History
         let localSecRaw = null;
         try { localSecRaw = localStorage.getItem(SEC_META_KEY); } catch (e) {}
@@ -238,12 +301,16 @@ async function tryRestoreFromLocalDiskOnBoot() {
         // 2. Cek database_spj_bos.json di harddisk lokal
         const dbRes = await fetch('/api/db', { cache: 'no-store' });
         if (!dbRes.ok) {
+            if (typeof tryRestoreFromWebIdbOnBoot === 'function') {
+                return await tryRestoreFromWebIdbOnBoot();
+            }
             updateHeaderDiskStatusUI('browser_only');
             return false;
         }
         const rawText = await dbRes.text();
         const diskObj = JSON.parse(rawText || '{}');
         diskSyncRuntime.diskAvailable = true;
+        diskSyncRuntime.storageMode = 'local-disk';
 
         if (diskObj && diskObj.exists === false) {
             // Belum ada file di data_lokal/, cadangkan state saat ini ke harddisk

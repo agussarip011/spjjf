@@ -147,7 +147,7 @@ function enqueueEncryptedStateSave(jsonStr) {
                 const envelopeStr = JSON.stringify({ __encrypted: true, v: 1, alg: 'AES-256-GCM', iv: enc.iv, ct: enc.ct });
                 window.__diskEncryptedEnvelope = JSON.parse(envelopeStr);
                 try { localStorage.setItem(STORAGE_KEY, envelopeStr); } catch (qe) {
-                    if (!(typeof diskSyncRuntime === 'object' && diskSyncRuntime.diskAvailable)) throw qe;
+                    if (!(typeof diskSyncRuntime === 'object' && (diskSyncRuntime.diskAvailable || diskSyncRuntime.storageMode === 'web-idb'))) throw qe;
                 }
                 if (typeof scheduleDiskAutoSave === 'function') scheduleDiskAutoSave(envelopeStr);
             }

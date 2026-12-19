@@ -35,6 +35,17 @@ start_local_server() {
     mkdir -p "$APP_DIR/data_lokal"
     LOG_FILE="$APP_DIR/data_lokal/server_spj_bos.log"
 
+    if [ -x "$APP_DIR/server_spj_bos" ]; then
+        nohup "$APP_DIR/server_spj_bos" --port "$PORT" >"$LOG_FILE" 2>&1 &
+        return 0
+    elif command -v rustc >/dev/null 2>&1 && [ -f "$APP_DIR/server_spj_bos.rs" ]; then
+        rustc -C opt-level=3 "$APP_DIR/server_spj_bos.rs" -o "$APP_DIR/server_spj_bos" 2>/dev/null || true
+        if [ -x "$APP_DIR/server_spj_bos" ]; then
+            nohup "$APP_DIR/server_spj_bos" --port "$PORT" >"$LOG_FILE" 2>&1 &
+            return 0
+        fi
+    fi
+
     if command -v python3 >/dev/null 2>&1; then
         nohup python3 "$APP_DIR/server_spj_bos.py" --port "$PORT" >"$LOG_FILE" 2>&1 &
         return 0

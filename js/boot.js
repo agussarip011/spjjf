@@ -43,7 +43,11 @@ function initAllViews() {
     if (typeof renderPendukungPajakView === 'function') renderPendukungPajakView();
     refreshDashboardStats();
     if (typeof renderRkas12View === 'function') renderRkas12View();
+    if (typeof renderRkasReconcileSummaryBanner === 'function') renderRkasReconcileSummaryBanner();
+    if (typeof renderRkasReconcileView === 'function') renderRkasReconcileView();
     if (typeof renderArkasFiscalYearCards === 'function') renderArkasFiscalYearCards();
+    if (typeof renderDualUploadStatusPills === 'function') renderDualUploadStatusPills();
+    if (typeof refreshSpjAuditBadgeSilent === 'function') refreshSpjAuditBadgeSilent();
     if (typeof renderSecurityStatusUI === 'function') renderSecurityStatusUI();
     const isDesk = window.innerWidth >= 1024;
     const navBtn = document.getElementById('nav-hamburger-btn');
@@ -57,10 +61,15 @@ function initAllViews() {
 document.addEventListener('DOMContentLoaded', async () => {
     const viewsLoaded = typeof loadAppViews === 'function' ? await loadAppViews() : true;
     if (!viewsLoaded) return;
+    if (typeof initDocumentPreviewStages === 'function') {
+        initDocumentPreviewStages();
+    }
     if (typeof tryRestoreFromLocalDiskOnBoot === 'function') {
         await tryRestoreFromLocalDiskOnBoot();
     }
     setupBkuDropzone();
+    if (typeof setupRkasMainDropzone === 'function') setupRkasMainDropzone();
+    if (typeof ensureDailyBootSnapshot === 'function') ensureDailyBootSnapshot();
     if (!document.body.classList.contains('vault-locked') && (appState.drafts || []).length >= 300 && ((appState.transactions || []).length <= 1 || (appState.meetings || []).length <= 2) && typeof autoDistributeAllDrafts === 'function') {
         autoDistributeAllDrafts(true);
         if (typeof recalculateAllMeetingsSmartKonsumsi === 'function') recalculateAllMeetingsSmartKonsumsi(true);
@@ -70,6 +79,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         syncPajakRekapToTransactions();
     }
     initAllViews();
+    if (typeof syncAriaTabsState === 'function') syncAriaTabsState();
+    if (typeof refreshSpjDocFitZoom === 'function') refreshSpjDocFitZoom();
     initSecurityVaultOnBoot();
 
     document.addEventListener('keydown', (e) => {
@@ -87,7 +98,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 'modal-print-select', 'modal-resume-editor', 'modal-ai-settings',
                 'modal-konsumsi-arkas', 'modal-import-manual-meetings', 'modal-konsumsi-batch',
                 'modal-honor-batch', 'modal-import-honor-rec', 'modal-import-employees', 'modal-reset-confirm',
-                'modal-fiscal-year', 'modal-arkas-rules'
+                'modal-fiscal-year', 'modal-arkas-rules', 'modal-disk-snapshots', 'modal-spj-preaudit'
             ].forEach(id => closeModal(id));
             closeHonorModeDropdown();
             document.querySelectorAll('.month-dropdown-menu').forEach(m => m.classList.add('hidden'));

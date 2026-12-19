@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0d5da6">
     <title>Aplikasi Pembantu Keuangan BOS &amp; SPJ ARKAS Terpadu</title>
 
     <!-- Deteksi Library Offline Lokal (vendor/) vs Fallback CDN -->
@@ -18,6 +19,7 @@
             };
             if (local) {
                 writeJs('vendor/tailwindcss.js', 'https://cdn.tailwindcss.com');
+                writeCss('vendor/fonts/inter.css', 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
                 writeCss('vendor/fontawesome/css/all.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css');
                 writeJs('vendor/xlsx.full.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
                 writeJs('vendor/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js');
@@ -25,7 +27,7 @@
             } else {
                 writeJs('https://cdn.tailwindcss.com', 'vendor/tailwindcss.js');
                 writeCss('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css', 'vendor/fontawesome/css/all.min.css');
-                writeCss('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap', '');
+                writeCss('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap', 'vendor/fonts/inter.css');
                 writeJs('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'vendor/xlsx.full.min.js');
                 writeJs('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', 'vendor/exceljs.min.js');
                 writeJs('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'vendor/pdf.min.js');
@@ -68,9 +70,7 @@
                             <div id="nav-school-name" class="text-[11px] text-sky-100/85 truncate mt-0.5">SD NEGERI CIPTAGUMATI</div>
                         </div>
                     </div>
-                    <button type="button" onclick="toggleMainNavMenu(event, false)" title="Tutup / Lipat Sidebar" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white cursor-pointer shrink-0 transition lg:w-7 lg:h-7">
-                        <i class="fa-solid fa-xmark text-sm"></i>
-                    </button>
+                    <button type="button" onclick="toggleMainNavMenu(event, false)" title="Tutup / Lipat Sidebar" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white cursor-pointer shrink-0 transition lg:w-7 lg:h-7" aria-label="Tutup / Lipat Sidebar"><i class="fa-solid fa-xmark text-sm"></i></button>
                 </div>
 
                 <!-- Menu Vertikal Terstruktur -->
@@ -116,17 +116,17 @@
                 </nav>
             </div>
 
-            <!-- Footer Operator Ringkas -->
+            <!-- Footer Identitas Operator Ringkas (Tanpa Shortcut Dobel ke Profil) -->
             <div class="p-3 border-t border-white/12">
-                <button type="button" onclick="switchMainModule('profil')" class="w-full px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 flex items-center gap-2.5 text-left cursor-pointer transition">
+                <div class="w-full px-3 py-2 rounded-lg bg-white/8 flex items-center gap-2.5 text-left">
                     <div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                        <i class="fa-solid fa-user-tie"></i>
+                        <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
                     </div>
                     <div class="min-w-0 flex-1">
                         <div id="sb-user-name" class="text-xs font-semibold text-white truncate">Admin Operator BOS</div>
                         <div id="sb-user-sub" class="text-[10.5px] text-sky-100/80 truncate">SD NEGERI CIPTAGUMATI</div>
                     </div>
-                </button>
+                </div>
             </div>
         </aside>
 
@@ -153,14 +153,14 @@
                     <!-- Kanan: Kontrol Netral Tanpa Tumpukan Pil Warna-Warni -->
                     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                         <!-- Tombol Cari di HP -->
-                        <button type="button" onclick="openSmartCommandPalette()" title="Cari BNU / Dokumen (Ctrl+K)" class="md:hidden min-w-[38px] min-h-[38px] rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition">
-                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        <button type="button" onclick="openSmartCommandPalette()" aria-label="Cari BNU atau Dokumen" title="Cari BNU / Dokumen (Ctrl+K)" class="md:hidden min-w-[38px] min-h-[38px] rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition">
+                            <i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i>
                         </button>
 
                         <!-- Kotak Pencarian Cepat Desktop -->
                         <div class="hidden md:flex items-center relative w-56 lg:w-68">
-                            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 pointer-events-none"></i>
-                            <input type="text" id="global-top-search" onkeydown="if(event.key==='Enter') handleGlobalTopSearch(this.value)" placeholder="Cari BNU, SPJ, rapat..." class="w-full pl-8 pr-15 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100/80 border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-[#0d5da6] outline-none transition">
+                            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 pointer-events-none" aria-hidden="true"></i>
+                            <input type="text" id="global-top-search" aria-label="Pencarian cepat BNU, SPJ, atau rapat" autocomplete="off" onkeydown="if(event.key==='Enter') handleGlobalTopSearch(this.value)" placeholder="Cari BNU, SPJ, rapat…" class="w-full pl-8 pr-15 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100/80 border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-[#0d5da6] outline-none transition">
                             <button type="button" onclick="openSmartCommandPalette(document.getElementById('global-top-search')?.value || '')" title="Pencarian Lintas Modul (Ctrl+K)" class="absolute right-1.5 px-1.5 py-0.5 rounded bg-white hover:bg-slate-50 border border-slate-200 text-[10px] font-mono font-semibold text-slate-500 hover:text-slate-800 cursor-pointer transition">
                                 Ctrl K
                             </button>
@@ -187,8 +187,8 @@
                             </div>
                         </div>
 
-                        <!-- Indikator Auto-Save Tenang (1 Titik Status Nyata) -->
-                        <button type="button" id="btn-header-disk-status" onclick="showDiskStorageInfoToast()" title="Status penyimpanan lokal" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-medium cursor-pointer transition">
+                        <!-- Indikator Auto-Save & Titik Pulih Otomatis -->
+                        <button type="button" id="btn-header-disk-status" onclick="handleHeaderDiskStatusClick()" title="Penyimpanan harddisk lokal, optimasi media foto &amp; riwayat titik pulih otomatis" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-medium cursor-pointer transition">
                             <span class="w-2 h-2 rounded-full bg-[#107c41]"></span>
                             <i id="header-disk-icon" class="fa-solid fa-hard-drive text-slate-400 hidden"></i>
                             <span id="header-disk-label">Tersimpan</span>
@@ -203,7 +203,7 @@
                             <i id="header-lock-icon" class="fa-solid fa-shield-halved text-slate-500"></i>
                             <span id="header-lock-label" class="hidden xl:inline">Keamanan</span>
                         </button>
-                        <button type="button" onclick="switchMainModule('profil')" title="Profil Sekolah &amp; Pegawai" class="w-9 h-9 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold text-xs flex items-center justify-center cursor-pointer transition shrink-0">
+                        <button type="button" onclick="switchMainModule('profil')" aria-label="Profil Sekolah dan Pegawai" title="Profil Sekolah &amp; Pegawai" class="w-9 h-9 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold text-xs flex items-center justify-center cursor-pointer transition shrink-0">
                             <span id="top-avatar-initials">SD</span>
                         </button>
                     </div>
@@ -233,10 +233,10 @@
     <dialog id="smart-cmd-palette" closedby="any" aria-labelledby="cmd-palette-title" class="no-print">
         <h1 id="cmd-palette-title" class="sr-only">Pencarian Lintas Modul SPJ BOS</h1>
         <div class="px-4 py-3 border-b border-slate-200 flex items-center gap-3 bg-white">
-            <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm shrink-0"></i>
-            <input type="search" id="cmd-palette-input" autofocus autocomplete="off" oninput="renderSmartCommandResults()" onkeydown="handleSmartCommandKeydown(event)" placeholder="Cari nomor BNU, transaksi SPJ, rapat, honor, SPPD, atau pajak..." class="flex-1 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none border-none shadow-none">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm shrink-0" aria-hidden="true"></i>
+            <input type="search" id="cmd-palette-input" aria-label="Ketik kata kunci pencarian lintas modul" autocomplete="off" oninput="renderSmartCommandResults()" onkeydown="handleSmartCommandKeydown(event)" placeholder="Cari nomor BNU, transaksi SPJ, rapat, honor, SPPD, atau pajak…" class="flex-1 bg-transparent text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none border-none shadow-none">
             <form method="dialog" class="shrink-0">
-                <button type="submit" value="cancel" aria-label="Tutup" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono font-semibold text-slate-600 cursor-pointer transition">ESC</button>
+                <button type="submit" value="cancel" aria-label="Tutup pencarian" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-mono font-semibold text-slate-600 cursor-pointer transition">ESC</button>
             </form>
         </div>
         <div class="px-4 py-2 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto bg-slate-50/70 text-[11px]">
@@ -258,7 +258,7 @@
     </dialog>
 
     <!-- Modal & Security Overlay dimuat dari views/modals.html tepat setelah #app-shell -->
-    <div id="toast-container" class="no-print fixed top-16 right-4 z-[110] space-y-2 pointer-events-none max-w-sm"></div>
+    <div id="toast-container" role="status" aria-live="polite" class="no-print fixed top-16 right-4 z-[110] space-y-2 pointer-events-none max-w-sm"></div>
 
     <!-- ===================================================================== -->
     <!-- LOGIKA JAVASCRIPT MODULAR TERURUT                                     -->
@@ -266,31 +266,39 @@
     <script src="js/core/constants.js"></script>
     <script src="js/data/arkas-rekening-dict.js"></script>
     <script src="js/data/bosp-12-master.js"></script>
+    <script src="js/data/sample-rkas-kertas-kerja.js"></script>
     <script src="js/data/sample-bku.js"></script>
     <script src="js/core/helpers.js"></script>
     <script src="js/core/state.js"></script>
     <script src="js/core/media-excel-utils.js"></script>
+    <script src="js/core/web-storage-adapter.js"></script>
+    <script src="js/core/snapshot-media-manager.js"></script>
     <script src="js/core/navigation.js"></script>
     <script src="js/core/view-loader.js"></script>
     <script src="js/modules/dashboard.js"></script>
     <script src="js/modules/bku-parser.js"></script>
     <script src="js/modules/bku-distributors.js"></script>
+    <script src="js/modules/bku-smart-merge.js"></script>
+    <script src="js/modules/spj-audit-validator.js"></script>
     <script src="js/modules/transpor.js"></script>
     <script src="js/modules/spj.js"></script>
     <script src="js/modules/spj-modals-vendor.js"></script>
     <script src="js/modules/konsumsi.js"></script>
+    <script src="js/modules/smart-resume-ai.js"></script>
     <script src="js/modules/konsumsi-ai-excel.js"></script>
     <script src="js/modules/honor.js"></script>
     <script src="js/modules/honor-ekskul-excel.js"></script>
     <script src="js/modules/profil.js"></script>
     <script src="js/modules/backup-ai.js"></script>
     <script src="js/modules/rkas12.js"></script>
+    <script src="js/modules/rkas-reconcile.js"></script>
     <script src="js/modules/security-vault.js"></script>
     <script src="js/print/print-engine.js"></script>
     <script src="js/print/spj-docs.js"></script>
     <script src="js/print/konsumsi-docs.js"></script>
     <script src="js/print/honor-docs.js"></script>
     <script src="js/print/transpor-docs.js"></script>
+    <script src="js/print/rkas-reconcile-docs.js"></script>
     <script src="js/boot.js"></script>
 </body>
 </html>

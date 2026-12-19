@@ -1,0 +1,126 @@
+<!-- ===================================================================== -->
+<!-- MODAL SISTEM: TITIK PULIH OTOMATIS (SNAPSHOTS) & PRE-AUDIT INSPEKTORAT -->
+<!-- ===================================================================== -->
+
+<!-- 1. MODAL PENYIMPANAN LOKAL, OPTIMASI MEDIA FOTO & TITIK PULIH OTOMATIS -->
+<div id="modal-disk-snapshots" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+        <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
+            <h3 class="font-bold text-sm flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-sky-300"></i>
+                <span>Penyimpanan Harddisk Lokal, Optimasi Foto &amp; Titik Pulih Otomatis</span>
+            </h3>
+            <button type="button" onclick="closeModal('modal-disk-snapshots')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="text-[11px] font-semibold text-slate-500">Ukuran Database JSON</div>
+                    <div id="snap-stat-db-size" class="text-sm font-extrabold text-slate-900 mt-0.5">0 KB</div>
+                    <div id="snap-stat-db-sub" class="text-[10.5px] text-slate-500 mt-0.5">data_lokal/database_spj_bos.json</div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="text-[11px] font-semibold text-slate-500">Arsip Foto Terpisah</div>
+                    <div id="snap-stat-media-info" class="text-sm font-extrabold text-slate-900 mt-0.5">0 Foto</div>
+                    <div id="snap-stat-media-sub" class="text-[10.5px] text-slate-500 mt-0.5">data_lokal/media/ (anti-lag)</div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="text-[11px] font-semibold text-slate-500">Status Pustaka Offline</div>
+                    <div id="snap-stat-offline-mode" class="text-sm font-extrabold text-emerald-700 mt-0.5">Memeriksa...</div>
+                    <div class="text-[10.5px] text-slate-500 mt-0.5">vendor/ (PDF, Excel &amp; Ikon)</div>
+                </div>
+            </div>
+
+            <!-- Banner Migrasi Foto Base64 Lama ke Folder Media -->
+            <div id="snap-inline-migrate-banner" class="hidden rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                    <div class="font-bold text-amber-950">Optimalkan Kecepatan Simpan Database</div>
+                    <p id="snap-inline-photo-desc" class="text-[11px] text-amber-900 leading-relaxed">Foto dokumentasi masih disimpan sebagai teks Base64 di dalam file JSON.</p>
+                </div>
+                <button type="button" onclick="migrateInlinePhotosToMediaFolder(false)" class="shrink-0 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer transition">
+                    <i class="fa-solid fa-bolt mr-1"></i>Pindahkan Foto ke Folder Media
+                </button>
+            </div>
+
+            <!-- Daftar 10 Titik Pulih Otomatis Bergulir -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div>
+                    <div class="font-bold text-slate-900 text-xs sm:text-sm">Riwayat Titik Pulih Otomatis (Maks. 10 Snapshot Bergulir)</div>
+                    <div class="text-[11px] text-slate-500">Dibuat otomatis setiap hari serta sebelum Impor BKU, Impor RKAS, Restore, atau Reset.</div>
+                </div>
+                <button type="button" onclick="createManualSnapshotFromModal()" class="px-3.5 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold text-xs cursor-pointer transition">
+                    <i class="fa-solid fa-plus mr-1"></i>Buat Titik Pulih Sekarang
+                </button>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 text-[10.5px] font-extrabold uppercase">
+                            <th class="py-2.5 px-3">Keterangan Titik Pulih</th>
+                            <th class="py-2.5 px-3">Waktu Tersimpan</th>
+                            <th class="py-2.5 px-3 text-right">Ukuran</th>
+                            <th class="py-2.5 px-3 text-center w-28">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="disk-snapshots-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Saat ekspor <strong>Backup JSON</strong>, foto dari folder media otomatis disatukan kembali agar portabel.</span>
+            <button type="button" onclick="closeModal('modal-disk-snapshots')" class="px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">Tutup</button>
+        </div>
+    </div>
+</div>
+
+<!-- 2. MODAL VALIDATOR PRE-AUDIT INSPEKTORAT (TANGGAL HARI KERJA, PENOMORAN & PAJAK) -->
+<div id="modal-spj-preaudit" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+        <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
+            <h3 class="font-bold text-sm flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-check text-emerald-400"></i>
+                <span>Validator Pre-Audit SPJ, Rapat &amp; SPPD (Pemeriksaan Hari Kerja, Kronologi &amp; Nomor Surat)</span>
+            </h3>
+            <button type="button" onclick="closeModal('modal-spj-preaudit')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="text-[11px] font-semibold text-slate-500">Cakupan Diperiksa</div>
+                    <div id="preaudit-stat-checked" class="text-base font-extrabold text-slate-900 mt-0.5">0 Dokumen</div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="text-[11px] font-semibold text-slate-500">Hari Minggu / Libur / Urutan</div>
+                    <div id="preaudit-stat-tanggal" class="text-base font-extrabold text-amber-700 mt-0.5">0</div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="text-[11px] font-semibold text-slate-500">Nomor Surat Ganda</div>
+                    <div id="preaudit-stat-nomor" class="text-base font-extrabold text-rose-700 mt-0.5">0</div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="text-[11px] font-semibold text-slate-500">Pajak Belum Ber-NTPN</div>
+                    <div id="preaudit-stat-pajak" class="text-base font-extrabold text-slate-800 mt-0.5">0</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="preaudit-tab-all" onclick="setSpjPreAuditFilter('all')" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] text-white text-xs font-bold cursor-pointer">Semua Temuan</button>
+                    <button type="button" id="preaudit-tab-tanggal" onclick="setSpjPreAuditFilter('tanggal')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">Tanggal &amp; Hari Kerja</button>
+                    <button type="button" id="preaudit-tab-nomor" onclick="setSpjPreAuditFilter('nomor')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">Nomor Ganda</button>
+                    <button type="button" id="preaudit-tab-pajak" onclick="setSpjPreAuditFilter('pajak')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">NTPN Pajak</button>
+                </div>
+                <button type="button" id="btn-preaudit-autofix" onclick="autoFixSpjOrderWorkingDates()" class="hidden px-3.5 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold text-xs cursor-pointer transition">
+                    <i class="fa-solid fa-calendar-check mr-1.5"></i>Geser Otomatis <span id="preaudit-autofix-count">0</span> SP / SPT ke Hari Kerja
+                </button>
+            </div>
+
+            <div id="preaudit-issues-list" class="space-y-2"></div>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Perbaikan otomatis hanya menyesuaikan tanggal <strong>Surat Pesanan / SPT</strong> agar tidak mengubah tanggal Lunas BKU ARKAS.</span>
+            <button type="button" onclick="closeModal('modal-spj-preaudit')" class="px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">Tutup</button>
+        </div>
+    </div>
+</div>

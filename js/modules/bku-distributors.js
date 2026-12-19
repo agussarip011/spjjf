@@ -56,7 +56,9 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
                 existingTx.tglPesanan = first.tanggal;
                 existingTx.tglBast = first.tanggal;
                 existingTx.tglKwitansi = first.tanggal;
-                existingTx.items = rows.map(r => ({ nama: r.uraian, vol: 1, satuan: 'paket', harga: r.jumlah }));
+                existingTx.items = rows.map(r => typeof inferSpjItemVolumeFromRkas === 'function'
+                    ? inferSpjItemVolumeFromRkas(r.uraian, r.jumlah, r.program, r.rekening)
+                    : { nama: r.uraian, vol: 1, satuan: 'paket', harga: r.jumlah });
             }
             return;
         }
@@ -97,7 +99,9 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
             cetakLampiranGambar: true,
             photoLayout: '2',
             photos: [],
-            items: rows.map(r => ({ nama: r.uraian, vol: 1, satuan: 'paket', harga: r.jumlah })),
+            items: rows.map(r => typeof inferSpjItemVolumeFromRkas === 'function'
+                ? inferSpjItemVolumeFromRkas(r.uraian, r.jumlah, r.program, r.rekening)
+                : { nama: r.uraian, vol: 1, satuan: 'paket', harga: r.jumlah }),
             taxes: []
         });
         addedCount++;

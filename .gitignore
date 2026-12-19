@@ -1,3 +1,12 @@
 # Abaikan berkas sementara penulisan atomik & log runtime server
 *.tmp
-data_lokal/server_spj_bos.log
+data_lokal/
+backup_arsip/
+
+# Hasil build & konfigurasi lokal Cloudflare Workers
+dist/
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*

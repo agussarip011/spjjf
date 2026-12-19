@@ -42,7 +42,7 @@ async function loadAppViews() {
     }
 
     try {
-        const urls = [...APP_VIEW_MODULES, 'views/modals.html'];
+        const urls = [...APP_VIEW_MODULES, 'views/modals.html', 'views/modals-system.html'];
         const responses = await Promise.all(urls.map(url => fetch(url, { cache: 'no-store' })));
         responses.forEach((res, idx) => {
             if (!res.ok) throw new Error(`Gagal memuat ${urls[idx]} (HTTP ${res.status})`);
@@ -58,7 +58,7 @@ async function loadAppViews() {
             mainEl.insertAdjacentHTML('beforeend', htmlTexts[i]);
         }
         if (!document.getElementById('modal-pick-draft')) {
-            shellEl.insertAdjacentHTML('afterend', htmlTexts[APP_VIEW_MODULES.length]);
+            shellEl.insertAdjacentHTML('afterend', htmlTexts[APP_VIEW_MODULES.length] + '\n' + htmlTexts[APP_VIEW_MODULES.length + 1]);
         }
         return true;
     } catch (err) {

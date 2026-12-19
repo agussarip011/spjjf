@@ -93,6 +93,7 @@ function showUniversalPreview(innerHtml, orientation, label) {
     document.getElementById('doc-preview-label').textContent = label;
     document.getElementById('doc-preview-scroll').innerHTML = `<div class="preview-paper ${paperCls} ${orientation}">${innerHtml}</div>`;
     document.getElementById('modal-doc-preview').classList.remove('hidden');
+    if (typeof refreshSpjDocFitZoom === 'function') requestAnimationFrame(refreshSpjDocFitZoom);
 }
 
 function executeUniversalPrint() {
@@ -110,10 +111,14 @@ function executePrintDirect(htmlContent, mode = 'portrait', title = 'Cetak SPJ')
         pageRules = `@page { size: ${dim.portrait}; margin: 0; } @page portrait-page { size: ${dim.portrait}; margin: 0; } @page landscape-page { size: ${dim.landscape}; margin: 0; }`;
     }
 
+    const baseHrefTag = (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol))
+        ? `<base href="${esc(window.location.origin + '/')}">`
+        : '';
     const printDocHtml = `<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
+${baseHrefTag}
 <title>${esc(title)}</title>
 <style>
 ${PRINT_BODY_CSS}

@@ -1,6 +1,9 @@
 // ==================== BACKUP, RESTORE & RESET DATA ====================
-function exportAllBackupJson() {
-    const payload = { app: 'SPJ BOS TERPADU', version: 4, exportedAt: new Date().toISOString(), data: appState };
+async function exportAllBackupJson() {
+    const portableState = typeof hydrateExternalMediaInStateClone === 'function'
+        ? await hydrateExternalMediaInStateClone(appState)
+        : appState;
+    const payload = { app: 'SPJ BOS TERPADU', version: 4, exportedAt: new Date().toISOString(), data: portableState };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -11,14 +14,14 @@ function exportAllBackupJson() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast('File Backup JSON berhasil diunduh!', 'success');
+    toast('File Backup JSON portabel (lengkap beserta seluruh foto) berhasil diunduh!', 'success');
 }
 
 function importAllBackupJson(inputEl) {
     const file = inputEl.files && inputEl.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
         try {
             const raw = JSON.parse(ev.target.result);
             if (raw && raw.__spjVaultBackup === true && raw.salt && raw.iv && raw.ct) {
@@ -29,8 +32,14 @@ function importAllBackupJson(inputEl) {
             if (!candidate || typeof candidate !== 'object' || (!candidate.school && !Array.isArray(candidate.transactions) && !Array.isArray(candidate.meetings))) {
                 throw new Error('Struktur file JSON bukan backup SPJ BOS Terpadu.');
             }
+            if (typeof createAutoDiskSnapshot === 'function') {
+                await createAutoDiskSnapshot('Sebelum Restore Backup JSON').catch(() => {});
+            }
             appState = sanitizeState(candidate);
             saveState();
+            if (typeof migrateInlinePhotosToMediaFolder === 'function') {
+                await migrateInlinePhotosToMediaFolder(true).catch(() => {});
+            }
             initAllViews();
             toast('Restore data dari JSON berhasil!', 'success');
         } catch (err) {
@@ -44,12 +53,15 @@ function importAllBackupJson(inputEl) {
 
 function openResetConfirmModal() { document.getElementById('modal-reset-confirm').classList.remove('hidden'); }
 
-function confirmResetAll() {
+async function confirmResetAll() {
+    if (typeof createAutoDiskSnapshot === 'function') {
+        await createAutoDiskSnapshot('Sebelum Reset Seluruh Data').catch(() => {});
+    }
     appState = getDefaultState();
     saveState();
     initAllViews();
     closeModal('modal-reset-confirm');
-    toast('Seluruh data aplikasi dikembalikan ke pengaturan awal.', 'info');
+    toast('Seluruh data aplikasi dikembalikan ke pengaturan awal (titik pulih sebelumnya telah diamankan).', 'info');
 }
 
 // ==================== AI AGEN PEMBANTU OPERATOR (OFFLINE) ====================

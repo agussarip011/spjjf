@@ -263,7 +263,7 @@ function applyHonorModeUI() {
         guru: {
             active: isGuru,
             sec: secGuru,
-            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-emerald-50/40 border-2 border-[#107c41] shadow-sm',
+            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
             btn: btnGuru,
             iconEl: document.getElementById('icon-mode-guru'),
             iconInactive: 'fa-chalkboard-user',
@@ -282,7 +282,7 @@ function applyHonorModeUI() {
         tukang: {
             active: isTukang,
             sec: secTukang,
-            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-orange-50/50 border-2 border-orange-500 shadow-sm',
+            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
             btn: btnTukang,
             iconEl: document.getElementById('icon-mode-tukang'),
             iconInactive: 'fa-hammer',
@@ -301,7 +301,7 @@ function applyHonorModeUI() {
         ekskul: {
             active: isEkskul,
             sec: secEkskul,
-            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-indigo-50/40 border-2 border-indigo-600 shadow-sm',
+            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
             btn: btnEkskul,
             iconEl: document.getElementById('icon-mode-ekskul'),
             iconInactive: 'fa-medal',
@@ -320,7 +320,7 @@ function applyHonorModeUI() {
         kuota: {
             active: isKuota,
             sec: secKuota,
-            secBase: 'space-y-4 rounded-2xl p-3 sm:p-4 bg-cyan-50/40 border-2 border-cyan-600 shadow-sm',
+            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
             btn: btnKuota,
             iconEl: document.getElementById('icon-mode-kuota'),
             iconInactive: 'fa-wifi',
@@ -365,7 +365,7 @@ function applyHonorModeUI() {
     tabFoto?.classList.toggle('hidden', !isEkskul);
 
     if (tabDaftarLbl) {
-        tabDaftarLbl.textContent = isTukang ? 'DAFTAR_UPAH_TUKANG (Landscape)' : (isEkskul ? 'DAFTAR_EKSKUL (Landscape)' : (isKuota ? 'BUKTI_KUOTA (Landscape)' : 'DAFTAR_HONOR (Landscape)'));
+        tabDaftarLbl.textContent = isTukang ? 'Daftar Upah Tukang' : (isEkskul ? 'Daftar Honor Ekskul' : (isKuota ? 'Bukti Penerima Kuota' : 'Daftar Penerimaan Honor'));
     }
     if (ribbonTitle) {
         ribbonTitle.textContent = isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet (Operator & Bendahara)' : 'Honorarium Guru & Tendik'));

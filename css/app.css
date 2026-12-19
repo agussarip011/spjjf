@@ -23,30 +23,67 @@
 
 @layer theme {
     :root {
-        /* Palet Terkendali Anti-Slop: Navy/Slate Tenang + Biru Institusi + Kanvas Bersih */
-        --spj-bg-canvas: #f4f6fa;
-        --spj-bg-surface: #ffffff;
-        --spj-bg-subtle: #f8fafc;
-        --spj-bg-muted: #f1f5f9;
-        --spj-navy: #0f172a;
-        --spj-brand-primary: #0d5da6;
-        --spj-brand-mid: #0b4f90;
-        --spj-brand-deep: #083a6b;
-        --spj-brand-soft: #eff6ff;
-        --spj-status-ok: #107c41;
-        --spj-status-warn: #d97706;
-        --spj-status-danger: #dc2626;
-        --spj-text-primary: #0f172a;
-        --spj-text-secondary: #334155;
-        --spj-text-muted: #64748b;
-        --spj-border-subtle: rgba(15, 23, 42, 0.08);
-        --spj-border-strong: #cbd5e1;
-        --spj-radius-md: 10px;
-        --spj-radius-lg: 14px;
-        --spj-radius-xl: 18px;
-        --spj-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
-        --spj-shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.06), 0 10px 24px -6px rgba(13, 93, 166, 0.09);
-        --spj-shadow-float: 0 20px 44px -12px rgba(15, 23, 42, 0.2), 0 4px 12px rgba(15, 23, 42, 0.06);
+        /* =================================================================
+           LAYER 1: PRIMITIVE TOKENS (Nilai Dasar Skala Warna, Ruang & Sudut)
+           ================================================================= */
+        --p-blue-50: #eff6ff;
+        --p-blue-100: #dbeafe;
+        --p-blue-600: #0d5da6;
+        --p-blue-700: #0b4f90;
+        --p-blue-800: #083a6b;
+        --p-slate-0: #ffffff;
+        --p-slate-50: #f8fafc;
+        --p-slate-100: #f1f5f9;
+        --p-slate-150: #e9eef5;
+        --p-slate-200: #e2e8f0;
+        --p-slate-300: #cbd5e1;
+        --p-slate-500: #64748b;
+        --p-slate-700: #334155;
+        --p-slate-900: #0f172a;
+        --p-slate-950: #0c1629;
+        --p-emerald-600: #107c41;
+        --p-amber-600: #d97706;
+        --p-rose-600: #dc2626;
+        --p-radius-sm: 8px;
+        --p-radius-md: 10px;
+        --p-radius-lg: 14px;
+        --p-radius-xl: 18px;
+
+        /* =================================================================
+           LAYER 2: SEMANTIC TOKENS (Makna Permukaan, Teks, Garis & Fokus)
+           ================================================================= */
+        --spj-bg-canvas: #f3f6fb;
+        --spj-bg-surface: var(--p-slate-0);
+        --spj-bg-subtle: var(--p-slate-50);
+        --spj-bg-muted: var(--p-slate-100);
+        --spj-bg-stage: var(--p-slate-150);
+        --spj-navy: var(--p-slate-950);
+        --spj-brand-primary: var(--p-blue-600);
+        --spj-brand-mid: var(--p-blue-700);
+        --spj-brand-deep: var(--p-blue-800);
+        --spj-brand-soft: var(--p-blue-50);
+        --spj-status-ok: var(--p-emerald-600);
+        --spj-status-warn: var(--p-amber-600);
+        --spj-status-danger: var(--p-rose-600);
+        --spj-text-primary: var(--p-slate-900);
+        --spj-text-secondary: var(--p-slate-700);
+        --spj-text-muted: var(--p-slate-500);
+        --spj-border-subtle: rgba(15, 23, 42, 0.085);
+        --spj-border-strong: var(--p-slate-300);
+        --spj-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px rgba(13, 93, 166, 0.38);
+
+        /* =================================================================
+           LAYER 3: COMPONENT TOKENS (Kartu, Toolbar, Tab & Pratinjau Kertas)
+           ================================================================= */
+        --spj-radius-md: var(--p-radius-md);
+        --spj-radius-lg: var(--p-radius-lg);
+        --spj-radius-xl: var(--p-radius-xl);
+        --spj-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.035), 0 4px 14px -3px rgba(15, 23, 42, 0.045);
+        --spj-shadow-card-hover: 0 6px 16px -4px rgba(15, 23, 42, 0.07), 0 12px 26px -8px rgba(13, 93, 166, 0.11);
+        --spj-shadow-float: 0 22px 48px -12px rgba(15, 23, 42, 0.22), 0 4px 14px rgba(15, 23, 42, 0.06);
+        --spj-toolbar-bg: var(--p-slate-950);
+        --spj-tab-strip-bg: #eef2f7;
+        --spj-doc-zoom: 1;
         --spj-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 }
@@ -81,6 +118,28 @@
 
     .tabular-nums {
         font-variant-numeric: tabular-nums;
+    }
+
+    /* Responsivitas Sentuh & Cincin Fokus Keyboard Modern (Web Interface Guidelines) */
+    button,
+    [role="button"],
+    a,
+    select,
+    summary,
+    label {
+        touch-action: manipulation;
+    }
+
+    @media screen {
+        :where(button, [role="button"], a, summary, [tabindex="0"]):focus-visible {
+            outline: 2px solid var(--spj-brand-primary);
+            outline-offset: 2px;
+        }
+        .app-sidebar :where(button, [role="button"]):focus-visible,
+        .spj-ribbon :where(button, select):focus-visible {
+            outline: 2px solid #7dd3fc;
+            outline-offset: 2px;
+        }
     }
 
     dialog:modal {
@@ -368,32 +427,73 @@
                 color: #ffffff;
             }
 
-            /* Ribbon Modul Formal Seragam (Navy Tenang #0f172a) */
+            /* Ribbon Modul Formal Seragam (Navy Institusi Modern) */
             .spj-ribbon {
-                background-color: #0f172a;
+                background: linear-gradient(180deg, #0f1d35 0%, var(--spj-toolbar-bg) 100%);
                 border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             }
+            /* Sub-Toolbar Konteks Bersih & Netral (Menggantikan Bar Pastel Mencolok) */
+            .spj-subbar {
+                background-color: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+            }
             .sheet-tab-strip {
-                background-color: #f1f5f9;
+                background-color: var(--spj-tab-strip-bg);
                 border-top: 1px solid #e2e8f0;
+                scroll-snap-type: inline proximity;
+                scrollbar-width: none;
+            }
+            .sheet-tab-strip::-webkit-scrollbar {
+                display: none;
             }
             .sheet-tab {
                 position: relative;
-                min-block-size: 2.25rem;
-                transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-                border-bottom: 2.5px solid transparent;
+                flex: none;
+                scroll-snap-align: start;
+                min-block-size: 2.3rem;
+                transition: background-color 0.15s ease, color 0.15s ease;
                 font-weight: 600;
                 color: #475569;
+                letter-spacing: -0.005em;
+            }
+            .sheet-tab:not(.active) i {
+                color: #64748b !important;
+                transition: color 0.15s ease;
             }
             .sheet-tab:hover:not(.active) {
-                background-color: rgba(255, 255, 255, 0.7);
+                background-color: rgba(255, 255, 255, 0.72);
                 color: #0f172a;
+            }
+            .sheet-tab:hover:not(.active) i {
+                color: #334155 !important;
             }
             .sheet-tab.active {
                 background-color: #ffffff;
                 color: var(--spj-brand-primary);
-                font-weight: 700;
-                border-bottom-color: var(--spj-brand-primary);
+                box-shadow: 0 -1px 3px rgba(15, 23, 42, 0.04);
+            }
+            .sheet-tab.active i {
+                color: var(--spj-brand-primary) !important;
+            }
+            .sheet-tab.active::after {
+                content: "";
+                position: absolute;
+                inset: auto 0 0;
+                border-block-end: 2.5px solid var(--spj-brand-primary);
+            }
+
+            /* Panggung Pratinjau Dokumen Kertas F4/A4 & Kontrol Zoom Layar */
+            .spj-doc-stage {
+                background-color: var(--spj-bg-stage);
+                border: 1px solid rgba(15, 23, 42, 0.1);
+                border-radius: var(--spj-radius-lg);
+                padding: 0.65rem 0.75rem 1.25rem;
+                overflow-x: auto;
+                box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.06);
+            }
+            .spj-doc-zoom-canvas {
+                zoom: var(--spj-doc-zoom, 1);
+                transition: opacity 0.12s ease;
             }
 
             .dropzone-box {
@@ -502,6 +602,65 @@
     .preview-paper.letter.portrait { width: 216mm; min-height: 279mm; }
     .preview-paper.letter.landscape { width: 279mm; min-height: 216mm; }
     .preview-paper .doc-page + .doc-page { border-top: 2px dashed #94a3b8; }
+
+    @media screen {
+        #doc-preview-scroll .preview-paper {
+            zoom: var(--spj-doc-zoom, 1);
+        }
+        .spj-zoom-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.65rem;
+            padding: 0.375rem 0.625rem;
+            border-radius: 0.65rem;
+            background: rgba(255, 255, 255, 0.86);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(6px);
+        }
+        .spj-zoom-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px;
+            border-radius: 0.5rem;
+            background: #e2e8f0;
+        }
+        .spj-zoom-group.is-dark {
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .spj-zoom-pill {
+            min-block-size: 1.65rem;
+            padding-inline: 0.55rem;
+            border-radius: 0.375rem;
+            font-size: 0.69rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #475569;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.14s ease, color 0.14s ease;
+        }
+        .spj-zoom-group.is-dark .spj-zoom-pill {
+            color: rgba(248, 250, 252, 0.78);
+        }
+        .spj-zoom-pill:hover:not(.active) {
+            color: #0f172a;
+            background: rgba(255, 255, 255, 0.55);
+        }
+        .spj-zoom-group.is-dark .spj-zoom-pill:hover:not(.active) {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.14);
+        }
+        .spj-zoom-pill.active {
+            background: #ffffff;
+            color: var(--spj-brand-primary);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+        }
+    }
 
     .ai-bubble p { margin: 0 0 4px 0; }
     .ai-bubble ul { list-style: disc; padding-left: 18px; margin: 2px 0 6px 0; }

@@ -1,0 +1,17 @@
+{
+  "name": "spj-bos-terpadu",
+  "version": "2.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Aplikasi Pembantu Keuangan BOS & SPJ ARKAS Terpadu — siap deploy ke Cloudflare Workers + Static Assets",
+  "scripts": {
+    "build": "node scripts/build-cloudflare.mjs",
+    "dev": "npm run build && wrangler dev --port 8787",
+    "dry-run": "npm run build && wrangler deploy --dry-run",
+    "deploy": "npm run build && wrangler deploy",
+    "verify": "node scripts/build-cloudflare.mjs --verify-only"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

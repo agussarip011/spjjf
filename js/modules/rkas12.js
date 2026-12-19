@@ -621,19 +621,30 @@ async function handleRkas12FileUpload(inputEl) {
     const file = inputEl?.files?.[0];
     if (!file) return;
     try {
+        if (typeof routeSmartArkasUpload === 'function') {
+            toast(`Memindai file "${file.name}"...`, 'info');
+            await routeSmartArkasUpload(file, 'rkas');
+            return;
+        }
         toast(`Membaca file RKAS "${file.name}"...`, 'info');
         const ext = (file.name.split('.').pop() || '').toLowerCase();
         let res;
+        let rincianRes = null;
+        const buf = await file.arrayBuffer();
         if (ext === 'pdf') {
-            const buf = await file.arrayBuffer();
-            res = await extractRkas12FromPdf(buf);
+            res = await extractRkas12FromPdf(buf.slice(0));
+            if (typeof extractRkasRincianFromPdf === 'function') {
+                try { rincianRes = await extractRkasRincianFromPdf(buf.slice(0)); } catch (e) {}
+            }
         } else if (['xlsx', 'xls', 'csv'].includes(ext)) {
             if (typeof XLSX === 'undefined') throw new Error('Library SheetJS (XLSX) belum termuat.');
-            const buf = await file.arrayBuffer();
             const wb = XLSX.read(buf, { type: 'array' });
             const ws = wb.Sheets[wb.SheetNames[0]];
             const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
             res = extractRkas12FromMatrix(aoa);
+            if (typeof extractRkasRincianFromMatrix === 'function') {
+                try { rincianRes = extractRkasRincianFromMatrix(aoa); } catch (e) {}
+            }
         } else {
             throw new Error('Format file harus .pdf, .xlsx, .xls, atau .csv');
         }
@@ -651,8 +662,21 @@ async function handleRkas12FileUpload(inputEl) {
         else if (parsedTotal > 0) r.pagu = parsedTotal;
         if (res.detectedTahun) r.tahun = res.detectedTahun;
         r.sourceLabel = `Impor: ${file.name}`;
+        if (rincianRes && Array.isArray(rincianRes.items) && rincianRes.items.length > 0) {
+            appState.rkasRincian = {
+                tahun: r.tahun,
+                pagu: r.pagu,
+                sourceLabel: `File: ${file.name}`,
+                hasMonthlyColumns: Boolean(rincianRes.hasMonthlyColumns),
+                monthlyTargets: appState.rkasRincian?.monthlyTargets || {},
+                kegiatan: rincianRes.kegiatan || [],
+                items: rincianRes.items
+            };
+        }
         saveState();
         renderRkas12View();
+        if (typeof renderRkasReconcileSummaryBanner === 'function') renderRkasReconcileSummaryBanner();
+        if (typeof renderRkasReconcileView === 'function') renderRkasReconcileView();
         toast(`Berhasil memetakan ${res.matchedRows} baris ke 12 Komponen BOSP (Total ${fmtRp(parsedTotal)}).`, 'success');
     } catch (err) {
         toast('Gagal mengimpor RKAS: ' + err.message, 'error');

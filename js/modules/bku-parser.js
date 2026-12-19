@@ -220,7 +220,12 @@ function classifyBkuRowType(uraian, noBukti, pen, peng) {
     if ((Number(pen) || 0) > 0) return 'terima_dana'; return 'lainnya'; }
 function parseMatrixToBkuData(aoa) {
     const drafts = []; const ledgerRows = [];
+    if (typeof detectArkasDocumentKindFromMatrix === 'function' && detectArkasDocumentKindFromMatrix(aoa) === 'rkas') {
+        lastParsedBkuLedgerRows = [];
+        return { drafts, ledgerRows };
+    }
     let colMap = null; let lastDate = new Date().toISOString().slice(0, 10);
+    let sawExplicitDateOrBukti = false;
     const ignoreMetaRegex = /(^jumlah\b|^menyetujui\b|^kepala\s*sekolah\b|^bendahara\b|^halaman\s*\d+|^pada\s+hari\s+ini\b|^saldo\s+buku\s+kas\s+umum\b|^1\s+2\s+3\s+4)/i;
     const batchTs = Date.now(); for (let r = 0; r < aoa.length; r++) {
         const row = aoa[r]; if (!Array.isArray(row) || row.every(c => !String(c || '').trim())) continue;
@@ -242,10 +247,11 @@ function parseMatrixToBkuData(aoa) {
         let penerimaan = 0; let pengeluaran = 0;
         let saldo = 0; let hasExplicitSaldo = false;
         if (colMap && colMap.uraian >= 0 && colMap.keluar >= 0) {
-            if (colMap.tgl >= 0 && row[colMap.tgl]) { tanggal = normDateIso(row[colMap.tgl]); lastDate = tanggal; }
+            if (colMap.tgl >= 0 && row[colMap.tgl]) { tanggal = normDateIso(row[colMap.tgl]); lastDate = tanggal; sawExplicitDateOrBukti = true; }
             program = colMap.prog >= 0 ? String(row[colMap.prog] || '').trim() : '';
             rekening = colMap.rek >= 0 ? String(row[colMap.rek] || '').replace(/\s+/g, '') : '';
             noBukti = colMap.bukti >= 0 ? String(row[colMap.bukti] || '').trim().toUpperCase() : '';
+            if (noBukti) sawExplicitDateOrBukti = true;
             uraian = String(row[colMap.uraian] || '').trim(); penerimaan = colMap.masuk >= 0 ? parseIdNumber(row[colMap.masuk]) : 0;
             pengeluaran = parseIdNumber(row[colMap.keluar]); if (colMap.saldo >= 0 && String(row[colMap.saldo] ?? '').trim() !== '') {
                 saldo = parseIdNumber(row[colMap.saldo]); hasExplicitSaldo = true; }
@@ -253,11 +259,11 @@ function parseMatrixToBkuData(aoa) {
             const uraianParts = []; const numCandidates = [];
             row.forEach(cell => {
                 const s = String(cell || '').trim(); if (!s) return;
-                const compact = s.replace(/\s+/g, ''); if (isPureDateStr(s)) { tanggal = normDateIso(s); lastDate = tanggal; return; }
+                const compact = s.replace(/\s+/g, ''); if (isPureDateStr(s)) { tanggal = normDateIso(s); lastDate = tanggal; sawExplicitDateOrBukti = true; return; }
                 if (/^\d{2}\.\d{2}(\.\d{2})?\.?$/.test(compact)) { if (!program) program = compact; return; }
                 if (/^5\.[12]\.\d{2}\.\d{2}\.\d{2}(\.\d{2,4})?$/.test(compact)) {
                     if (!rekening || compact.length > rekening.length) rekening = compact; return; }
-                if (/^(BNU|BPU|BBU|KKP|STS)[-\s]?\d+[A-Z0-9]*$/i.test(s)) { if (!noBukti) noBukti = compact.toUpperCase(); return; }
+                if (/^(BNU|BPU|BBU|KKP|STS)[-\s]?\d+[A-Z0-9]*$/i.test(s)) { if (!noBukti) noBukti = compact.toUpperCase(); sawExplicitDateOrBukti = true; return; }
                 if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) || /^-?\d+$/.test(s)) {
                     numCandidates.push(parseIdNumber(s)); return; }
                 uraianParts.push(s); }); if (numCandidates.length >= 3) {
@@ -309,6 +315,10 @@ function parseMatrixToBkuData(aoa) {
             kategori,
             jenis
         }); }
+    if (!colMap && !sawExplicitDateOrBukti) {
+        lastParsedBkuLedgerRows = [];
+        return { drafts: [], ledgerRows: [] };
+    }
     lastParsedBkuLedgerRows = ledgerRows; return { drafts, ledgerRows }; }
 function parseMatrixToDrafts(aoa) {
     return parseMatrixToBkuData(aoa).drafts; }
@@ -353,6 +363,13 @@ function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
         const ma = a.bulanKey || ''; const mb = b.bulanKey || '';
         if (ma !== mb) return ma.localeCompare(mb); return (Number(a.no) || 0) - (Number(b.no) || 0);
     }).map((r, idx) => ({ ...r, no: idx + 1 }));
+    // Amankan snapshot titik pulih otomatis & rekam editan manual (foto, vendor, resume AI, nomor surat, visum) per BNU sebelum pembaruan
+    if (typeof createAutoDiskSnapshot === 'function') {
+        createAutoDiskSnapshot('Sebelum Impor / Re-Impor BKU').catch(() => {});
+    }
+    const manualSnapshot = typeof captureManualEditsSnapshotByBnu === 'function'
+        ? captureManualEditsSnapshotByBnu(importedMonths)
+        : null;
     // Bersihkan item modul pada bulan yang diimpor agar distribusi ulang 100% bersih tanpa duplikat/data lama
     const impSet = new Set(importedMonths);
     appState.transactions = (appState.transactions || []).filter(t => !impSet.has(getTxMonthKey(t)));
@@ -363,15 +380,23 @@ function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
     });
     appState.activeMonth = importedMonths.length > 1 ? 'all' : (importedMonths[0] || appState.activeMonth || 'all');
     const distRes = autoDistributeAllDrafts(true, importedMonths);
+    const restoredStats = (manualSnapshot && typeof restoreManualEditsSnapshotByBnu === 'function')
+        ? restoreManualEditsSnapshotByBnu(manualSnapshot, importedMonths)
+        : null;
     if (typeof autoSyncPajakFromBku === 'function') autoSyncPajakFromBku(true, true);
     if (typeof saveCurrentToFiscalWorkspace === 'function') saveCurrentToFiscalWorkspace();
     saveState();
-    initAllViews(); const total = norm.reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
+    initAllViews();
+    if (typeof renderDualUploadStatusPills === 'function') renderDualUploadStatusPills();
+    const total = norm.reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
     const monthLabels = importedMonths.length > 3
         ? `${formatMonthKeyLabel(importedMonths[0])} s.d. ${formatMonthKeyLabel(importedMonths[importedMonths.length - 1])} (${importedMonths.length} Bulan)`
         : importedMonths.map(formatMonthKeyLabel).join(', '); const totalMonths = getAvailableMonths().length;
     const syncedMods = distRes.results.map(r => r.shortLabel).join(', ') || 'semua modul aktif';
-    toast(`${normLedger.length} transaksi BKU (${norm.length} belanja • ${fmtRp(total)}) periode ${monthLabels} tersimpan & disinkronkan ke ${syncedMods}! (${totalMonths} bulan aktif)`, 'success');
+    const keptNote = (restoredStats && restoredStats.photosRestored > 0)
+        ? ` • ${restoredStats.photosRestored} foto & editan manual tetap aman`
+        : ((restoredStats && (restoredStats.txRestored + restoredStats.mtgRestored + restoredStats.trRestored) > 0) ? ' • Editan manual sebelumnya tetap aman' : '');
+    toast(`${normLedger.length} transaksi BKU (${norm.length} belanja • ${fmtRp(total)}) periode ${monthLabels} tersimpan & disinkronkan ke ${syncedMods}${keptNote}! (${totalMonths} bulan aktif)`, 'success');
 }
 function setSelectedBkuFile(file) {
     if (!file) return; selectedBkuFile = file;
@@ -393,21 +418,31 @@ function setupBkuDropzone() {
         setSelectedBkuFile(file); toast(`File "${file.name}" siap diproses. Klik "Proses File BKU".`, 'info');
     }); }
 async function processUploadedArkasFile() {
-    if (!selectedBkuFile) { toast('Pilih atau seret file PDF/Excel BKU ARKAS terlebih dahulu.', 'error'); return; }
+    if (!selectedBkuFile) { toast('Pilih atau seret file PDF/Excel BKU ARKAS terlebih dahulu pada Kotak A.', 'error'); return; }
     const btn = document.getElementById('btn-process-file'); if (btn) {
         btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memindai BKU...'; }
     try {
-        const buf = await selectedBkuFile.arrayBuffer(); let aoa = [];
-        if (selectedBkuFile.name.toLowerCase().endsWith('.pdf')) {
-            aoa = await extractRowsFromArkasPdf(buf); } else {
-            if (typeof XLSX === 'undefined') throw new Error('Library SheetJS belum termuat (periksa koneksi internet).');
-            const wb = XLSX.read(new Uint8Array(buf), { type: 'array' }); wb.SheetNames.forEach(sn => {
-                aoa = aoa.concat(XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' })); }); }
-        const { drafts, ledgerRows } = parseMatrixToBkuData(aoa); if (drafts.length === 0 && ledgerRows.length === 0) {
-            toast('Tidak ditemukan baris transaksi BKU. Coba gunakan fitur Paste atau cek format file.', 'error'); } else {
-            mergeImportedDraftsByMonth(drafts, ledgerRows); }
+        if (typeof routeSmartArkasUpload === 'function') {
+            await routeSmartArkasUpload(selectedBkuFile, 'bku');
+            selectedBkuFile = null;
+            const lbl = document.getElementById('lbl-file-bku');
+            if (lbl) {
+                lbl.textContent = 'Belum ada file BKU dipilih';
+                lbl.className = 'mt-3 px-3 py-1 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600';
+            }
+        } else {
+            const buf = await selectedBkuFile.arrayBuffer(); let aoa = [];
+            if (selectedBkuFile.name.toLowerCase().endsWith('.pdf')) {
+                aoa = await extractRowsFromArkasPdf(buf); } else {
+                if (typeof XLSX === 'undefined') throw new Error('Library SheetJS belum termuat (periksa koneksi internet).');
+                const wb = XLSX.read(new Uint8Array(buf), { type: 'array' }); wb.SheetNames.forEach(sn => {
+                    aoa = aoa.concat(XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' })); }); }
+            const { drafts, ledgerRows } = parseMatrixToBkuData(aoa); if (drafts.length === 0 && ledgerRows.length === 0) {
+                toast('Tidak ditemukan baris transaksi BKU. Coba gunakan fitur Paste atau cek format file.', 'error'); } else {
+                mergeImportedDraftsByMonth(drafts, ledgerRows); }
+        }
     } catch (err) {
-        toast('Gagal memproses file: ' + err.message, 'error'); } finally {
+        toast('Gagal memproses file: ' + (err?.message || err), 'error'); } finally {
         const inpEl = document.getElementById('inp-file-bku'); if (inpEl) inpEl.value = '';
         if (btn) {
             btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Proses File BKU'; }
@@ -676,6 +711,8 @@ function renderDraftsTable() {
     const breakdown = renderBku12MonthsTracker(); renderBkuKasCards(breakdown);
     if (typeof renderArkasFiscalYearCards === 'function') renderArkasFiscalYearCards();
     if (typeof renderBkuNewCodesReviewBanner === 'function') renderBkuNewCodesReviewBanner();
+    if (typeof renderRkasReconcileSummaryBanner === 'function') renderRkasReconcileSummaryBanner();
+    if (typeof renderRkasReconcileView === 'function' && !document.getElementById('spj-pane-rekonsiliasi')?.classList.contains('hidden')) renderRkasReconcileView();
     const monthDrafts = getFilteredDrafts(); renderBkuCategoryBadges(monthDrafts);
     const activeModCount = BKU_DISTRIBUTORS.filter(dist => monthDrafts.some(d => d.kategori === dist.key)).length;
     const distAllCountEl = document.getElementById('bku-dist-all-count'); if (distAllCountEl) {

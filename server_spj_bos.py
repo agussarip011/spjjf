@@ -2,15 +2,20 @@
 # -*- coding: utf-8 -*-
 """
 Server Lokal Lintas-OS (Linux, macOS, Windows) — SPJ BOS Terpadu
-Kompatibel 100% dengan server_spj_bos.ps1 (Port 5784, Auto-Save Disk 150 MB).
+Kompatibel penuh dengan server_spj_bos.rs (Port 5784, Auto-Save Disk 150 MB,
+Penyimpanan Media Foto /api/media & 10 Titik Pulih Otomatis /api/snapshots).
 """
 
 import argparse
+import base64
 import datetime
+import hashlib
 import json
 import os
+import re
 import shutil
 import sys
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,10 +23,14 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_REAL = os.path.realpath(APP_DIR)
 MAIN_HTML_FILE = "aplikasi_pembantu_keuangan_bos_spj_arkas_terpadu.html"
 DATA_DIR = os.path.join(APP_DIR, "data_lokal")
+MEDIA_DIR = os.path.join(DATA_DIR, "media")
+SNAPSHOTS_DIR = os.path.join(DATA_DIR, "snapshots")
 DB_FILE_PATH = os.path.join(DATA_DIR, "database_spj_bos.json")
 DB_BAK_FILE_PATH = os.path.join(DATA_DIR, "database_spj_bos.bak.json")
 SEC_META_FILE_PATH = os.path.join(DATA_DIR, "vault_meta_spj_bos.json")
 MAX_POST_BYTES = 157_286_400  # 150 MB
+MAX_MEDIA_BYTES = 20_971_520  # 20 MB
+MAX_ROLLING_SNAPSHOTS = 10
 
 MIME_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -67,6 +76,22 @@ def resolve_safe_file_path(raw_path: str):
     return 404, None
 
 
+def save_atomic_bytes(parent_dir: str, target_path: str, backup_path: str | None, data: bytes):
+    os.makedirs(parent_dir, exist_ok=True)
+    tmp_path = f"{target_path}.{int(time.time() * 1000)}.tmp"
+    with open(tmp_path, "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    if backup_path and os.path.isfile(target_path):
+        try:
+            shutil.copy2(target_path, backup_path)
+        except Exception:
+            pass
+    os.replace(tmp_path, target_path)
+    return len(data)
+
+
 def save_atomic_json_bytes(target_path: str, backup_path: str | None, data: bytes):
     if not data or len(data) < 2:
         return False, "Payload JSON kosong."
@@ -78,27 +103,102 @@ def save_atomic_json_bytes(target_path: str, backup_path: str | None, data: byte
         return False, "Encoding bukan UTF-8 yang sah."
     if not (text.startswith("{") and text.endswith("}")):
         return False, "Format bukan objek JSON yang sah."
+    saved = save_atomic_bytes(DATA_DIR, target_path, backup_path, data)
+    return True, saved
 
-    os.makedirs(DATA_DIR, exist_ok=True)
-    tmp_path = target_path + ".tmp"
-    with open(tmp_path, "wb") as fh:
-        fh.write(data)
-        fh.flush()
-        os.fsync(fh.fileno())
-    if backup_path and os.path.isfile(target_path):
+
+def save_media_payload(body: bytes):
+    if not body or len(body) > MAX_MEDIA_BYTES:
+        return False, "Ukuran media melebihi batas 20 MB."
+    raw = body.decode("utf-8", errors="strict").strip()
+    if raw.startswith("{"):
+        data_url = json.loads(raw).get("dataUrl", "")
+    else:
+        data_url = raw
+    if not data_url.startswith("data:image/") or "," not in data_url:
+        return False, "Format DataURL gambar tidak dikenali."
+    header, b64_part = data_url.split(",", 1)
+    h_low = header.lower()
+    if h_low.startswith("data:image/jpeg;base64") or h_low.startswith("data:image/jpg;base64"):
+        ext = "jpg"
+    elif h_low.startswith("data:image/png;base64"):
+        ext = "png"
+    elif h_low.startswith("data:image/webp;base64"):
+        ext = "webp"
+    else:
+        return False, "Hanya mendukung JPEG, PNG, atau WebP."
+    decoded = base64.b64decode(b64_part)
+    digest = hashlib.sha256(decoded).hexdigest()[:32]
+    fname = f"img_{digest}.{ext}"
+    target = os.path.join(MEDIA_DIR, fname)
+    if not os.path.isfile(target):
+        save_atomic_bytes(MEDIA_DIR, target, None, decoded)
+    return True, {"ok": True, "url": f"data_lokal/media/{fname}", "bytes": len(decoded)}
+
+
+def create_db_snapshot(label: str):
+    if not os.path.isfile(DB_FILE_PATH):
+        return False, "Belum ada database_spj_bos.json untuk dicadangkan."
+    with open(DB_FILE_PATH, "rb") as fh:
+        data = fh.read()
+    os.makedirs(SNAPSHOTS_DIR, exist_ok=True)
+    slug = re.sub(r"[^a-z0-9]+", "_", (label or "titik_pulih").lower()).strip("_")[:36] or "otomatis"
+    now_ms = int(time.time() * 1000)
+    fname = f"snap_{now_ms}_{slug}.json"
+    save_atomic_bytes(SNAPSHOTS_DIR, os.path.join(SNAPSHOTS_DIR, fname), None, data)
+    files = sorted(
+        [os.path.join(SNAPSHOTS_DIR, f) for f in os.listdir(SNAPSHOTS_DIR) if f.endswith(".json")],
+        key=lambda p: os.path.getmtime(p),
+        reverse=True,
+    )
+    for old_p in files[MAX_ROLLING_SNAPSHOTS:]:
         try:
-            shutil.copy2(target_path, backup_path)
+            os.remove(old_p)
         except Exception:
             pass
-    os.replace(tmp_path, target_path)
-    return True, len(data)
+    return True, {"ok": True, "id": fname, "bytes": len(data)}
+
+
+def list_snapshots_dict():
+    db_bytes = os.path.getsize(DB_FILE_PATH) if os.path.isfile(DB_FILE_PATH) else 0
+    media_count = 0
+    media_bytes = 0
+    if os.path.isdir(MEDIA_DIR):
+        for f in os.listdir(MEDIA_DIR):
+            fp = os.path.join(MEDIA_DIR, f)
+            if os.path.isfile(fp):
+                media_count += 1
+                media_bytes += os.path.getsize(fp)
+    snaps = []
+    if os.path.isdir(SNAPSHOTS_DIR):
+        for f in os.listdir(SNAPSHOTS_DIR):
+            if not f.endswith(".json"):
+                continue
+            fp = os.path.join(SNAPSHOTS_DIR, f)
+            if not os.path.isfile(fp):
+                continue
+            parts = f[:-5].split("_", 2)
+            lbl = parts[2].replace("_", " ") if len(parts) == 3 else f[:-5]
+            snaps.append({
+                "id": f,
+                "label": lbl,
+                "bytes": os.path.getsize(fp),
+                "createdEpoch": int(os.path.getmtime(fp)),
+            })
+    snaps.sort(key=lambda x: x["createdEpoch"], reverse=True)
+    return {
+        "ok": True,
+        "dbBytes": db_bytes,
+        "mediaCount": media_count,
+        "mediaBytes": media_bytes,
+        "snapshots": snaps[:MAX_ROLLING_SNAPSHOTS],
+    }
 
 
 class SpjBosRequestHandler(BaseHTTPRequestHandler):
-    server_version = "SpjBosLocalServer/2.0"
+    server_version = "SpjBosLocalServer/2.1"
 
     def log_message(self, fmt, *args):
-        # Senyapkan log akses rutin agar terminal bersih
         return
 
     def _send_payload(self, status: int, content_type: str, body: bytes, head_only: bool = False):
@@ -120,12 +220,13 @@ class SpjBosRequestHandler(BaseHTTPRequestHandler):
 
     def _handle_read(self, head_only: bool = False):
         clean_path = (self.path or "/").split("?", 1)[0]
+        low = clean_path.lower()
 
-        if clean_path.lower() == "/health":
+        if low in ("/health", "/api/health"):
             self._send_payload(200, "text/plain; charset=utf-8", b"SPJ_BOS_OK", head_only=head_only)
             return
 
-        if clean_path.lower() == "/api/db":
+        if low == "/api/db":
             if os.path.isfile(DB_FILE_PATH):
                 with open(DB_FILE_PATH, "rb") as fh:
                     self._send_payload(200, "application/json; charset=utf-8", fh.read(), head_only=head_only)
@@ -133,7 +234,7 @@ class SpjBosRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"exists": False}, head_only=head_only)
             return
 
-        if clean_path.lower() == "/api/sec-meta":
+        if low == "/api/sec-meta":
             if os.path.isfile(SEC_META_FILE_PATH):
                 with open(SEC_META_FILE_PATH, "rb") as fh:
                     self._send_payload(200, "application/json; charset=utf-8", fh.read(), head_only=head_only)
@@ -141,7 +242,11 @@ class SpjBosRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"exists": False}, head_only=head_only)
             return
 
-        if clean_path.lower() == "/vendor-status.js":
+        if low == "/api/snapshots":
+            self._send_json(200, list_snapshots_dict(), head_only=head_only)
+            return
+
+        if low == "/vendor-status.js":
             req_files = [
                 os.path.join(APP_DIR, "vendor", "tailwindcss.js"),
                 os.path.join(APP_DIR, "vendor", "xlsx.full.min.js"),
@@ -161,7 +266,7 @@ class SpjBosRequestHandler(BaseHTTPRequestHandler):
                 self._send_payload(200, mime, fh.read(), head_only=head_only)
             return
 
-        if clean_path.lower() == "/favicon.ico":
+        if low == "/favicon.ico":
             self._send_payload(204, "image/x-icon", b"", head_only=True)
             return
 
@@ -176,7 +281,7 @@ class SpjBosRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         clean_path = (self.path or "/").split("?", 1)[0].lower()
-        if clean_path not in ("/api/db", "/api/sec-meta"):
+        if clean_path not in ("/api/db", "/api/sec-meta", "/api/media", "/api/snapshots", "/api/snapshots/restore"):
             self._send_payload(405, "text/plain; charset=utf-8", b"Method Not Allowed")
             return
 
@@ -185,11 +290,11 @@ class SpjBosRequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             length = 0
 
-        if length <= 0 or length > MAX_POST_BYTES:
-            self._send_json(400, {"ok": False, "error": "Ukuran payload tidak sah atau melebihi 150 MB."})
+        if length < 0 or length > MAX_POST_BYTES:
+            self._send_json(400, {"ok": False, "error": "Ukuran payload melebihi 150 MB."})
             return
 
-        body = self.rfile.read(length)
+        body = self.rfile.read(length) if length > 0 else b""
         if clean_path == "/api/db":
             ok, info = save_atomic_json_bytes(DB_FILE_PATH, DB_BAK_FILE_PATH, body)
             if not ok:
@@ -197,12 +302,38 @@ class SpjBosRequestHandler(BaseHTTPRequestHandler):
                 return
             now_iso = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat()
             self._send_json(200, {"ok": True, "bytes": info, "savedAt": now_iso})
-        else:
+        elif clean_path == "/api/sec-meta":
             ok, info = save_atomic_json_bytes(SEC_META_FILE_PATH, None, body)
             if not ok:
                 self._send_json(400, {"ok": False, "error": info})
                 return
             self._send_json(200, {"ok": True, "bytes": info})
+        elif clean_path == "/api/media":
+            try:
+                ok, res = save_media_payload(body)
+            except Exception as exc:
+                ok, res = False, str(exc)
+            self._send_json(200 if ok else 400, res if ok else {"ok": False, "error": res})
+        elif clean_path == "/api/snapshots":
+            txt = body.decode("utf-8", errors="ignore").strip()
+            lbl = json.loads(txt).get("label", "titik_pulih") if txt.startswith("{") else (txt or "titik_pulih")
+            ok, res = create_db_snapshot(lbl)
+            self._send_json(200 if ok else 400, res if ok else {"ok": False, "error": res})
+        elif clean_path == "/api/snapshots/restore":
+            txt = body.decode("utf-8", errors="ignore").strip()
+            sid = json.loads(txt).get("id", "") if txt.startswith("{") else txt
+            if not sid or "/" in sid or "\\" in sid or ".." in sid or not sid.endswith(".json"):
+                self._send_json(400, {"ok": False, "error": "ID snapshot tidak sah."})
+                return
+            src = os.path.join(SNAPSHOTS_DIR, sid)
+            if not os.path.isfile(src):
+                self._send_json(404, {"ok": False, "error": "File snapshot tidak ditemukan."})
+                return
+            create_db_snapshot("sebelum_pulihkan_snapshot")
+            with open(src, "rb") as fh:
+                data = fh.read()
+            ok, info = save_atomic_json_bytes(DB_FILE_PATH, DB_BAK_FILE_PATH, data)
+            self._send_json(200 if ok else 400, {"ok": ok, "bytes": info} if ok else {"ok": False, "error": info})
 
 
 def main():
@@ -216,28 +347,19 @@ def main():
         print(f"[ERROR] File utama tidak ditemukan: {main_html}", file=sys.stderr)
         sys.exit(1)
 
+    os.makedirs(MEDIA_DIR, exist_ok=True)
+    os.makedirs(SNAPSHOTS_DIR, exist_ok=True)
+
     try:
         httpd = ThreadingHTTPServer((args.host, args.port), SpjBosRequestHandler)
     except OSError as exc:
         print(f"[INFO] Port {args.port} sudah aktif atau sedang dipakai ({exc}).")
         sys.exit(0)
 
-    print("")
-    print("============================================================")
-    print("  SERVER LOKAL APLIKASI KEUANGAN BOS & SPJ ARKAS TERPADU   ")
-    print("============================================================")
-    print(f"  Alamat Lokal : http://localhost:{args.port}/")
-    print(f"  Folder Kerja : {APP_DIR}")
-    print(f"  Mode Mesin   : Python {sys.version.split()[0]} ThreadingHTTPServer ({sys.platform})")
-    print("  Catatan      : Port 5784 terpisah dari Dapodik (5774).")
-    print("                 Tekan Ctrl+C untuk menghentikan server.")
-    print("============================================================")
-    print("", flush=True)
-
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n[INFO] Server lokal dihentikan.")
+        pass
     finally:
         httpd.server_close()
 

@@ -129,6 +129,8 @@ function _applySwitchMainModuleDOM(mod) {
         renderActiveTxToMainSheet();
         renderSpjActivePrintSheets();
         if (typeof renderRkas12View === 'function') renderRkas12View();
+        if (typeof renderRkasReconcileSummaryBanner === 'function') renderRkasReconcileSummaryBanner();
+        if (typeof renderRkasReconcileView === 'function') renderRkasReconcileView();
     } else if (mod === 'konsumsi') {
         updateKonsumsiHeaderAndFormula();
         renderKonsumsiTable();
@@ -179,7 +181,7 @@ function switchMainModule(mod) {
 
 function switchSpjTab(tab) {
     const updateTab = () => {
-        ['import', 'transaksi', 'penyedia', 'komponen'].forEach(t => {
+        ['import', 'transaksi', 'penyedia', 'komponen', 'rekonsiliasi'].forEach(t => {
             document.getElementById('spj-pane-' + t)?.classList.toggle('hidden', t !== tab);
             document.getElementById('spj-tab-' + t)?.classList.toggle('active', t === tab);
         });
@@ -190,6 +192,8 @@ function switchSpjTab(tab) {
             renderSpjActivePrintSheets();
         } else if (tab === 'komponen') {
             if (typeof renderRkas12View === 'function') renderRkas12View();
+        } else if (tab === 'rekonsiliasi') {
+            if (typeof renderRkasReconcileView === 'function') renderRkasReconcileView();
         }
     };
     const pane = document.getElementById('spj-pane-' + tab);
@@ -257,7 +261,10 @@ function _buildSmartCommandCatalog(qLower) {
     const actions = [
         { scope: 'action', icon: 'fa-table-columns', color: 'bg-blue-50 text-[#0d5da6]', badge: 'Navigasi', title: 'Buka Dashboard Eksekutif', sub: 'Ringkasan serapan BKU, grafik bulanan & kesiapan SPJ', run: () => switchMainModule('dashboard') },
         { scope: 'action', icon: 'fa-cloud-arrow-up', color: 'bg-blue-50 text-blue-700', badge: 'Aksi Cepat', title: 'Impor & Distribusi BKU ARKAS (1-Klik)', sub: 'Unggah PDF/Excel BKU & sebar otomatis ke seluruh modul', run: () => { switchMainModule('spj'); switchSpjTab('import'); } },
+        { scope: 'action', icon: 'fa-magnifying-glass-dollar', color: 'bg-amber-50 text-amber-800', badge: 'Audit RKAS', title: 'Cek Sisa Anggaran RKAS & Dana Mengendap di Bank', sub: 'Sisir kegiatan terlewat (0%) & sisa eceran RKAS yang belum naik ke BKU', run: () => { switchMainModule('spj'); switchSpjTab('rekonsiliasi'); } },
         { scope: 'action', icon: 'fa-print', color: 'bg-indigo-50 text-indigo-700', badge: 'Cetak SPJ', title: 'Daftar Transaksi & Cetak Paket 5 SPJ', sub: 'Kwitansi BOSP, Model A2, Nota, BAST, SHP & Lampiran Foto', run: () => { switchMainModule('spj'); switchSpjTab('transaksi'); } },
+        { scope: 'action', icon: 'fa-clipboard-check', color: 'bg-emerald-50 text-emerald-700', badge: 'Pre-Audit', title: 'Validator Pre-Audit SPJ (Cek Hari Minggu/Libur, Tanggal & Nomor Surat)', sub: 'Deteksi tanggal jatuh hari libur, urutan SP vs BAST terbalik, nomor ganda & NTPN', run: () => { if (typeof openSpjPreAuditModal === 'function') openSpjPreAuditModal(); } },
+        { scope: 'action', icon: 'fa-clock-rotate-left', color: 'bg-sky-50 text-sky-700', badge: 'Titik Pulih', title: 'Riwayat Titik Pulih Otomatis (Snapshots) & Optimasi Media Foto', sub: 'Pulihkan kondisi data sebelumnya atau pindahkan foto ke folder data_lokal/media/', run: () => { if (typeof openDiskSnapshotsModal === 'function') openDiskSnapshotsModal(); } },
         { scope: 'action', icon: 'fa-clipboard-check', color: 'bg-amber-50 text-amber-700', badge: 'Audit', title: 'Audit Kelengkapan Nomor Bukti (BNU)', sub: 'Periksa konsistensi BNU BKU terhadap 7 modul SPJ', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('audit'); } },
         { scope: 'action', icon: 'fa-book-bookmark', color: 'bg-emerald-50 text-[#107c41]', badge: 'Penutupan Kas', title: 'Buku Pembantu (Bank/Tunai/Pajak) & BA Kas', sub: 'Cetak Berita Acara Pemeriksaan Kas Bulanan otomatis klop', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('buku'); } },
         { scope: 'action', icon: 'fa-percent', color: 'bg-rose-50 text-rose-700', badge: 'Pajak NTPN', title: 'Rekap Setoran Pajak & Sinkronisasi NTPN', sub: 'Kelola Kode Billing & NTPN terhubung ke Model A2', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('pajak'); } },
@@ -427,4 +434,145 @@ function handleSmartCommandKeydown(e) {
         e.preventDefault();
         executeSmartCommandItem(_smartCmdActiveIdx);
     }
+}
+
+// ==================== PANGGUNG PRATINJAU KERTAS F4/A4, KONTROL ZOOM & AKSESIBILITAS TAB ====================
+const SPJ_DOC_ZOOM_KEY = 'spj_bos_doc_zoom_v1';
+let _spjDocZoomMode = '1';
+
+function _buildSpjZoomGroupHtml(isDark = false) {
+    const cls = isDark ? 'spj-zoom-group is-dark' : 'spj-zoom-group';
+    return `
+    <div class="${cls}" role="group" aria-label="Skala tampilan pratinjau kertas di layar">
+        <button type="button" data-spj-zoom="0.75" onclick="setSpjDocPreviewZoom('0.75')" class="spj-zoom-pill" title="Perkecil tampilan layar 75% (ukuran cetak tetap 100%)">75%</button>
+        <button type="button" data-spj-zoom="0.9" onclick="setSpjDocPreviewZoom('0.9')" class="spj-zoom-pill" title="Tampilan layar 90% (ukuran cetak tetap 100%)">90%</button>
+        <button type="button" data-spj-zoom="1" onclick="setSpjDocPreviewZoom('1')" class="spj-zoom-pill active" title="Ukuran asli 100%">100%</button>
+        <button type="button" data-spj-zoom="fit" onclick="setSpjDocPreviewZoom('fit')" class="spj-zoom-pill" title="Sesuaikan otomatis dengan lebar layar"><i class="fa-solid fa-arrows-left-right mr-1 text-[10px]"></i>Pas Lebar</button>
+    </div>`;
+}
+
+function _computeSpjFitZoomRatio() {
+    const modal = document.getElementById('modal-doc-preview');
+    if (modal && !modal.classList.contains('hidden')) {
+        const scrollBox = document.getElementById('doc-preview-scroll');
+        const paper = scrollBox?.querySelector('.preview-paper');
+        if (scrollBox && paper) {
+            const avail = Math.max(320, scrollBox.clientWidth - 48);
+            const isLand = paper.classList.contains('landscape');
+            const targetPx = isLand ? 1250 : 825;
+            return Math.min(1, Math.max(0.55, Number((avail / targetPx).toFixed(3))));
+        }
+    }
+    const stages = document.querySelectorAll('.spj-doc-stage');
+    for (const st of stages) {
+        if (st.offsetParent === null) continue;
+        const avail = Math.max(300, st.clientWidth - 28);
+        const hasLandscape = Boolean(
+            st.querySelector('.doc-page.is-landscape, .preview-paper.landscape, [class*="1120px"], [class*="1080px"], [class*="297mm"], [class*="330mm"]')
+        );
+        const targetPx = hasLandscape ? 1140 : 825;
+        return Math.min(1, Math.max(0.58, Number((avail / targetPx).toFixed(3))));
+    }
+    return 1;
+}
+
+function refreshSpjDocFitZoom() {
+    const ratio = _spjDocZoomMode === 'fit' ? _computeSpjFitZoomRatio() : (parseFloat(_spjDocZoomMode) || 1);
+    document.documentElement.style.setProperty('--spj-doc-zoom', String(ratio));
+    const pctText = `${Math.round(ratio * 100)}%`;
+    document.querySelectorAll('.spj-zoom-active-label').forEach(el => {
+        el.textContent = _spjDocZoomMode === 'fit' ? `Pas Lebar (${pctText})` : pctText;
+    });
+    document.querySelectorAll('.spj-zoom-pill[data-spj-zoom]').forEach(btn => {
+        const active = btn.getAttribute('data-spj-zoom') === _spjDocZoomMode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+}
+
+function setSpjDocPreviewZoom(mode) {
+    const allowed = ['0.75', '0.9', '1', 'fit'];
+    _spjDocZoomMode = allowed.includes(String(mode)) ? String(mode) : '1';
+    try { localStorage.setItem(SPJ_DOC_ZOOM_KEY, _spjDocZoomMode); } catch (_) {}
+    refreshSpjDocFitZoom();
+}
+
+function syncAriaTabsState(root = document) {
+    root.querySelectorAll('[role="tablist"]').forEach(list => {
+        list.querySelectorAll('.sheet-tab, .subtab-btn').forEach(tab => {
+            if (!tab.hasAttribute('role')) tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-selected', tab.classList.contains('active') ? 'true' : 'false');
+        });
+    });
+}
+
+function initDocumentPreviewStages() {
+    try {
+        const saved = localStorage.getItem(SPJ_DOC_ZOOM_KEY);
+        if (saved && ['0.75', '0.9', '1', 'fit'].includes(saved)) _spjDocZoomMode = saved;
+    } catch (_) {}
+
+    const targets = document.querySelectorAll('[id^="render-"][id$="-single"], #render-rkas12-preview');
+    targets.forEach(target => {
+        if (target.closest('.spj-doc-stage')) return;
+        const parent = target.parentElement;
+        if (!parent) return;
+
+        const stage = document.createElement('div');
+        stage.className = 'spj-doc-stage';
+
+        const bar = document.createElement('div');
+        bar.className = 'spj-zoom-bar no-print';
+        bar.innerHTML = `
+            <div class="flex items-center gap-2 text-[11px] text-slate-600 font-semibold">
+                <i class="fa-regular fa-file-lines text-[#0d5da6]"></i>
+                <span>Pratinjau Kertas Resmi</span>
+                <span class="text-slate-300">|</span>
+                <span class="text-[10px] text-slate-500">Skala Layar: <strong class="spj-zoom-active-label text-slate-700">100%</strong> (Ukuran cetak 100% presisi F4/A4)</span>
+            </div>
+            ${_buildSpjZoomGroupHtml(false)}
+        `;
+
+        const canvas = document.createElement('div');
+        canvas.className = 'spj-doc-zoom-canvas';
+
+        parent.insertBefore(stage, target);
+        canvas.appendChild(target);
+        stage.appendChild(bar);
+        stage.appendChild(canvas);
+    });
+
+    const modalHeaderActions = document.querySelector('#modal-doc-preview > div:first-child > div:last-child');
+    if (modalHeaderActions && !modalHeaderActions.querySelector('.spj-zoom-group')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'inline-flex items-center mr-1';
+        wrap.innerHTML = _buildSpjZoomGroupHtml(true);
+        modalHeaderActions.insertBefore(wrap, modalHeaderActions.firstChild);
+    }
+
+    if (!window.__spjTabsEnhancerBound) {
+        window.__spjTabsEnhancerBound = true;
+        document.addEventListener('click', (e) => {
+            const tab = e.target && e.target.closest ? e.target.closest('.sheet-tab, .subtab-btn, .sidebar-nav-item') : null;
+            if (!tab) return;
+            requestAnimationFrame(() => {
+                syncAriaTabsState();
+                if (tab.classList.contains('sheet-tab') || tab.classList.contains('subtab-btn')) {
+                    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+                }
+                if (_spjDocZoomMode === 'fit') refreshSpjDocFitZoom();
+            });
+        });
+
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            if (_spjDocZoomMode !== 'fit') return;
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(refreshSpjDocFitZoom, 110);
+        });
+    }
+
+    syncAriaTabsState();
+    refreshSpjDocFitZoom();
 }

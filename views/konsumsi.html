@@ -6,17 +6,17 @@
     <div class="spj-card overflow-visible">
         <div class="spj-ribbon bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl">
             <div class="flex flex-wrap items-center gap-2.5">
-                <div class="flex items-center gap-2 pr-2.5 border-r border-white/25">
-                    <i class="fa-solid fa-file-excel text-lg text-emerald-200"></i>
+                <div class="flex items-center gap-2 pr-2.5 border-r border-white/20">
+                    <i class="fa-solid fa-utensils text-sm text-sky-300" aria-hidden="true"></i>
                     <span class="font-bold text-xs sm:text-sm tracking-tight">Administrasi Rapat &amp; Konsumsi</span>
                 </div>
-                <div class="flex items-center bg-black/20 rounded-lg p-1 border border-white/15">
-                    <button type="button" onclick="prevMeeting()" title="Rapat Sebelumnya (Panah Kiri)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
-                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                <div class="flex items-center bg-black/25 rounded-lg p-1 border border-white/15">
+                    <button type="button" onclick="prevMeeting()" aria-label="Rapat Sebelumnya" title="Rapat Sebelumnya (Panah Kiri)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
+                        <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
                     </button>
-                    <span id="nav-meeting-label" class="px-3 text-xs font-bold whitespace-nowrap">Rapat #1 / 2</span>
-                    <button type="button" onclick="nextMeeting()" title="Rapat Selanjutnya (Panah Kanan)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
-                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    <span id="nav-meeting-label" class="px-3 text-xs font-bold whitespace-nowrap tabular-nums">Rapat #1 / 2</span>
+                    <button type="button" onclick="nextMeeting()" aria-label="Rapat Selanjutnya" title="Rapat Selanjutnya (Panah Kanan)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
+                        <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
@@ -43,38 +43,37 @@
             </div>
         </div>
 
-        <!-- Bar Formula fx -->
-        <div class="bg-slate-50 text-slate-700 border-b border-slate-200 px-3 py-1.5 text-xs flex items-center gap-2 overflow-x-auto">
-            <span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-mono font-bold text-[#107c41] shrink-0">fx</span>
-            <div id="active-meeting-summary" class="whitespace-nowrap">Memuat data rapat...</div>
+        <!-- Sub-Toolbar Terpadu: Pilih Bulan + Ringkasan Rapat Aktif -->
+        <div class="spj-subbar px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span class="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1.5">
+                    <i class="fa-regular fa-calendar text-slate-400" aria-hidden="true"></i>
+                    <span>Bulan:</span>
+                </span>
+                <div id="konsumsi-month-bar" class="inline-flex items-center"></div>
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto min-w-0 flex-1 sm:justify-end">
+                <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-600 shrink-0">Aktif</span>
+                <div id="active-meeting-summary" class="whitespace-nowrap text-[11.5px] text-slate-600">Memuat data rapat…</div>
+            </div>
         </div>
 
-        <!-- Bar Pilih Bulan Rapat & Konsumsi -->
-        <div class="bg-emerald-50/70 border-b border-emerald-200 px-3 py-2 flex flex-wrap items-center gap-2.5">
-            <span class="text-[11px] font-bold text-emerald-900 flex items-center gap-1.5 shrink-0">
-                <i class="fa-solid fa-calendar-days text-[#107c41]"></i>
-                <span>Bulan Tersimpan:</span>
-            </span>
-            <div id="konsumsi-month-bar" class="inline-flex items-center"></div>
-        </div>
-
-        <!-- 4 Tab Worksheet ala Excel -->
-        <div class="sheet-tab-strip spj-tab-scroller px-2 sm:px-3 pt-1.5 flex items-center gap-1 rounded-b-2xl">
-            <span class="text-[11px] font-bold text-slate-500 px-2 shrink-0 hidden sm:inline">SHEET:</span>
+        <!-- 5 Tab Dokumen Konsumsi Berbahasa Manusiawi -->
+        <div class="sheet-tab-strip spj-tab-scroller px-2 sm:px-3 pt-1.5 flex items-center gap-1 rounded-b-2xl" role="tablist" aria-label="Lembar Dokumen Konsumsi & Rapat">
             <button type="button" id="konsumsi-tab-master" onclick="switchKonsumsiSheet('master')" class="sheet-tab active px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-table-cells text-[#107c41]"></i><span>MASTER</span>
+                <i class="fa-solid fa-table-cells" aria-hidden="true"></i><span>Daftar Rapat</span>
             </button>
             <button type="button" id="konsumsi-tab-hadir" onclick="switchKonsumsiSheet('hadir')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-clipboard-check text-amber-600"></i><span>DAFTAR_HADIR (Penerima Konsumsi)</span>
+                <i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><span>Penerima Konsumsi</span>
             </button>
             <button type="button" id="konsumsi-tab-konsumsi" onclick="switchKonsumsiSheet('konsumsi')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-users text-sky-600"></i><span>KONSUMSI (Daftar Hadir Kegiatan)</span>
+                <i class="fa-solid fa-users" aria-hidden="true"></i><span>Daftar Hadir Kegiatan</span>
             </button>
             <button type="button" id="konsumsi-tab-resume" onclick="switchKonsumsiSheet('resume')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-file-signature text-purple-600"></i><span>RESUME (Notulen)</span>
+                <i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Notulen Rapat</span>
             </button>
             <button type="button" id="konsumsi-tab-foto" onclick="switchKonsumsiSheet('foto')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-camera-retro text-rose-600"></i><span>DOKUMENTASI (Kolase 4 Grid)</span>
+                <i class="fa-solid fa-camera-retro" aria-hidden="true"></i><span>Kolase Foto (4 Grid)</span>
             </button>
         </div>
     </div>
@@ -82,20 +81,20 @@
     <!-- SHEET 2.1: MASTER RAPAT & KONSUMSI -->
     <div id="konsumsi-sheet-master" class="space-y-4">
         <!-- Panel Smart Perhitungan Konsumsi (Auto-Link RKAS Tahunan + Guru & Tamu + Mode Cetak) -->
-        <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-3.5 space-y-2.5">
+        <div class="spj-card p-4 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-[#107c41] flex items-center justify-center text-sm font-bold shrink-0">
-                        <i class="fa-solid fa-users-gear"></i>
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-50 text-[#107c41] flex items-center justify-center text-sm font-bold shrink-0">
+                        <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
                     </span>
                     <div>
-                        <div class="font-extrabold text-xs sm:text-sm text-slate-800">Smart Perhitungan Konsumsi RKAS (Auto-Link Daftar Guru + Tamu/Narasumber)</div>
-                        <p class="text-[11px] text-slate-500">Menghitung otomatis jumlah porsi dari nilai BKU &amp; standar RKAS (Makan <strong>Rp 30.000</strong> / Snack <strong>Rp 20.000</strong>). Jika porsi melebihi jumlah guru aktif (mis. <strong>11 porsi</strong> sedangkan guru <strong>10 orang</strong>), selisih <strong>1 orang</strong> otomatis ditautkan sebagai <strong>Tamu / Narasumber</strong>.</p>
+                        <div class="font-bold text-xs sm:text-sm text-slate-900">Perhitungan Porsi Konsumsi RKAS (Guru + Tamu/Narasumber)</div>
+                        <p class="text-[11px] text-slate-500">Menghitung otomatis jumlah porsi dari nilai BKU &amp; standar RKAS (Makan <strong>Rp 30.000</strong> / Snack <strong>Rp 20.000</strong>), termasuk alokasi selisih porsi untuk Tamu / Narasumber.</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" onclick="recalculateAllMeetingsSmartKonsumsi(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Hitung ulang seluruh jumlah peserta & keterangan tamu dari nominal BKU & RKAS">
-                        <i class="fa-solid fa-arrows-rotate"></i>
+                    <button type="button" onclick="recalculateAllMeetingsSmartKonsumsi(false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200" title="Hitung ulang seluruh jumlah peserta & keterangan tamu dari nominal BKU & RKAS">
+                        <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
                         <span>Sinkronkan Porsi RKAS &amp; Tamu</span>
                     </button>
                 </div>
@@ -103,11 +102,11 @@
             <div id="konsumsi-smart-calc-banner" class="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2"></div>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
-            <div class="bg-slate-100 border-b border-slate-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="spj-card overflow-hidden">
+            <div class="bg-slate-50/90 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                        <i class="fa-solid fa-calendar-days text-[#107c41] mr-1.5"></i>Daftar Rapat Multi-Tanggal (Klik Nomor # untuk Memilih Cetakan)
+                    <h3 class="font-bold text-xs sm:text-[13px] text-slate-900">
+                        <i class="fa-solid fa-calendar-days text-[#0d5da6] mr-1.5" aria-hidden="true"></i>Daftar Rapat &amp; Kegiatan Konsumsi
                     </h3>
                     <p class="text-[11px] text-slate-500 mt-0.5">
                         Mengisi kolom pada baris <strong>Makan</strong> otomatis menyinkronkan baris <strong>Snack</strong> pasangannya.
@@ -281,35 +280,56 @@
         </div>
     </div>
 
-    <!-- SHEET 2.4: RESUME (NOTULEN RAPAT - PORTRAIT + ASISTEN OTOMATIS) -->
+    <!-- SHEET 2.4: RESUME (NOTULEN RAPAT - PORTRAIT + SMART AI MULTI-VARIASI) -->
     <div id="konsumsi-sheet-resume" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-emerald-300 p-3 space-y-2.5">
+        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-emerald-100 text-[#107c41] flex items-center justify-center shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#0d5da6] flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                     </span>
                     <div>
-                        <div class="font-bold text-xs text-slate-800 flex flex-wrap items-center gap-1.5">
-                            <span>Asisten Pembuat Resume Otomatis</span>
-                            <span id="ai-mode-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Mode Offline (Tanpa Internet)</span>
+                        <div class="font-bold text-xs text-slate-900 flex flex-wrap items-center gap-1.5">
+                            <span>Smart Resume AI &amp; Generator Kontekstual Kegiatan</span>
+                            <button type="button" id="ai-mode-badge" onclick="openAiSettingsModal()" title="Klik untuk mengatur koneksi AI" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer">Kontekstual Multi-Variasi</button>
                         </div>
-                        <p class="text-[11px] text-slate-500">Menyusun poin notulen otomatis menyesuaikan Jenis Kegiatan/Acara rapat aktif.</p>
+                        <p class="text-[11px] text-slate-500">Menyesuaikan substansi acara &amp; kode kegiatan ARKAS. Klik <strong>Buat / Variasi Baru</strong> untuk mengganti diksi dan sudut pandang pembahasan.</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" id="btn-sheet-ai-resume" onclick="generateAiResumeForActiveKonsumsi()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i><span>Buat Resume Otomatis</span>
+                        <i class="fa-solid fa-wand-magic-sparkles"></i><span>Buat / Variasi Baru</span>
+                    </button>
+                    <button type="button" id="btn-batch-all-resume" onclick="batchGenerateAllMeetingsSmartResume()" title="Susun notulen berbeda untuk seluruh kegiatan rapat di daftar" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
+                        <i class="fa-solid fa-layer-group text-[#107c41]"></i><span>Susun Semua Rapat</span>
                     </button>
                     <button type="button" onclick="openActiveResumeModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-pen-to-square"></i><span>Edit Manual</span>
                     </button>
-                    <button type="button" onclick="toggleKonsumsiLayoutPanel('resume')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-sliders"></i><span>Sesuaikan Tampilan</span>
+                    <button type="button" onclick="toggleKonsumsiLayoutPanel('resume')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
+                        <i class="fa-solid fa-sliders"></i><span>Tampilan</span>
                     </button>
-                    <button type="button" onclick="openAiSettingsModal()" title="Pengaturan Mode AI" class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-gear text-xs"></i>
+                    <button type="button" onclick="openAiSettingsModal()" aria-label="Pengaturan Koneksi AI" title="Hubungkan API Key Gemini AI / Endpoint Lokal" class="px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold">
+                        <i class="fa-solid fa-plug text-[#0d5da6] text-xs"></i><span class="hidden sm:inline">Koneksi AI</span>
                     </button>
+                </div>
+            </div>
+
+            <!-- Baris Fokus Pembahasan & Arahan Spesifik Kegiatan -->
+            <div class="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                <div class="sm:col-span-5">
+                    <select id="resume-style-angle" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#0d5da6] cursor-pointer">
+                        <option value="auto">Gaya: Otomatis Berganti Tiap Klik</option>
+                        <option value="teknis">Fokus Teknis Pelaksanaan &amp; Pembagian Tugas</option>
+                        <option value="evaluasi">Fokus Evaluasi Kendala &amp; Solusi Praktis</option>
+                        <option value="dampak">Fokus Inovasi &amp; Dampak ke Peserta Didik</option>
+                        <option value="mutu">Fokus Instrumen, Perangkat &amp; Standar Mutu</option>
+                        <option value="kolaborasi">Fokus Kolaborasi Tim &amp; Jadwal Tindak Lanjut</option>
+                        <option value="akuntabilitas">Fokus Ketertiban Program RKAS &amp; Dokumentasi</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-7">
+                    <input type="text" id="resume-inline-hint" onkeydown="if(event.key==='Enter') generateAiResumeForActiveKonsumsi()" placeholder="Tambahkan poin khusus kegiatan ini (opsional, tekan Enter untuk generate ulang)..." class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-[#0d5da6]">
                 </div>
             </div>
             <div id="konsumsi-layout-panel-resume" class="hidden pt-2.5 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
