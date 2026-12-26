@@ -3,10 +3,16 @@
 // sehingga aplikasi tetap bebas batas 5 MB localStorage & 100% privat di browser pengguna.
 
 const WEB_IDB_NAME = 'spj_bos_terpadu_web_v1';
-const WEB_IDB_VERSION = 1;
+const WEB_IDB_VERSION = 2;
 const WEB_IDB_KV_STORE = 'kv';
 const WEB_IDB_SNAP_STORE = 'snapshots';
+const WEB_IDB_MEDIA_STORE = 'media';
 const WEB_IDB_MAX_SNAPSHOTS = 10;
+const WEB_IDB_MEDIA_PREFIX = 'idb-media://';
+const WEB_IDB_INLINE_THRESHOLD = 2048;
+
+const _webIdbRefToBlobUrl = new Map();
+const _webIdbBlobUrlToRef = new Map();
 
 const webIdbRuntime = {
     available: false,
@@ -42,6 +48,9 @@ function openSpjWebIdb() {
             }
             if (!db.objectStoreNames.contains(WEB_IDB_SNAP_STORE)) {
                 db.createObjectStore(WEB_IDB_SNAP_STORE, { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains(WEB_IDB_MEDIA_STORE)) {
+                db.createObjectStore(WEB_IDB_MEDIA_STORE, { keyPath: 'hash' });
             }
         };
         req.onsuccess = () => {
@@ -86,6 +95,187 @@ async function syncSecMetaToWebIdb(metaObj) {
     }
 }
 
+// -------------------- STORE MEDIA BINARY BLOB (ANTI-BLOAT MODE WEB) --------------------
+
+function _webIdbHashDataUrl(str) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    const len = str.length;
+    const step = len > 4096 ? Math.floor(len / 2048) : 1;
+    for (let i = 0; i < len; i += step) {
+        const c = str.charCodeAt(i);
+        h1 ^= c;
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+        h2 ^= (c + (i & 0xff));
+        h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}_${len.toString(16)}`;
+}
+
+function _dataUrlToBlobSync(dataUrl) {
+    const comma = dataUrl.indexOf(',');
+    if (comma < 0) return null;
+    const header = dataUrl.slice(0, comma);
+    const mimeMatch = header.match(/^data:([^;]+);base64$/i);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const b64 = dataUrl.slice(comma + 1);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+}
+
+function _blobToDataUrlAsync(blob) {
+    return new Promise((resolve) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(typeof fr.result === 'string' ? fr.result : '');
+        fr.onerror = () => resolve('');
+        fr.readAsDataURL(blob);
+    });
+}
+
+async function putWebIdbMediaDataUrl(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return dataUrl;
+    if (dataUrl.length <= WEB_IDB_INLINE_THRESHOLD) return dataUrl;
+    const hash = _webIdbHashDataUrl(dataUrl);
+    const refUrl = `${WEB_IDB_MEDIA_PREFIX}${hash}`;
+    const blob = _dataUrlToBlobSync(dataUrl);
+    if (!blob) return dataUrl;
+    const db = await openSpjWebIdb();
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(WEB_IDB_MEDIA_STORE, 'readwrite');
+        tx.objectStore(WEB_IDB_MEDIA_STORE).put({
+            hash,
+            blob,
+            mime: blob.type || 'image/jpeg',
+            bytes: blob.size,
+            updatedAt: Date.now()
+        });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+    });
+    return refUrl;
+}
+
+async function getWebIdbMediaRecord(refUrl) {
+    if (!refUrl || typeof refUrl !== 'string' || !refUrl.startsWith(WEB_IDB_MEDIA_PREFIX)) return null;
+    const hash = refUrl.slice(WEB_IDB_MEDIA_PREFIX.length);
+    if (!hash) return null;
+    const db = await openSpjWebIdb();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(WEB_IDB_MEDIA_STORE, 'readonly');
+        const req = tx.objectStore(WEB_IDB_MEDIA_STORE).get(hash);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+async function resolveWebIdbMediaAsDataUrl(urlOrBlob, cacheMap = null) {
+    if (!urlOrBlob || typeof urlOrBlob !== 'string') return '';
+    if (urlOrBlob.startsWith('data:')) return urlOrBlob;
+    const refUrl = urlOrBlob.startsWith('blob:') ? (_webIdbBlobUrlToRef.get(urlOrBlob) || '') : urlOrBlob;
+    if (!refUrl || !refUrl.startsWith(WEB_IDB_MEDIA_PREFIX)) return urlOrBlob;
+    if (cacheMap && cacheMap.has(refUrl)) return cacheMap.get(refUrl);
+    try {
+        const rec = await getWebIdbMediaRecord(refUrl);
+        if (!rec || !rec.blob) return '';
+        const dUrl = await _blobToDataUrlAsync(rec.blob);
+        if (dUrl && cacheMap) cacheMap.set(refUrl, dUrl);
+        return dUrl;
+    } catch (e) {
+        return '';
+    }
+}
+
+async function getWebIdbMediaStats() {
+    if (!isIndexedDbSupported()) return { count: 0, bytes: 0 };
+    const db = await openSpjWebIdb();
+    if (!db.objectStoreNames.contains(WEB_IDB_MEDIA_STORE)) return { count: 0, bytes: 0 };
+    return new Promise((resolve) => {
+        const tx = db.transaction(WEB_IDB_MEDIA_STORE, 'readonly');
+        const req = tx.objectStore(WEB_IDB_MEDIA_STORE).getAll();
+        req.onsuccess = () => {
+            const rows = Array.isArray(req.result) ? req.result : [];
+            const bytes = rows.reduce((s, r) => s + (Number(r?.bytes) || Number(r?.blob?.size) || 0), 0);
+            resolve({ count: rows.length, bytes });
+        };
+        req.onerror = () => resolve({ count: 0, bytes: 0 });
+    });
+}
+
+async function _transformWebMediaRefs(ws, fn) {
+    if (!ws || typeof ws !== 'object') return;
+    const visit = async (holder, prop) => {
+        if (!holder || typeof holder[prop] !== 'string') return;
+        const nextVal = await fn(holder[prop]);
+        if (nextVal && nextVal !== holder[prop]) holder[prop] = nextVal;
+    };
+    for (const tx of (ws.transactions || [])) {
+        for (const ph of (tx.photos || [])) await visit(ph, 'dataUrl');
+        if (tx.pembandingan?.p1) await visit(tx.pembandingan.p1, 'gambar');
+        if (tx.pembandingan?.p2) await visit(tx.pembandingan.p2, 'gambar');
+    }
+    for (const m of (ws.meetings || [])) {
+        for (const sl of (m.photoGrid || [])) await visit(sl, 'dataUrl');
+    }
+    for (const per of (ws.ekskulPeriods || [])) {
+        for (const ph of (per.photos || [])) await visit(ph, 'dataUrl');
+    }
+    for (const pkg of (ws.maintenancePackages || [])) {
+        for (const ph of (pkg.photos || [])) await visit(ph, 'dataUrl');
+    }
+    for (const tr of (ws.transporItems || [])) {
+        await visit(tr, 'visumStamp');
+    }
+}
+
+async function dehydrateWebIdbPhotosInJsonString(rawStr) {
+    if (!rawStr || typeof rawStr !== 'string') return rawStr;
+    if (!rawStr.includes('data:image/') && !rawStr.includes('blob:')) return rawStr;
+    let obj = null;
+    try { obj = JSON.parse(rawStr); } catch (e) { return rawStr; }
+    if (!obj || obj.__encrypted === true) return rawStr;
+
+    const convert = async (val) => {
+        if (val.startsWith('blob:')) return _webIdbBlobUrlToRef.get(val) || val;
+        if (val.startsWith('data:image/') && val.length > WEB_IDB_INLINE_THRESHOLD) {
+            try { return await putWebIdbMediaDataUrl(val); } catch (e) { return val; }
+        }
+        return val;
+    };
+    await _transformWebMediaRefs(obj, convert);
+    if (obj.fiscalWorkspaces && typeof obj.fiscalWorkspaces === 'object') {
+        for (const yr of Object.keys(obj.fiscalWorkspaces)) {
+            await _transformWebMediaRefs(obj.fiscalWorkspaces[yr], convert);
+        }
+    }
+    return JSON.stringify(obj);
+}
+
+async function hydrateWebIdbBlobUrlsInState(stateObj) {
+    if (!stateObj || typeof stateObj !== 'object') return;
+    const toBlobUrl = async (val) => {
+        if (!val.startsWith(WEB_IDB_MEDIA_PREFIX)) return val;
+        if (_webIdbRefToBlobUrl.has(val)) return _webIdbRefToBlobUrl.get(val);
+        try {
+            const rec = await getWebIdbMediaRecord(val);
+            if (!rec || !rec.blob) return '';
+            const objUrl = URL.createObjectURL(rec.blob);
+            _webIdbRefToBlobUrl.set(val, objUrl);
+            _webIdbBlobUrlToRef.set(objUrl, val);
+            return objUrl;
+        } catch (e) {
+            return '';
+        }
+    };
+    await _transformWebMediaRefs(stateObj, toBlobUrl);
+    if (stateObj.fiscalWorkspaces && typeof stateObj.fiscalWorkspaces === 'object') {
+        for (const yr of Object.keys(stateObj.fiscalWorkspaces)) {
+            await _transformWebMediaRefs(stateObj.fiscalWorkspaces[yr], toBlobUrl);
+        }
+    }
+}
+
 async function flushWebIdbSaveQueue() {
     if (webIdbRuntime.inFlight || webIdbRuntime.pendingPayload === null) return;
     if (!isIndexedDbSupported()) {
@@ -96,8 +286,9 @@ async function flushWebIdbSaveQueue() {
     updateHeaderDiskStatusUI('saving');
     try {
         while (webIdbRuntime.pendingPayload !== null) {
-            const rawStr = webIdbRuntime.pendingPayload;
+            const incomingStr = webIdbRuntime.pendingPayload;
             webIdbRuntime.pendingPayload = null;
+            const rawStr = await dehydrateWebIdbPhotosInJsonString(incomingStr);
             await webIdbSet('db', rawStr);
             const savedAt = new Date().toISOString();
             await webIdbSet('saved_at', savedAt);
@@ -158,7 +349,7 @@ async function tryRestoreFromWebIdbOnBoot() {
         const idbRaw = await webIdbGet('db');
         if (!idbRaw) {
             if (!document.body.classList.contains('vault-locked') && typeof appState === 'object' && appState) {
-                const seed = JSON.stringify(appState);
+                const seed = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
                 webIdbRuntime.lastSavedBytes = new Blob([seed]).size;
                 diskSyncRuntime.lastSavedBytes = webIdbRuntime.lastSavedBytes;
                 scheduleWebIdbSave(seed);
@@ -198,12 +389,17 @@ async function tryRestoreFromWebIdbOnBoot() {
         if (shouldAdopt && idbObj && (idbObj.school || Array.isArray(idbObj.transactions) || Array.isArray(idbObj.drafts))) {
             appState = sanitizeState(idbObj);
             appState._diskSavedAt = idbTs || Date.now();
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {
+            await hydrateWebIdbBlobUrlsInState(appState);
+            const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            try {
+                if (!compact.includes('"blob:') && compact.length < 3_500_000) localStorage.setItem(STORAGE_KEY, compact);
+            } catch (e) {
                 diskSyncRuntime.localQuotaExceeded = true;
             }
             restored = true;
         } else if (localParsed && localTs > idbTs) {
-            scheduleWebIdbSave(JSON.stringify(appState));
+            const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            scheduleWebIdbSave(compact);
         }
     } catch (e) {
         updateHeaderDiskStatusUI('browser_only');
@@ -234,7 +430,8 @@ async function createWebIdbSnapshot(label = 'Titik Pulih Otomatis') {
         const db = await openSpjWebIdb();
         let rawJson = await webIdbGet('db');
         if (!rawJson && typeof appState === 'object' && appState) {
-            rawJson = JSON.stringify(appState);
+            const seed = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            rawJson = await dehydrateWebIdbPhotosInJsonString(seed);
         }
         if (!rawJson) return null;
 
@@ -294,6 +491,10 @@ async function restoreWebIdbSnapshotById(snapId) {
     }
     appState = sanitizeState(parsed);
     appState._diskSavedAt = Date.now();
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+    await hydrateWebIdbBlobUrlsInState(appState);
+    try {
+        const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+        if (!compact.includes('"blob:') && compact.length < 3_500_000) localStorage.setItem(STORAGE_KEY, compact);
+    } catch (e) {}
     return true;
 }

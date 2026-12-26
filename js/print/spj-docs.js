@@ -499,8 +499,19 @@ function buildInvoiceDoc(tx, extraClass = '') {
 function openPrintSelectModal(docType) {
     document.getElementById('menu-cetak-dokumen')?.classList.add('hidden');
     activePrintDocType = docType;
-    const names = { kwitansi: 'Kuitansi BOSP', modela2: 'Model A2', nota: 'Surat Pesanan (SP)', bast: 'BAST', shp: 'SHP', gambar: 'Lampiran Gambar (Setelah SHP)', invoice: 'Nota Rekanan', paket_lengkap: 'Paket Lengkap SPJ (SP, BAST, SHP + Gambar, Nota, Kuitansi)' };
-    document.getElementById('print-select-title').innerHTML = `<i class="fa-solid fa-print mr-1.5"></i>Pilih Transaksi Cetak ${names[docType] || 'Dokumen SPJ'} (${formatMonthKeyLabel(appState.activeMonth || 'all')})`;
+    const names = {
+        paket_siplah: 'Paket Lengkap SIPLah (Workplan, Pembandingan, Negosiasi, SP, Pemeriksaan, BAST)',
+        workplan: 'Workplan (Perencanaan)',
+        pembandingan: 'Hasil Pembandingan (Produk I vs II)',
+        negosiasi: 'Hasil Negosiasi',
+        sp_siplah: 'Surat Pesanan SIPLah',
+        pemeriksaan: 'Surat Hasil Pemeriksaan',
+        bast_siplah: 'BAST + Lampiran Gambar',
+        kwitansi: 'Kuitansi BOSP', modela2: 'Model A2', nota: 'Surat Pesanan (SP)',
+        bast: 'BAST', shp: 'SHP', gambar: 'Lampiran Gambar (Setelah SHP)',
+        invoice: 'Nota Rekanan', paket_lengkap: 'Paket Lengkap SIPLah'
+    };
+    document.getElementById('print-select-title').innerHTML = `<i class="fa-solid fa-print mr-1.5"></i>Pilih Transaksi Cetak ${names[docType] || 'Dokumen SIPLah'} (${formatMonthKeyLabel(appState.activeMonth || 'all')})`;
     const modal = document.getElementById('modal-print-select');
     const masterCb = modal?.querySelector('thead input[type="checkbox"]');
     if (masterCb) masterCb.checked = true;
@@ -508,7 +519,7 @@ function openPrintSelectModal(docType) {
     const filteredTxs = getFilteredTransactions();
     const tbody = document.getElementById('print-select-tbody');
     tbody.innerHTML = filteredTxs.length === 0
-        ? '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada transaksi SPJ pada bulan yang dipilih.</td></tr>'
+        ? '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada transaksi SIPLah pada bulan yang dipilih.</td></tr>'
         : filteredTxs.map(tx => `
             <tr class="hover:bg-blue-50/40">
                 <td class="py-2 px-2 text-center"><input type="checkbox" checked class="print-tx-cb w-4 h-4 accent-blue-600 cursor-pointer" value="${esc(tx.id)}"></td>
@@ -528,12 +539,27 @@ function openSpjPreviewFromSelected() {
     closeModal('modal-print-select');
     let html = '';
     selected.forEach(tx => {
-        if (activePrintDocType === 'paket_lengkap') {
-            html += buildNotaPesananDoc(tx) + buildBastDoc(tx) + buildShpDoc(tx) + (tx.cetakLampiranGambar !== false ? buildLampiranGambarDoc(tx) : '') + buildInvoiceDoc(tx) + buildKwitansiDoc(tx);
+        if (activePrintDocType === 'paket_siplah' || activePrintDocType === 'paket_lengkap') {
+            html += buildSiplahWorkplanDoc(tx) +
+                buildSiplahPembandinganDoc(tx) +
+                buildSiplahNegosiasiDoc(tx) +
+                buildSiplahSuratPesananDoc(tx) +
+                buildSiplahPemeriksaanDoc(tx) +
+                buildSiplahBastDoc(tx);
         } else {
-            const map = { kwitansi: buildKwitansiDoc, modela2: buildModelA2Doc, nota: buildNotaPesananDoc, bast: buildBastDoc, shp: buildShpDoc, gambar: buildLampiranGambarDoc, invoice: buildInvoiceDoc };
-            html += (map[activePrintDocType] || buildKwitansiDoc)(tx);
+            const map = {
+                workplan: buildSiplahWorkplanDoc,
+                pembandingan: buildSiplahPembandinganDoc,
+                negosiasi: buildSiplahNegosiasiDoc,
+                sp_siplah: buildSiplahSuratPesananDoc,
+                pemeriksaan: buildSiplahPemeriksaanDoc,
+                bast_siplah: buildSiplahBastDoc,
+                kwitansi: buildKwitansiDoc, modela2: buildModelA2Doc,
+                nota: buildNotaPesananDoc, bast: buildBastDoc,
+                shp: buildShpDoc, gambar: buildLampiranGambarDoc, invoice: buildInvoiceDoc
+            };
+            html += (map[activePrintDocType] || buildSiplahWorkplanDoc)(tx);
         }
     });
-    showUniversalPreview(html, 'portrait', `Pratinjau SPJ (${appState.paperSize} Portrait)`);
+    showUniversalPreview(html, 'portrait', `Pratinjau Dokumen SIPLah (${appState.paperSize} Portrait)`);
 }

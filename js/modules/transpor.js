@@ -221,7 +221,7 @@ function nextTranspor() {
 }
 
 function switchTransporSheet(sheetName) {
-    const valid = ['master', 'bukti', 'kwitansi', 'spt', 'sppd', 'visum'];
+    const valid = ['master', 'bukti', 'spt', 'sppd', 'visum'];
     if (!valid.includes(sheetName)) sheetName = 'master';
     appState.activeTransporSheet = sheetName;
     saveState();
@@ -610,7 +610,6 @@ function renderTransporActivePrintSheets() {
     const tr = getActiveTransporTrip();
     const map = {
         'render-transpor-bukti-single': buildTransporBuktiDoc,
-        'render-transpor-kwitansi-single': buildTransporKwitansiDoc,
         'render-transpor-spt-single': buildTransporSptDoc,
         'render-transpor-sppd-single': buildTransporSppdDoc,
         'render-transpor-visum-single': buildTransporVisumDoc
@@ -622,12 +621,19 @@ function renderTransporActivePrintSheets() {
     syncVisumStampControls();
 }
 
+function isValidVisumStampUrl(u) {
+    if (typeof u !== 'string') return false;
+    const s = u.trim();
+    return Boolean(s && (s.startsWith('data:image/') || s.startsWith('blob:') || s.includes('data_lokal/media/') || s.startsWith('/media/') || /^https?:\/\//i.test(s)));
+}
+
 function syncVisumStampControls() {
     const tr = getActiveTransporTrip();
-    const hasStamp = Boolean(tr && typeof tr.visumStamp === 'string' && tr.visumStamp.startsWith('data:image/'));
-    const size = tr && Number.isFinite(Number(tr.visumStampSize)) ? Math.max(50, Math.min(240, Number(tr.visumStampSize))) : 120;
-    const offX = tr && Number.isFinite(Number(tr.visumStampOffsetX)) ? Math.max(-80, Math.min(80, Number(tr.visumStampOffsetX))) : 0;
-    const offY = tr && Number.isFinite(Number(tr.visumStampOffsetY)) ? Math.max(-50, Math.min(60, Number(tr.visumStampOffsetY))) : 0;
+    const hasStamp = Boolean(tr && isValidVisumStampUrl(tr.visumStamp));
+    const size = tr && Number.isFinite(Number(tr.visumStampSize)) ? Math.max(40, Math.min(260, Number(tr.visumStampSize))) : 120;
+    const thickness = tr && Number.isFinite(Number(tr.visumStampThickness)) ? Math.max(-5, Math.min(5, Math.round(Number(tr.visumStampThickness)))) : 0;
+    const offX = tr && Number.isFinite(Number(tr.visumStampOffsetX)) ? Math.max(-100, Math.min(100, Number(tr.visumStampOffsetX))) : 0;
+    const offY = tr && Number.isFinite(Number(tr.visumStampOffsetY)) ? Math.max(-80, Math.min(80, Number(tr.visumStampOffsetY))) : 0;
     const showLeft = tr ? tr.visumStampLeft !== false : true;
     const showRight = tr ? tr.visumStampRight !== false : true;
     const useBlend = tr ? tr.visumStampBlend !== false : true;
@@ -651,8 +657,11 @@ function syncVisumStampControls() {
     const setCheck = (id, chk) => { const el = document.getElementById(id); if (el) el.checked = Boolean(chk); };
     const setDisabled = (id, dis) => { const el = document.getElementById(id); if (el) el.disabled = Boolean(dis); };
 
+    const thickLbl = thickness === 0 ? '0 (Asli)' : (thickness > 0 ? `+${thickness} (Tebal)` : `${thickness} (Tipis)`);
     setInput('visum-stamp-size', size);
     setText('lbl-visum-stamp-size', `${size} px`);
+    setInput('visum-stamp-thickness', thickness);
+    setText('lbl-visum-stamp-thickness', thickLbl);
     setInput('visum-stamp-x', offX);
     setText('lbl-visum-stamp-x', `${offX} px`);
     setInput('visum-stamp-y', offY);
@@ -679,6 +688,7 @@ function handleVisumStampUpload(inp) {
         compressVisumStampDataUrl(ev.target.result, (compressedUrl) => {
             tr.visumStamp = compressedUrl;
             if (!Number.isFinite(Number(tr.visumStampSize))) tr.visumStampSize = 120;
+            if (!Number.isFinite(Number(tr.visumStampThickness))) tr.visumStampThickness = 0;
             if (!Number.isFinite(Number(tr.visumStampOffsetX))) tr.visumStampOffsetX = 0;
             if (!Number.isFinite(Number(tr.visumStampOffsetY))) tr.visumStampOffsetY = 0;
             if (typeof tr.visumStampLeft !== 'boolean') tr.visumStampLeft = true;
@@ -707,6 +717,7 @@ function resetVisumStampSettings() {
     const tr = getActiveTransporTrip();
     if (!tr) return;
     tr.visumStampSize = 120;
+    tr.visumStampThickness = 0;
     tr.visumStampOffsetX = 0;
     tr.visumStampOffsetY = 0;
     tr.visumStampLeft = true;
@@ -742,6 +753,7 @@ function applyVisumStampToMatchingTrips(scope = 'same') {
         if (!match) return;
         t.visumStamp = tr.visumStamp;
         t.visumStampSize = tr.visumStampSize;
+        t.visumStampThickness = tr.visumStampThickness;
         t.visumStampOffsetX = tr.visumStampOffsetX;
         t.visumStampOffsetY = tr.visumStampOffsetY;
         t.visumStampLeft = tr.visumStampLeft;
@@ -765,7 +777,6 @@ function printCurrentTransporSheet() {
     const s = appState.activeTransporSheet;
     const map = {
         bukti: [buildTransporBuktiDoc, 'landscape', 'Bukti Penerima Transpor'],
-        kwitansi: [buildTransporKwitansiDoc, 'portrait', 'Kwitansi Transpor'],
         spt: [buildTransporSptDoc, 'portrait', 'Surat Perintah Tugas (SPT)'],
         sppd: [buildTransporSppdDoc, 'portrait', 'SPPD Depan'],
         visum: [buildTransporVisumDoc, 'portrait', 'SPPD Visum']
@@ -784,7 +795,7 @@ function previewSingleTranspor(id, mode = 'paket') {
     const tr = (appState.transporItems || []).find(t => t.id === id);
     if (!tr) return;
     if (mode === 'paket') {
-        const html = buildTransporBuktiDoc(tr) + buildTransporKwitansiDoc(tr) + buildTransporSptDoc(tr) + buildTransporSppdDoc(tr) + buildTransporVisumDoc(tr);
+        const html = buildTransporBuktiDoc(tr) + buildTransporSptDoc(tr) + buildTransporSppdDoc(tr) + buildTransporVisumDoc(tr);
         showUniversalPreview(html, 'mixed', `Paket Lengkap Transpor + SPPD - ${tr.nomorBnu} (${appState.paperSize})`);
     } else {
         showUniversalPreview(buildTransporBuktiDoc(tr), 'landscape', `Bukti Transpor - ${tr.nomorBnu}`);

@@ -40,6 +40,8 @@ function initAllViews() {
     renderTransporTable();
     renderActiveTransporToMaster();
     switchTransporSheet(appState.activeTransporSheet || 'master');
+    if (typeof renderMaintenanceModule === 'function') renderMaintenanceModule();
+    if (typeof switchMaintSheet === 'function') switchMaintSheet(appState.activeMaintSheet || 'master');
     if (typeof renderPendukungPajakView === 'function') renderPendukungPajakView();
     refreshDashboardStats();
     if (typeof renderRkas12View === 'function') renderRkas12View();
@@ -63,6 +65,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!viewsLoaded) return;
     if (typeof initDocumentPreviewStages === 'function') {
         initDocumentPreviewStages();
+    }
+    if (typeof initSidebarHoverPeek === 'function') {
+        initSidebarHoverPeek();
     }
     if (typeof tryRestoreFromLocalDiskOnBoot === 'function') {
         await tryRestoreFromLocalDiskOnBoot();
@@ -98,7 +103,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 'modal-print-select', 'modal-resume-editor', 'modal-ai-settings',
                 'modal-konsumsi-arkas', 'modal-import-manual-meetings', 'modal-konsumsi-batch',
                 'modal-honor-batch', 'modal-import-honor-rec', 'modal-import-employees', 'modal-reset-confirm',
-                'modal-fiscal-year', 'modal-arkas-rules', 'modal-disk-snapshots', 'modal-spj-preaudit'
+                'modal-fiscal-year', 'modal-arkas-rules', 'modal-disk-snapshots', 'modal-spj-preaudit',
+                'modal-maint-source-picker', 'modal-maint-excel-import', 'modal-ssh-catalog-2027', 'modal-maint-auto-rab'
             ].forEach(id => closeModal(id));
             closeHonorModeDropdown();
             document.querySelectorAll('.month-dropdown-menu').forEach(m => m.classList.add('hidden'));

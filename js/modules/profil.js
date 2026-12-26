@@ -135,7 +135,7 @@ function clearLogo(side) {
 
 function updatePaperSelectControls() {
     const sz = appState.paperSize || 'F4';
-    ['spj-paper-size', 'konsumsi-paper-size', 'honor-paper-size', 'transpor-paper-size', 'kbatch-paper-size', 'hbatch-paper-size'].forEach(id => {
+    ['spj-paper-size', 'konsumsi-paper-size', 'honor-paper-size', 'transpor-paper-size', 'maint-paper-size', 'kbatch-paper-size', 'hbatch-paper-size'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = sz;
     });
@@ -148,6 +148,7 @@ function updatePaperSize(sz) {
     updatePaperSelectControls();
     if (!document.getElementById('modal-konsumsi-batch')?.classList.contains('hidden')) refreshKonsumsiBatchPreview();
     if (!document.getElementById('modal-honor-batch')?.classList.contains('hidden')) refreshHonorBatchPreview();
+    if (typeof renderMaintActivePrintSheets === 'function') renderMaintActivePrintSheets();
     toast(`Ukuran kertas cetak: ${(PAPER_DIMENSIONS[sz] || PAPER_DIMENSIONS.F4).label}.`, 'info');
 }
 

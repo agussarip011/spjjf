@@ -84,6 +84,9 @@ function getDefaultState() {
         activeHonorSheet: 'master',
         activeTransporIndex: 0,
         activeTransporSheet: 'master',
+        maintenancePackages: [],
+        activeMaintPkgIndex: 0,
+        activeMaintSheet: 'master',
         transporConfig: {
             tarifDefault: 75000,
             kodeSuratPrefix: '400.2.3.2',
@@ -266,7 +269,7 @@ function getDefaultState() {
                 bulanTahun: 'Agustus 2026',
                 tanggal: '2026-08-24',
                 tanggalLunas: '2026-08-24',
-                uraian: 'Pengisian / Penerimaan Pulsa & Kuota Internet Operator dan Bendahara Bulan Agustus 2026',
+                uraian: 'Pengisian / Penerimaan Pulsa & Kuota Internet Bulan Agustus 2026',
                 recipients: JSON.parse(JSON.stringify(defaultKuotaRecs))
             }
         ],
@@ -418,13 +421,38 @@ function sanitizeState(parsed) {
             jenis: forceEkskul ? 'Honor Pembina Ekskul' : (r?.jenis || '')
         };
     });
-    const transactions = (Array.isArray(parsed?.transactions) ? parsed.transactions : def.transactions).map(t => ({
-        ...t,
-        bulanKey: t?.bulanKey || getMonthKeyFromIso(t?.tanggal),
-        cetakLampiranGambar: t?.cetakLampiranGambar !== false,
-        photoLayout: ['1', '2', '4'].includes(String(t?.photoLayout || '2')) ? String(t.photoLayout || '2') : '2',
-        photos: Array.isArray(t?.photos) ? t.photos : []
-    }));
+    const transactions = (Array.isArray(parsed?.transactions) ? parsed.transactions : def.transactions).map(t => {
+        const rawPemb = t?.pembandingan && typeof t.pembandingan === 'object' ? t.pembandingan : {};
+        return {
+            ...t,
+            bulanKey: t?.bulanKey || getMonthKeyFromIso(t?.tanggal),
+            cetakLampiranGambar: t?.cetakLampiranGambar !== false,
+            photoLayout: ['1', '2', '4'].includes(String(t?.photoLayout || '2')) ? String(t.photoLayout || '2') : '2',
+            photos: Array.isArray(t?.photos) ? t.photos : [],
+            kategoriSiplah: typeof t?.kategoriSiplah === 'string' && t.kategoriSiplah.trim() ? t.kategoriSiplah.trim() : 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah',
+            jumlahRingkas: typeof t?.jumlahRingkas === 'string' ? t.jumlahRingkas : '',
+            spesifikasiSiplah: typeof t?.spesifikasiSiplah === 'string' ? t.spesifikasiSiplah : '',
+            waktuSerahTerima: typeof t?.waktuSerahTerima === 'string' ? t.waktuSerahTerima : '',
+            tglBatasSerah: typeof t?.tglBatasSerah === 'string' ? t.tglBatasSerah : '',
+            tglPemeriksaan: typeof t?.tglPemeriksaan === 'string' ? t.tglPemeriksaan : '',
+            noPemeriksaan: typeof t?.noPemeriksaan === 'string' ? t.noPemeriksaan : '',
+            ppnNominal: Number(t?.ppnNominal) || 0,
+            asuransiNominal: Number(t?.asuransiNominal) || 0,
+            catatanPembandingan: typeof t?.catatanPembandingan === 'string' ? t.catatanPembandingan : '',
+            hasilNegosiasi: typeof t?.hasilNegosiasi === 'string' ? t.hasilNegosiasi : '',
+            keteranganNegosiasi: typeof t?.keteranganNegosiasi === 'string' ? t.keteranganNegosiasi : '',
+            pembandingan: {
+                p1: {
+                    penyedia: '', produk: '', gambar: '', harga: '', spesifikasi: '', estimasi: '', alamat: '',
+                    ...(rawPemb.p1 && typeof rawPemb.p1 === 'object' ? rawPemb.p1 : {})
+                },
+                p2: {
+                    penyedia: '', produk: '', gambar: '', harga: '', spesifikasi: '', estimasi: '', alamat: '',
+                    ...(rawPemb.p2 && typeof rawPemb.p2 === 'object' ? rawPemb.p2 : {})
+                }
+            }
+        };
+    });
     const empHadirCount = (Array.isArray(parsed?.employees) ? parsed.employees : def.employees).filter(e => e.hadir !== false).length || 10;
     const meetings = (Array.isArray(parsed?.meetings) ? parsed.meetings : def.meetings).map(m => {
         const smart = typeof inferSmartKonsumsiFromNominal === 'function'
@@ -748,6 +776,9 @@ function sanitizeState(parsed) {
     if (!fiscalWorkspaces['2027'] && typeof createEmptyFiscalWorkspace === 'function') {
         fiscalWorkspaces['2027'] = createEmptyFiscalWorkspace('2027', 'Kertas Kerja BOSP Reguler 2027', 'Draf', 'Ajukan pengesahan sebelum 31 Des 2027');
     }
+    const maintPkgs = Array.isArray(parsed?.maintenancePackages) ? parsed.maintenancePackages : [];
+    const activeMaintIdx = typeof parsed?.activeMaintPkgIndex === 'number' ? Math.max(0, Math.min(parsed.activeMaintPkgIndex, Math.max(0, maintPkgs.length - 1))) : 0;
+    const activeMaintSheet = ['master', 'rekap', 'barjas', 'modal', 'tukang', 'hadir', 'foto'].includes(parsed?.activeMaintSheet) ? parsed.activeMaintSheet : 'master';
     if (curSchoolYear === '2026') {
         fiscalWorkspaces['2026'] = {
             year: '2026',
@@ -755,16 +786,7 @@ function sanitizeState(parsed) {
             statusBadge: fiscalWorkspaces['2026']?.statusBadge || 'Sudah Disahkan',
             subtitle: fiscalWorkspaces['2026']?.subtitle || 'Ver. Pergeseran - 22 Sep 2026',
             activeMonth: isOldSampleOnly ? 'all' : (parsed?.activeMonth || 'all'),
-            drafts,
-            bkuLedger,
-            transactions: transactionsClean,
-            meetings: meetingsClean,
-            honorPeriods,
-            tukangPeriods,
-            ekskulPeriods,
-            kuotaPeriods,
-            transporItems,
-            rkas12
+            _isActiveRef: true
         };
     } else {
         fiscalWorkspaces[curSchoolYear] = {
@@ -773,16 +795,7 @@ function sanitizeState(parsed) {
             statusBadge: fiscalWorkspaces[curSchoolYear]?.statusBadge || (Number(curSchoolYear) >= 2027 ? 'Draf' : 'Sudah Disahkan'),
             subtitle: fiscalWorkspaces[curSchoolYear]?.subtitle || (Number(curSchoolYear) >= 2027 ? `Ajukan pengesahan sebelum 31 Des ${curSchoolYear}` : `Ver. Pergeseran - ${curSchoolYear}`),
             activeMonth: parsed?.activeMonth || 'all',
-            drafts,
-            bkuLedger,
-            transactions: transactionsClean,
-            meetings: meetingsClean,
-            honorPeriods,
-            tukangPeriods,
-            ekskulPeriods,
-            kuotaPeriods,
-            transporItems,
-            rkas12
+            _isActiveRef: true
         };
         if (!fiscalWorkspaces['2026'] || !Array.isArray(fiscalWorkspaces['2026'].drafts) || fiscalWorkspaces['2026'].drafts.length === 0) {
             fiscalWorkspaces['2026'] = {
@@ -793,14 +806,10 @@ function sanitizeState(parsed) {
                 activeMonth: 'all',
                 drafts: typeof getSampleBkuTahunan2026Drafts === 'function' ? getSampleBkuTahunan2026Drafts() : def.drafts,
                 bkuLedger: typeof getSampleBkuTahunan2026Ledger === 'function' ? getSampleBkuTahunan2026Ledger() : def.bkuLedger,
-                transactions: def.transactions,
-                meetings: def.meetings,
-                honorPeriods: def.honorPeriods,
-                tukangPeriods: def.tukangPeriods,
-                ekskulPeriods: def.ekskulPeriods,
-                kuotaPeriods: def.kuotaPeriods,
-                transporItems: def.transporItems,
-                rkas12: getDefaultRkas12State()
+                transactions: def.transactions, meetings: def.meetings,
+                honorPeriods: def.honorPeriods, tukangPeriods: def.tukangPeriods,
+                ekskulPeriods: def.ekskulPeriods, kuotaPeriods: def.kuotaPeriods,
+                transporItems: def.transporItems, maintenancePackages: [], rkas12: getDefaultRkas12State()
             };
         }
     }
@@ -809,7 +818,13 @@ function sanitizeState(parsed) {
         paperSize: PAPER_DIMENSIONS[parsed?.paperSize] ? parsed.paperSize : 'F4',
         activeMonth: (isOldSampleOnly ? 'all' : (parsed?.activeMonth || 'all')),
         activeTxIndex: typeof parsed?.activeTxIndex === 'number' ? Math.max(0, Math.min(parsed.activeTxIndex, Math.max(0, transactionsClean.length - 1))) : 0,
-        activeSpjSheet: ['utama', 'kuitansi', 'nota', 'bast', 'shp', 'gambar', 'sp', 'modela2'].includes(parsed?.activeSpjSheet) ? parsed.activeSpjSheet : 'utama',
+        activeSpjSheet: (() => {
+            const rawS = String(parsed?.activeSpjSheet || 'utama');
+            const validSiplah = ['utama', 'workplan', 'pembandingan', 'negosiasi', 'sp', 'pemeriksaan', 'bast'];
+            if (validSiplah.includes(rawS)) return rawS;
+            if (rawS === 'shp' || rawS === 'gambar') return 'pemeriksaan';
+            return 'utama';
+        })(),
         activeMeetingIndex: typeof parsed?.activeMeetingIndex === 'number' ? Math.max(0, Math.min(parsed.activeMeetingIndex, Math.max(0, meetingsClean.length - 1))) : 0,
         activeKonsumsiSheet: ['master', 'hadir', 'konsumsi', 'resume', 'foto'].includes(parsed?.activeKonsumsiSheet) ? parsed.activeKonsumsiSheet : 'master',
         activeHonorMode: ['guru', 'tukang', 'ekskul', 'kuota'].includes(parsed?.activeHonorMode) ? parsed.activeHonorMode : 'guru',
@@ -817,9 +832,9 @@ function sanitizeState(parsed) {
         activeTukangPeriodIndex: activeTukangIdx,
         activeEkskulPeriodIndex: activeEkskulIdx,
         activeKuotaPeriodIndex: activeKuotaIdx,
-        activeHonorSheet: ['master', 'daftar', 'kwitansi', 'jadwal', 'foto', 'rekap'].includes(parsed?.activeHonorSheet) ? parsed.activeHonorSheet : 'master',
+        activeHonorSheet: ['master', 'daftar', 'jadwal', 'foto', 'rekap'].includes(parsed?.activeHonorSheet) ? parsed.activeHonorSheet : (parsed?.activeHonorSheet === 'kwitansi' ? 'daftar' : 'master'),
         activeTransporIndex: activeTransporIdx,
-        activeTransporSheet: ['master', 'bukti', 'kwitansi', 'spt', 'sppd', 'visum'].includes(parsed?.activeTransporSheet) ? parsed.activeTransporSheet : 'master',
+        activeTransporSheet: ['master', 'bukti', 'spt', 'sppd', 'visum'].includes(parsed?.activeTransporSheet) ? parsed.activeTransporSheet : (parsed?.activeTransporSheet === 'kwitansi' ? 'bukti' : 'master'),
         transporConfig: { ...def.transporConfig, ...(parsed?.transporConfig || {}) },
         layout: {
             konsumsi: {
@@ -836,7 +851,15 @@ function sanitizeState(parsed) {
         },
         school: { ...def.school, ...(parsed?.school || {}) },
         employees: Array.isArray(parsed?.employees) ? parsed.employees : def.employees,
-        vendors: Array.isArray(parsed?.vendors) ? parsed.vendors : def.vendors,
+        vendors: (Array.isArray(parsed?.vendors) ? parsed.vendors : def.vendors).map(v => {
+            const nm = String(v?.nama || '');
+            const autoJenis = /^(CV\.?|PT\.?|UD\.?|FIRMA|KOPERASI|YAYASAN|PD\.?)\b/i.test(nm.trim()) ? 'Badan Usaha' : 'Perorangan';
+            return {
+                ...v,
+                jenisPenyedia: v?.jenisPenyedia === 'Badan Usaha' || v?.jenisPenyedia === 'Perorangan' ? v.jenisPenyedia : autoJenis,
+                linkSiplah: typeof v?.linkSiplah === 'string' ? v.linkSiplah : ''
+            };
+        }),
         drafts,
         bkuLedger,
         transactions: transactionsClean,
@@ -850,6 +873,9 @@ function sanitizeState(parsed) {
         kuotaPeriods,
         kuotaRecipients: activeKuotaPer && Array.isArray(activeKuotaPer.recipients) ? JSON.parse(JSON.stringify(activeKuotaPer.recipients)) : baseKuotaRecs,
         transporItems,
+        maintenancePackages: maintPkgs,
+        activeMaintPkgIndex: activeMaintIdx,
+        activeMaintSheet,
         rkas12,
         rkasRincian,
         pajakItems: Array.isArray(parsed?.pajakItems) ? parsed.pajakItems : [],
@@ -921,37 +947,120 @@ let currentHonorBatchPages = [];
 let konsArkasCandidates = [];
 let importRecTarget = 'guru';
 
-function saveState() {
-    appState._diskSavedAt = Date.now();
+function buildPersistableState(src = appState) {
+    if (!src || typeof src !== 'object') return src;
+    const curYear = String(src.school?.tahun || '2026').trim();
+    const out = { ...src };
+    if (src.fiscalWorkspaces && typeof src.fiscalWorkspaces === 'object') {
+        const nextWs = {};
+        Object.keys(src.fiscalWorkspaces).forEach(yr => {
+            const w = src.fiscalWorkspaces[yr];
+            if (!w || typeof w !== 'object') return;
+            if (yr === curYear) {
+                nextWs[yr] = {
+                    year: yr,
+                    title: w.title || (Number(yr) >= 2027 ? `Kertas Kerja BOSP Reguler ${yr}` : `RKAS BOSP Reguler ${yr}`),
+                    statusBadge: w.statusBadge || (Number(yr) >= 2027 ? 'Draf' : 'Sudah Disahkan'),
+                    subtitle: w.subtitle || '',
+                    activeMonth: src.activeMonth || w.activeMonth || 'all',
+                    _isActiveRef: true
+                };
+            } else {
+                nextWs[yr] = w;
+            }
+        });
+        out.fiscalWorkspaces = nextWs;
+    }
+    return out;
+}
+
+function serializeAppStateForStorage(src = appState) {
+    return JSON.stringify(buildPersistableState(src));
+}
+
+const _statePersistQueue = {
+    timer: null,
+    dirty: false,
+    delayMs: 220,
+    listenersAttached: false
+};
+
+function _commitSerializedStateToLocal(serialized) {
     if (typeof isSecurityVaultEnabled === 'function' && isSecurityVaultEnabled()) {
-        if (!secVaultRuntime.unlocked || !secVaultRuntime.dekKey) {
-            return;
-        }
-        enqueueEncryptedStateSave(JSON.stringify(appState));
-        refreshDashboardStats();
+        if (!secVaultRuntime.unlocked || !secVaultRuntime.dekKey) return;
+        enqueueEncryptedStateSave(serialized);
         return;
     }
-    const serialized = JSON.stringify(appState);
-    try {
-        localStorage.setItem(STORAGE_KEY, serialized);
-    } catch (e) {
-        if (typeof diskSyncRuntime === 'object' && diskSyncRuntime.diskAvailable) {
-            if (!diskSyncRuntime.localQuotaExceeded) {
-                diskSyncRuntime.localQuotaExceeded = true;
-                toast('Kapasitas 5 MB browser penuh — data dialihkan & disimpan aman ke Harddisk Lokal (data_lokal/database_spj_bos.json)!', 'info');
+    const isWebMode = typeof diskSyncRuntime === 'object' && diskSyncRuntime.storageMode === 'web-idb';
+    const hasEphemeralBlob = isWebMode && serialized.includes('"blob:');
+    if (!hasEphemeralBlob && (!isWebMode || serialized.length < 3_500_000)) {
+        try {
+            localStorage.setItem(STORAGE_KEY, serialized);
+        } catch (e) {
+            if (typeof diskSyncRuntime === 'object' && diskSyncRuntime.diskAvailable) {
+                if (!diskSyncRuntime.localQuotaExceeded) {
+                    diskSyncRuntime.localQuotaExceeded = true;
+                    toast('Kapasitas 5 MB browser penuh — data dialihkan & disimpan aman ke Harddisk Lokal (data_lokal/database_spj_bos.json)!', 'info');
+                }
+            } else if (isWebMode) {
+                if (!diskSyncRuntime.localQuotaExceeded) {
+                    diskSyncRuntime.localQuotaExceeded = true;
+                    toast('Kapasitas 5 MB localStorage penuh — data otomatis disimpan aman di IndexedDB Browser!', 'info');
+                }
+            } else {
+                toast('Penyimpanan browser penuh (disarankan ekspor Backup JSON atau buka via localhost desktop).', 'error');
             }
-        } else if (typeof diskSyncRuntime === 'object' && diskSyncRuntime.storageMode === 'web-idb') {
-            if (!diskSyncRuntime.localQuotaExceeded) {
-                diskSyncRuntime.localQuotaExceeded = true;
-                toast('Kapasitas 5 MB localStorage penuh — data otomatis disimpan aman di IndexedDB Browser!', 'info');
-            }
-        } else {
-            toast('Penyimpanan browser penuh (disarankan ekspor Backup JSON atau buka via localhost desktop).', 'error');
         }
     }
     if (typeof scheduleDiskAutoSave === 'function') {
         scheduleDiskAutoSave(serialized);
     }
+}
+
+function flushStatePersistNow() {
+    if (_statePersistQueue.timer) {
+        clearTimeout(_statePersistQueue.timer);
+        _statePersistQueue.timer = null;
+    }
+    if (!_statePersistQueue.dirty) return '';
+    _statePersistQueue.dirty = false;
+    const serialized = serializeAppStateForStorage(appState);
+    _commitSerializedStateToLocal(serialized);
+    return serialized;
+}
+
+function _attachStatePersistLifecycleGuards() {
+    if (_statePersistQueue.listenersAttached || typeof window === 'undefined') return;
+    _statePersistQueue.listenersAttached = true;
+    const flushSafe = () => {
+        try { flushStatePersistNow(); } catch (e) {}
+    };
+    window.addEventListener('beforeunload', flushSafe);
+    window.addEventListener('pagehide', flushSafe);
+    if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushSafe();
+        });
+    }
+}
+
+function saveState(opts = null) {
+    _attachStatePersistLifecycleGuards();
+    appState._diskSavedAt = Date.now();
+    _statePersistQueue.dirty = true;
+    if (opts && opts.immediate === true) {
+        flushStatePersistNow();
+        refreshDashboardStats();
+        return;
+    }
+    if (_statePersistQueue.timer) clearTimeout(_statePersistQueue.timer);
+    _statePersistQueue.timer = setTimeout(() => {
+        _statePersistQueue.timer = null;
+        if (!_statePersistQueue.dirty) return;
+        _statePersistQueue.dirty = false;
+        const serialized = serializeAppStateForStorage(appState);
+        _commitSerializedStateToLocal(serialized);
+    }, _statePersistQueue.delayMs);
     refreshDashboardStats();
 }
 

@@ -106,13 +106,13 @@ function getPayModeConfig(modeOverride = null) {
             defaultProgram: '06.07.05.',
             defaultRekening: '5.1.02.02.01.0063',
             defaultBnuPrefix: 'BNU13',
-            defaultJabatan: 'OPERATOR / BENDAHARA',
+            defaultJabatan: 'GURU / TENDIK',
             defaultSatuan: 'Paket',
             defaultNama: 'NAMA PENERIMA KUOTA',
             defaultTarif: 100000,
             satuanOptions: ['Paket', 'Bulan', 'GB', 'Voucher'],
-            uraianPrefix: 'Pengisian / Penerimaan Pulsa & Kuota Internet Operator dan Bendahara',
-            docTitleDaftar: 'BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET (OPERATOR & BENDAHARA)',
+            uraianPrefix: 'Pengisian / Penerimaan Pulsa & Kuota Internet',
+            docTitleDaftar: 'BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET',
             docTitleRekap: 'REKAPITULASI BUKTI PENERIMAAN / PENGISIAN PULSA &amp; KUOTA INTERNET',
             docTitleRekapPlain: 'REKAPITULASI BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET',
             excelPrefix: 'Bukti_Kuota_Internet',
@@ -327,14 +327,14 @@ function applyHonorModeUI() {
             badge: badgeKuota,
             countEl: document.getElementById('badge-mode-kuota-count'),
             countText: `${kuotaCnt} Org`,
-            fullLabel: 'Pulsa & Kuota Internet (Opt/Bend)',
+            fullLabel: 'Pulsa & Kuota Internet',
             triggerCls: 'px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-cyan-800/20 transition',
             caretCls: 'fa-solid fa-chevron-down text-[10px] text-cyan-200 ml-0.5',
             rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer bg-cyan-50/90 text-cyan-700 font-bold',
             rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
             badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-600 text-white',
             iconColorCls: 'text-cyan-600',
-            hint: 'Menampilkan khusus Data Master Bukti Penerimaan / Pengisian Pulsa & Kuota Internet (Operator & Bendahara).'
+            hint: 'Menampilkan khusus Data Master Bukti Penerimaan / Pengisian Pulsa & Kuota Internet.'
         }
     };
 
@@ -368,7 +368,7 @@ function applyHonorModeUI() {
         tabDaftarLbl.textContent = isTukang ? 'Daftar Upah Tukang' : (isEkskul ? 'Daftar Honor Ekskul' : (isKuota ? 'Bukti Penerima Kuota' : 'Daftar Penerimaan Honor'));
     }
     if (ribbonTitle) {
-        ribbonTitle.textContent = isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet (Operator & Bendahara)' : 'Honorarium Guru & Tendik'));
+        ribbonTitle.textContent = isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet' : 'Honorarium Guru & Tendik'));
     }
 }
 
@@ -390,7 +390,7 @@ function switchHonorMode(mode) {
 }
 
 function switchHonorSheet(sheetName) {
-    const valid = ['master', 'daftar', 'kwitansi', 'jadwal', 'foto', 'rekap'];
+    const valid = ['master', 'daftar', 'jadwal', 'foto', 'rekap'];
     if (!valid.includes(sheetName)) sheetName = 'master';
     if ((sheetName === 'jadwal' || sheetName === 'foto') && appState.activeHonorMode !== 'ekskul') {
         appState.activeHonorMode = 'ekskul';
@@ -859,7 +859,7 @@ function addKuotaRecFromEmployee() {
     const jabUp = (emp.jabatan || '').toUpperCase();
     const roleLabel = jabUp.includes('BENDAHARA')
         ? 'BENDAHARA BOS'
-        : (jabUp.includes('OPERATOR') ? 'OPERATOR SEKOLAH' : (jabUp || 'OPERATOR / BENDAHARA'));
+        : (jabUp.includes('OPERATOR') ? 'OPERATOR SEKOLAH' : (jabUp || 'GURU / TENDIK'));
     appState.kuotaRecipients.push({
         id: `kta-${Date.now()}`,
         aktif: true,

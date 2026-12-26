@@ -40,7 +40,7 @@ function nextTransaction() {
 }
 
 function switchSpjSheet(sheetName) {
-    const valid = ['utama', 'kuitansi', 'nota', 'bast', 'shp', 'gambar', 'sp', 'modela2'];
+    const valid = ['utama', 'workplan', 'pembandingan', 'negosiasi', 'sp', 'pemeriksaan', 'bast'];
     if (!valid.includes(sheetName)) sheetName = 'utama';
     appState.activeSpjSheet = sheetName;
     saveState();
@@ -85,40 +85,42 @@ function renderTransactionsTable() {
     const monthTxs = getFilteredTransactions();
     const list = monthTxs.filter(tx => {
         const v = getVendor(tx.vendorId);
-        return !q || (tx.uraian || '').toLowerCase().includes(q) || (tx.noBukti || '').toLowerCase().includes(q) || (v.nama || '').toLowerCase().includes(q) || (tx.rekening || '').toLowerCase().includes(q);
+        return !q || (tx.uraian || '').toLowerCase().includes(q) || (tx.spesifikasiSiplah || '').toLowerCase().includes(q) || (tx.noBukti || '').toLowerCase().includes(q) || (v.nama || '').toLowerCase().includes(q) || (tx.rekening || '').toLowerCase().includes(q);
     });
-    document.getElementById('badge-tx-count').textContent = String(monthTxs.length);
+    const badgeEl = document.getElementById('badge-tx-count');
+    if (badgeEl) badgeEl.textContent = String(monthTxs.length);
     updateSpjHeaderAndFormula();
 
     const tbody = document.getElementById('spj-tx-tbody');
     if (!tbody) return;
     if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-400 italic">Belum ada transaksi SPJ pada bulan ini. Klik "+ Transaksi Baru" atau Import BKU ARKAS lalu klik "Kirim ke SPJ".</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-slate-400 italic">Belum ada data pengadaan SIPLah pada bulan ini. Klik "+ Transaksi Baru" atau Import BKU ARKAS lalu kirim ke modul ini.</td></tr>';
         return;
     }
     const cur = getActiveTransaction();
     tbody.innerHTML = list.map((tx, idx) => {
-        const tot = calcTxTotals(tx);
-        const v = getVendor(tx.vendorId);
+        const sm = typeof getSiplahTxMeta === 'function' ? getSiplahTxMeta(tx) : null;
+        const v = sm ? sm.v : getVendor(tx.vendorId);
+        const total = sm ? sm.totalPembayaran : calcTxTotals(tx).bruto;
         const isSel = Boolean(cur && cur.id === tx.id);
         return `
-        <tr onclick="selectTransactionById('${esc(tx.id)}')" class="cursor-pointer transition ${isSel ? 'bg-emerald-50/90' : 'bg-white hover:bg-blue-50/40'}">
+        <tr onclick="selectTransactionById('${esc(tx.id)}')" class="cursor-pointer transition ${isSel ? 'bg-blue-50/90' : 'bg-white hover:bg-slate-50'}">
             <td class="py-1.5 px-2 text-center">
-                <button type="button" onclick="event.stopPropagation(); selectTransactionById('${esc(tx.id)}')" class="w-full py-1 px-2 rounded font-bold cursor-pointer ${isSel ? 'bg-[#107c41] text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">#${idx + 1}</button>
+                <button type="button" onclick="event.stopPropagation(); selectTransactionById('${esc(tx.id)}')" class="w-full py-1 px-1.5 rounded font-bold cursor-pointer ${isSel ? 'bg-[#0d5da6] text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">${idx + 1}</button>
             </td>
-            <td class="py-1.5 px-2 text-center font-bold text-blue-700">${esc(tx.noBukti)}</td>
-            <td class="py-1.5 px-2 text-center whitespace-nowrap">
-                <div>${esc(tx.tanggal)}</div>
-                <div class="text-[10px] font-semibold text-emerald-700">${esc(formatMonthKeyLabel(getTxMonthKey(tx)))}</div>
+            <td class="py-1.5 px-2 text-center whitespace-nowrap font-semibold text-slate-600">${esc(sm ? sm.bulanOnly : formatMonthKeyLabel(getTxMonthKey(tx)))}</td>
+            <td class="py-1.5 px-2 text-center font-bold text-[#0d5da6] whitespace-nowrap">${esc(tx.noBukti || '-')}</td>
+            <td class="py-1.5 px-2 text-center whitespace-nowrap">${esc(fmtDateId(tx.tglPesanan || tx.tanggal))}</td>
+            <td class="py-1.5 px-2 text-center whitespace-nowrap font-semibold text-slate-700">${esc(sm ? sm.jumlahRingkas : '-')}</td>
+            <td class="py-1.5 px-2">${esc(sm ? sm.spesifikasi : tx.uraian)}</td>
+            <td class="py-1.5 px-2 text-right font-bold text-slate-900 whitespace-nowrap">${fmtRp(total)}</td>
+            <td class="py-1.5 px-2 text-center whitespace-nowrap"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${esc(v.jenisPenyedia || 'Perorangan')}</span></td>
+            <td class="py-1.5 px-2 font-semibold">
+                <div>${esc(v.nama)}</div>
+                ${v.linkSiplah ? `<a href="${esc(v.linkSiplah)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-[10px] text-blue-600 hover:underline truncate block max-w-[155px]">Link SIPLah ↗</a>` : ''}
             </td>
-            <td class="py-1.5 px-2 font-mono text-[11px] text-center">${esc(tx.rekening || '-')}</td>
-            <td class="py-1.5 px-2 font-semibold">${esc(v.nama)}</td>
-            <td class="py-1.5 px-2">${esc(tx.uraian)}</td>
-            <td class="py-1.5 px-2 text-right font-bold text-slate-900 whitespace-nowrap">${fmtRp(tot.bruto)}</td>
-            <td class="py-1.5 px-2 text-right font-semibold text-rose-600 whitespace-nowrap">${fmtRp(tot.pajak)}</td>
             <td class="py-1.5 px-2 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-                <button type="button" onclick="previewSingleTx('${esc(tx.id)}','kwitansi')" class="px-1.5 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-700 cursor-pointer mr-0.5" title="Cetak Kuitansi"><i class="fa-solid fa-receipt"></i></button>
-                <button type="button" onclick="previewSingleTx('${esc(tx.id)}','paket_lengkap')" class="px-1.5 py-1 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-700 cursor-pointer mr-0.5" title="Cetak Paket Lengkap (5 Dokumen)"><i class="fa-solid fa-print"></i></button>
+                <button type="button" onclick="previewSingleTx('${esc(tx.id)}','paket_siplah')" class="px-1.5 py-1 rounded bg-blue-100 hover:bg-blue-200 text-[#0d5da6] cursor-pointer mr-0.5" title="Cetak Paket Lengkap SIPLah (6 Dokumen)"><i class="fa-solid fa-print"></i></button>
                 <button type="button" onclick="deleteTx('${esc(tx.id)}')" class="px-1.5 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button>
             </td>
         </tr>`;
@@ -179,21 +181,25 @@ function syncActiveTxDates(mode) {
     const baseIso = tx.tglBast || tx.tglKwitansi || tx.tanggal || new Date().toISOString().slice(0, 10);
     if (mode === 'same') {
         tx.tglPesanan = baseIso;
+        tx.tglBatasSerah = baseIso;
+        tx.tglPemeriksaan = baseIso;
         tx.tglBast = baseIso;
         tx.tglKwitansi = baseIso;
         tx.tanggal = baseIso;
         tx.bulanKey = getMonthKeyFromIso(baseIso);
-        toast('Semua tanggal SP, BAST/SHP & Kuitansi disamakan.', 'success');
+        toast('Semua tanggal SIPLah (Pesanan, Batas Serah, Pemeriksaan & BAST) disamakan.', 'success');
     } else {
         const dt = parseIsoDateLocal(baseIso) || new Date();
         dt.setDate(dt.getDate() - 1);
         const prevIso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
         tx.tglPesanan = prevIso;
+        tx.tglBatasSerah = baseIso;
+        tx.tglPemeriksaan = baseIso;
         tx.tglBast = baseIso;
         tx.tglKwitansi = baseIso;
         tx.tanggal = baseIso;
         tx.bulanKey = getMonthKeyFromIso(baseIso);
-        toast(`Tanggal Pesanan diatur H-1 (${fmtDateId(prevIso)}) sebelum Terima/Bayar.`, 'success');
+        toast(`Tanggal Pesanan diatur H-1 (${fmtDateId(prevIso)}) sebelum Pemeriksaan & BAST.`, 'success');
     }
     saveState();
     renderAllMonthBars();
@@ -283,6 +289,7 @@ function renderActiveTxToMainSheet() {
     const sc = appState.school;
     const bend = getBendaharaForPrint();
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v || '-'; };
+    setTxt('du-lbl-tahun', sc.tahun || '2026');
     setTxt('du-lbl-kepsek', sc.kepsekNama);
     setTxt('du-lbl-kepsek-nip', fmtNip(sc.kepsekNip));
     setTxt('du-lbl-sekolah', sc.sekolah);
@@ -305,47 +312,89 @@ function renderActiveTxToMainSheet() {
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
     setTxt('du-active-bnu-badge', tx.noBukti || 'BNU');
 
+    // Dropdown kategori barang/jasa SIPLah
+    const katSel = document.getElementById('du-kategori-siplah');
+    if (katSel && typeof SIPLAH_KATEGORI_LIST !== 'undefined') {
+        katSel.innerHTML = SIPLAH_KATEGORI_LIST.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+        katSel.value = SIPLAH_KATEGORI_LIST.includes(tx.kategoriSiplah) ? tx.kategoriSiplah : SIPLAH_KATEGORI_LIST[0];
+    }
+
     const vSel = document.getElementById('du-vendor-select');
     if (vSel) {
         vSel.innerHTML = appState.vendors.map(v => `<option value="${esc(v.id)}" ${v.id === tx.vendorId ? 'selected' : ''}>${esc(v.nama)}</option>`).join('');
     }
-    const v = getVendor(tx.vendorId);
+    const v = typeof getSiplahVendorInfo === 'function' ? getSiplahVendorInfo(tx) : getVendor(tx.vendorId);
+    setVal('du-v-jenis', v.jenisPenyedia || 'Perorangan');
     setVal('du-v-nama', v.nama === '-' ? '' : v.nama);
     setVal('du-v-pimpinan', v.pimpinan === '-' ? '' : v.pimpinan);
     setVal('du-v-jabatan', v.jabatan || 'Direktur');
+    setVal('du-v-link-siplah', v.linkSiplah || '');
     setVal('du-v-alamat', v.alamat === '-' ? '' : v.alamat);
     setVal('du-v-alamat-surat', v.alamatSurat || sc.kecamatan || '');
-    setVal('du-v-telp', v.telp || '');
+    setVal('du-v-telp', v.telp === '-' ? '' : (v.telp || ''));
     setVal('du-v-npwp', v.npwp === '-' ? '' : v.npwp);
 
     const tInfo = getBosTahapFromIso(tx.tglPesanan || tx.tanggal);
-    const noShpVal = tx.noShp || (tx.noBast ? tx.noBast.replace(/BAST/i, 'SHP') : '');
+    const noPemVal = tx.noPemeriksaan || tx.noShp || (tx.noBast ? tx.noBast.replace(/BAST/i, 'SHP') : '');
     setVal('du-no-urut', tx.noUrut || String(appState.activeTxIndex + 1));
     setVal('du-kode-kat', tx.kodeKategori || 'operasional');
     setVal('du-bos-tahap', tx.kodeTahap || tInfo.kode);
-    setVal('du-lama', tx.lamaPengerjaan || '1 Hari');
     setVal('du-tgl-pesanan', tx.tglPesanan || tx.tanggal);
+    setVal('du-tgl-batas-serah', tx.tglBatasSerah || tx.tglBast || tx.tanggal);
+    setVal('du-tgl-pemeriksaan', tx.tglPemeriksaan || tx.tglBast || tx.tanggal);
     setVal('du-tgl-bast', tx.tglBast || tx.tanggal);
-    setVal('du-tgl-kwitansi', tx.tglKwitansi || tx.tanggal);
+    setVal('du-waktu-serah', tx.waktuSerahTerima || '');
     setVal('du-no-pesanan', tx.noPesanan || '');
+    setVal('du-no-pemeriksaan', noPemVal);
     setVal('du-no-bast', tx.noBast || '');
-    setVal('du-no-shp', noShpVal);
-    setTxt('du-ringkasan-nomor', `SP: ${tx.noPesanan || '-'}  •  BAST: ${tx.noBast || '-'}  •  SHP: ${noShpVal || '-'}`);
+    setTxt('du-ringkasan-nomor', `SP: ${tx.noPesanan || '-'}  •  Pemeriksaan: ${noPemVal || '-'}  •  BAST: ${tx.noBast || '-'}`);
 
     setVal('du-nobukti', tx.noBukti || '');
+    setVal('du-jumlah-ringkas', tx.jumlahRingkas || '');
+    setVal('du-spesifikasi-siplah', tx.spesifikasiSiplah || '');
     setVal('du-jenis', tx.jenis || 'Belanja Barang');
     setVal('du-rekening', tx.rekening || '');
-    setTxt('du-rekening-nama', getArkasRekeningName(tx.rekening) || 'Kode rekening belum ada di kamus (tetap dapat dicetak)');
-    setVal('du-program', tx.program || '08.04.13.');
-    setVal('du-tahap-label', tx.tahapLabel || tInfo.label);
+    setTxt('du-rekening-nama', getArkasRekeningName(tx.rekening) || 'Kode rekening belum ada di kamus');
     setVal('du-uraian', tx.uraian || '');
-    setVal('du-sumber', tx.sumberDana || sc.sumberDana || 'Bantuan Operasional Sekolah (BOS)');
-    setVal('du-uraian-kwitansi', tx.uraianKwitansi || buildAutoSpjNarrative(tx));
+    setVal('du-ppn-nominal', Number(tx.ppnNominal) || 0);
     setVal('du-biaya-kirim', Number(tx.biayaKirim) || 0);
+    setVal('du-asuransi-nominal', Number(tx.asuransiNominal) || 0);
+    setVal('du-hasil-negosiasi', tx.hasilNegosiasi || '');
+    setVal('du-ket-negosiasi', tx.keteranganNegosiasi || '');
+    setVal('du-catatan-pembandingan', tx.catatanPembandingan || '');
+
+    const pb = tx.pembandingan && typeof tx.pembandingan === 'object' ? tx.pembandingan : { p1: {}, p2: {} };
+    const smMeta = typeof getSiplahTxMeta === 'function' ? getSiplahTxMeta(tx) : null;
+    const vendorPickOpts = '<option value="">-- Pilih dari Penyedia SIPLah --</option>' +
+        (appState.vendors || []).map(vn => `<option value="${esc(vn.id)}">${esc(vn.nama)}</option>`).join('');
+    ['p1', 'p2'].forEach(side => {
+        const d = pb[side] || {};
+        const eff = smMeta ? smMeta[side] : d;
+        const pickEl = document.getElementById(`du-pb-${side}-vendor-pick`);
+        if (pickEl) {
+            pickEl.innerHTML = vendorPickOpts;
+            const matchedV = (appState.vendors || []).find(vn => String(vn.nama || '').trim().toLowerCase() === String(eff.penyedia || '').trim().toLowerCase());
+            pickEl.value = matchedV ? matchedV.id : '';
+        }
+        setVal(`du-pb-${side}-penyedia`, eff.penyedia || '');
+        setVal(`du-pb-${side}-produk`, d.produk || '');
+        setVal(`du-pb-${side}-harga`, d.harga ? d.harga : '');
+        setVal(`du-pb-${side}-spesifikasi`, d.spesifikasi || '');
+        setVal(`du-pb-${side}-estimasi`, d.estimasi || '');
+        setVal(`du-pb-${side}-alamat`, d.alamat || '');
+        const hasImg = Boolean(d.gambar);
+        document.getElementById(`btn-del-pb-${side}-img`)?.classList.toggle('hidden', !hasImg);
+        document.getElementById(`sheet-del-pb-${side}-img`)?.classList.toggle('hidden', !hasImg);
+        const prev = document.getElementById(`du-pb-${side}-prev`);
+        if (prev) {
+            prev.innerHTML = hasImg
+                ? `<img src="${d.gambar}" alt="${side}" class="max-h-full max-w-full object-contain"><button type="button" onclick="removeSiplahCompareImg('${side}')" title="Hapus Foto" class="absolute top-1 right-1 w-5 h-5 rounded bg-rose-600/90 hover:bg-rose-700 text-white text-[9px] flex items-center justify-center cursor-pointer"><i class="fa-solid fa-xmark"></i></button>`
+                : 'Belum ada foto';
+        }
+    });
 
     const cbG = document.getElementById('du-cetak-gambar');
     if (cbG) cbG.checked = tx.cetakLampiranGambar !== false;
-    setVal('du-photo-layout', String(tx.photoLayout || '2'));
 
     renderActiveTxItemsTable();
     renderActiveTxPhotosList();
@@ -388,9 +437,9 @@ function updateActiveTxField(field, val) {
         const badge = document.getElementById('du-active-bnu-badge');
         if (badge) badge.textContent = val || 'BNU';
     }
-    if (field === 'noPesanan' || field === 'noBast' || field === 'noShp') {
+    if (field === 'noPesanan' || field === 'noBast' || field === 'noShp' || field === 'noPemeriksaan') {
         const rnEl = document.getElementById('du-ringkasan-nomor');
-        if (rnEl) rnEl.textContent = `SP: ${tx.noPesanan || '-'}  •  BAST: ${tx.noBast || '-'}  •  SHP: ${tx.noShp || '-'}`;
+        if (rnEl) rnEl.textContent = `SP: ${tx.noPesanan || '-'}  •  Pemeriksaan: ${tx.noPemeriksaan || tx.noShp || '-'}  •  BAST: ${tx.noBast || '-'}`;
     }
 
     saveState();
@@ -452,18 +501,90 @@ function autoComposeActiveTxNarrative() {
     toast('Kalimat Untuk Pembayaran Kuitansi disusun dari kamus Rekening ARKAS!', 'success');
 }
 
+function pickSiplahCompareVendor(side, vendorId) {
+    const tx = getActiveTransaction();
+    if (!tx || !vendorId) return;
+    const vn = (appState.vendors || []).find(x => x.id === vendorId);
+    if (!vn) return;
+    if (!tx.pembandingan || typeof tx.pembandingan !== 'object') tx.pembandingan = { p1: {}, p2: {} };
+    if (!tx.pembandingan[side] || typeof tx.pembandingan[side] !== 'object') tx.pembandingan[side] = {};
+    tx.pembandingan[side].penyedia = vn.nama || '';
+    if (vn.alamat && vn.alamat !== '-') tx.pembandingan[side].alamat = vn.alamat;
+    saveState();
+    renderActiveTxToMainSheet();
+    renderSpjActivePrintSheets();
+}
+
+function updateSiplahCompareField(side, prop, val) {
+    const tx = getActiveTransaction();
+    if (!tx) return;
+    if (!tx.pembandingan || typeof tx.pembandingan !== 'object') tx.pembandingan = { p1: {}, p2: {} };
+    if (!tx.pembandingan[side] || typeof tx.pembandingan[side] !== 'object') tx.pembandingan[side] = {};
+    tx.pembandingan[side][prop] = prop === 'harga' ? (parseFloat(val) || 0) : val;
+    saveState();
+    renderSpjActivePrintSheets();
+}
+
+function removeSiplahCompareImg(side) {
+    const tx = getActiveTransaction();
+    if (!tx || !tx.pembandingan?.[side]) return;
+    tx.pembandingan[side].gambar = '';
+    saveState();
+    renderActiveTxToMainSheet();
+    renderSpjActivePrintSheets();
+    toast(`Foto ${side === 'p1' ? 'Produk I' : 'Produk II'} dihapus.`, 'info');
+}
+
+function handleSiplahCompareImgUpload(side, inp) {
+    const tx = getActiveTransaction();
+    const f = inp?.files?.[0];
+    if (!tx || !f) return;
+    if (!tx.pembandingan || typeof tx.pembandingan !== 'object') tx.pembandingan = { p1: {}, p2: {} };
+    if (!tx.pembandingan[side] || typeof tx.pembandingan[side] !== 'object') tx.pembandingan[side] = {};
+    const reader = new FileReader();
+    reader.onload = ev => {
+        const done = (finalUrl) => {
+            tx.pembandingan[side].gambar = finalUrl;
+            saveState();
+            renderActiveTxToMainSheet();
+            renderSpjActivePrintSheets();
+            toast(`Gambar ${side === 'p1' ? 'Produk I' : 'Produk II'} terpasang!`, 'success');
+        };
+        if (typeof compressTxPhotoDataUrl === 'function') compressTxPhotoDataUrl(ev.target.result, done);
+        else done(ev.target.result);
+    };
+    reader.readAsDataURL(f);
+    inp.value = '';
+}
+
 function renderActiveTxItemsTable() {
     const tx = getActiveTransaction();
     const tbody = document.getElementById('du-items-tbody');
     if (!tx || !tbody) return;
     tbody.innerHTML = (tx.items || []).map((it, idx) => {
         const jml = Math.round((Number(it.vol) || 0) * (Number(it.harga) || 0));
+        const hTawar = it.hargaPenawaran !== undefined && it.hargaPenawaran !== '' ? it.hargaPenawaran : (it.harga || 0);
+        const spekSt = it.spesifikasiStatus || 'Sesuai';
+        const kondSt = it.kondisiStatus || 'Baik';
         return `
         <tr class="bg-white">
             <td class="p-1 text-center font-semibold text-slate-500">${idx + 1}</td>
-            <td class="p-0"><input type="text" value="${esc(it.nama)}" oninput="updateActiveTxItem(${idx},'nama',this.value)" class="excel-cell-input font-medium"></td>
+            <td class="p-0">
+                <input type="text" value="${esc(it.nama)}" oninput="updateActiveTxItem(${idx},'nama',this.value)" class="excel-cell-input font-medium">
+                <div class="flex flex-wrap items-center gap-1 px-1.5 pb-1 text-[10px]">
+                    <select onchange="updateActiveTxItem(${idx},'spesifikasiStatus',this.value)" class="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-slate-600">
+                        <option value="Sesuai" ${spekSt === 'Sesuai' ? 'selected' : ''}>Spek: Sesuai</option>
+                        <option value="Belum Sesuai" ${spekSt === 'Belum Sesuai' ? 'selected' : ''}>Spek: Belum</option>
+                    </select>
+                    <select onchange="updateActiveTxItem(${idx},'kondisiStatus',this.value)" class="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-slate-600">
+                        <option value="Baik" ${kondSt === 'Baik' ? 'selected' : ''}>Kondisi: Baik</option>
+                        <option value="Rusak" ${kondSt === 'Rusak' ? 'selected' : ''}>Kondisi: Rusak</option>
+                    </select>
+                </div>
+            </td>
             <td class="p-0"><input type="number" min="0" step="0.5" value="${esc(it.vol)}" oninput="updateActiveTxItem(${idx},'vol',parseFloat(this.value)||0)" class="excel-cell-input text-center font-bold"></td>
             <td class="p-0"><input type="text" value="${esc(it.satuan)}" oninput="updateActiveTxItem(${idx},'satuan',this.value)" class="excel-cell-input text-center"></td>
+            <td class="p-0"><input type="number" min="0" value="${esc(hTawar)}" oninput="updateActiveTxItem(${idx},'hargaPenawaran',parseFloat(this.value)||0)" class="excel-cell-input text-right text-slate-500"></td>
             <td class="p-0"><input type="number" min="0" value="${esc(it.harga)}" oninput="updateActiveTxItem(${idx},'harga',parseFloat(this.value)||0)" class="excel-cell-input text-right font-semibold"></td>
             <td id="du-it-jml-${idx}" class="px-2 py-1 text-right font-mono font-bold whitespace-nowrap">${fmtRp(jml, false)}</td>
             <td class="p-1 text-center"><button type="button" onclick="deleteActiveTxItem(${idx})" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
@@ -625,10 +746,10 @@ function updateActiveTxItemSummary() {
     const tx = getActiveTransaction();
     if (!tx) return;
     const tot = calcTxTotals(tx);
-    const totalWithShip = tot.bruto + (Number(tx.biayaKirim) || 0);
+    const totalPay = tot.bruto + (Number(tx.ppnNominal) || 0) + (Number(tx.biayaKirim) || 0) + (Number(tx.asuransiNominal) || 0);
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setT('du-items-total', fmtRp(tot.bruto));
-    setT('du-items-terbilang', terbilangRp(totalWithShip));
+    setT('du-items-total', fmtRp(totalPay));
+    setT('du-items-terbilang', terbilangRp(totalPay));
     setT('du-sum-pajak', fmtRp(tot.pajak));
     setT('du-sum-netto', fmtRp(tot.netto));
     updateSpjHeaderAndFormula();
@@ -637,57 +758,82 @@ function updateActiveTxItemSummary() {
 function renderSpjActivePrintSheets() {
     const tx = getActiveTransaction();
     const map = {
-        'render-spj-kuitansi-single': buildKwitansiDoc,
-        'render-spj-nota-single': buildInvoiceDoc,
-        'render-spj-bast-single': buildBastDoc,
-        'render-spj-shp-single': buildShpDoc,
-        'render-spj-gambar-single': buildLampiranGambarDoc,
-        'render-spj-sp-single': buildNotaPesananDoc,
-        'render-spj-modela2-single': buildModelA2Doc
+        'render-spj-workplan-single': typeof buildSiplahWorkplanDoc === 'function' ? buildSiplahWorkplanDoc : null,
+        'render-spj-pembandingan-single': typeof buildSiplahPembandinganDoc === 'function' ? buildSiplahPembandinganDoc : null,
+        'render-spj-negosiasi-single': typeof buildSiplahNegosiasiDoc === 'function' ? buildSiplahNegosiasiDoc : null,
+        'render-spj-sp-single': typeof buildSiplahSuratPesananDoc === 'function' ? buildSiplahSuratPesananDoc : buildNotaPesananDoc,
+        'render-spj-pemeriksaan-single': typeof buildSiplahPemeriksaanDoc === 'function' ? buildSiplahPemeriksaanDoc : buildShpDoc,
+        'render-spj-bast-single': typeof buildSiplahBastDoc === 'function' ? buildSiplahBastDoc : buildBastDoc
     };
     Object.entries(map).forEach(([id, fn]) => {
         const el = document.getElementById(id);
-        if (el) el.innerHTML = tx ? fn(tx, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada transaksi SPJ.</div>';
+        if (el && fn) el.innerHTML = tx ? fn(tx, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data pengadaan SIPLah.</div>';
     });
+    document.getElementById('sheet-del-pb-p1-img')?.classList.toggle('hidden', !tx?.pembandingan?.p1?.gambar);
+    document.getElementById('sheet-del-pb-p2-img')?.classList.toggle('hidden', !tx?.pembandingan?.p2?.gambar);
 }
 
 function printCurrentSpjSheet() {
     const tx = getActiveTransaction();
-    if (!tx) { toast('Belum ada transaksi SPJ.', 'error'); return; }
-    if (appState.activeSpjSheet === 'utama') switchSpjSheet('kuitansi');
+    if (!tx) { toast('Belum ada transaksi SIPLah.', 'error'); return; }
+    if (appState.activeSpjSheet === 'utama') switchSpjSheet('workplan');
     const s = appState.activeSpjSheet;
     const map = {
-        kuitansi: [buildKwitansiDoc, 'Kuitansi BOSP'],
-        nota: [buildInvoiceDoc, 'Nota Rekanan'],
-        bast: [buildBastDoc, 'BAST'],
-        shp: [buildShpDoc, 'Surat Hasil Pemeriksaan'],
-        gambar: [buildLampiranGambarDoc, 'Lampiran Gambar SHP'],
-        sp: [buildNotaPesananDoc, 'Surat Pesanan (SP)'],
-        modela2: [buildModelA2Doc, 'Model A2']
+        workplan: [buildSiplahWorkplanDoc, 'Workplan (Perencanaan)'],
+        pembandingan: [buildSiplahPembandinganDoc, 'Hasil Pembandingan'],
+        negosiasi: [buildSiplahNegosiasiDoc, 'Hasil Negosiasi'],
+        sp: [buildSiplahSuratPesananDoc, 'Surat Pesanan SIPLah'],
+        pemeriksaan: [buildSiplahPemeriksaanDoc, 'Surat Hasil Pemeriksaan'],
+        bast: [buildSiplahBastDoc, 'BAST + Lampiran Gambar']
     };
-    const [fn, label] = map[s] || map.kuitansi;
+    const [fn, label] = map[s] || map.workplan;
     executePrintDirect(fn(tx), 'portrait', `${label} - ${tx.noBukti}`);
 }
 
 function printActiveTxPaket5() {
     const tx = getActiveTransaction();
-    if (!tx) { toast('Belum ada transaksi SPJ.', 'error'); return; }
-    previewSingleTx(tx.id, 'paket_lengkap');
+    if (!tx) { toast('Belum ada transaksi SIPLah.', 'error'); return; }
+    previewSingleTx(tx.id, 'paket_siplah');
 }
 
-function previewSingleTx(txId, docType = 'paket_lengkap') {
+function previewSingleTx(txId, docType = 'paket_siplah') {
     const tx = appState.transactions.find(t => t.id === txId);
     if (!tx) return;
     let html = '';
     let label = '';
-    if (docType === 'paket_lengkap') {
-        html = buildNotaPesananDoc(tx) + buildBastDoc(tx) + buildShpDoc(tx) + (tx.cetakLampiranGambar !== false ? buildLampiranGambarDoc(tx) : '') + buildInvoiceDoc(tx) + buildKwitansiDoc(tx);
-        label = `Paket Lengkap SPJ (SP, BAST, SHP${tx.cetakLampiranGambar !== false ? ' + Gambar' : ''}, Nota, Kuitansi) - ${tx.noBukti} (${appState.paperSize} Portrait)`;
+    if (docType === 'paket_siplah' || docType === 'paket_lengkap') {
+        html = buildSiplahWorkplanDoc(tx) +
+            buildSiplahPembandinganDoc(tx) +
+            buildSiplahNegosiasiDoc(tx) +
+            buildSiplahSuratPesananDoc(tx) +
+            buildSiplahPemeriksaanDoc(tx) +
+            buildSiplahBastDoc(tx);
+        label = `Paket Lengkap Data Pendukung SIPLah (6 Dokumen) - ${tx.noBukti} (${appState.paperSize} Portrait)`;
     } else {
-        const map = { kwitansi: buildKwitansiDoc, modela2: buildModelA2Doc, nota: buildNotaPesananDoc, bast: buildBastDoc, shp: buildShpDoc, gambar: buildLampiranGambarDoc, invoice: buildInvoiceDoc };
-        const names = { kwitansi: 'Kuitansi BOSP', modela2: 'Model A2', nota: 'Surat Pesanan (SP)', bast: 'BAST', shp: 'SHP', gambar: 'Lampiran Gambar (Setelah SHP)', invoice: 'Nota Rekanan' };
-        html = (map[docType] || buildKwitansiDoc)(tx);
-        label = `${names[docType] || 'Dokumen'} - ${tx.noBukti} (${appState.paperSize} Portrait)`;
+        const map = {
+            workplan: buildSiplahWorkplanDoc,
+            pembandingan: buildSiplahPembandinganDoc,
+            negosiasi: buildSiplahNegosiasiDoc,
+            sp_siplah: buildSiplahSuratPesananDoc,
+            pemeriksaan: buildSiplahPemeriksaanDoc,
+            bast_siplah: buildSiplahBastDoc,
+            kwitansi: buildKwitansiDoc,
+            modela2: buildModelA2Doc,
+            nota: buildNotaPesananDoc,
+            bast: buildBastDoc,
+            shp: buildShpDoc,
+            gambar: buildLampiranGambarDoc,
+            invoice: buildInvoiceDoc
+        };
+        const names = {
+            workplan: 'Workplan (Perencanaan)', pembandingan: 'Hasil Pembandingan',
+            negosiasi: 'Hasil Negosiasi', sp_siplah: 'Surat Pesanan SIPLah',
+            pemeriksaan: 'Surat Hasil Pemeriksaan', bast_siplah: 'BAST + Lampiran Gambar',
+            kwitansi: 'Kuitansi BOSP', modela2: 'Model A2', nota: 'Surat Pesanan (Lama)',
+            bast: 'BAST (Lama)', shp: 'SHP (Lama)', gambar: 'Lampiran Gambar', invoice: 'Nota Rekanan'
+        };
+        html = (map[docType] || buildSiplahWorkplanDoc)(tx);
+        label = `${names[docType] || 'Dokumen SIPLah'} - ${tx.noBukti} (${appState.paperSize} Portrait)`;
     }
     showUniversalPreview(html, 'portrait', label);
 }

@@ -497,7 +497,6 @@
         <div class="flex items-center gap-1.5"><span class="font-semibold">Sampai Periode #:</span><select id="hbatch-to" onchange="refreshHonorBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
         <div class="flex flex-wrap items-center gap-3 ml-auto">
             <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="hbatch-inc-daftar" checked onchange="refreshHonorBatchPreview()" class="accent-[#107c41]"><span>Daftar / Bukti Penerimaan (Landscape)</span></label>
-            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="hbatch-inc-kwitansi" checked onchange="refreshHonorBatchPreview()" class="accent-[#107c41]"><span>Kwitansi (Portrait)</span></label>
             <span id="hbatch-ekskul-opts" class="hidden inline-flex flex-wrap items-center gap-3">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-800"><input type="checkbox" id="hbatch-inc-jadwal" checked onchange="refreshHonorBatchPreview()" class="accent-indigo-600"><span>Jadwal Kehadiran Ekskul (Landscape)</span></label>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-pink-800"><input type="checkbox" id="hbatch-inc-foto" checked onchange="refreshHonorBatchPreview()" class="accent-pink-600"><span>Foto Kegiatan Ekskul (Portrait)</span></label>
@@ -609,6 +608,16 @@
             <div class="grid grid-cols-2 gap-2">
                 <div><label class="block font-semibold text-slate-600 mb-1">No. HP / Telepon</label><input type="text" id="v-telp" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
                 <div><label class="block font-semibold text-slate-600 mb-1">NPWP Penyedia</label><input type="text" id="v-npwp" class="w-full rounded-xl border border-slate-300 p-2 outline-none"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block font-semibold text-slate-600 mb-1">Jenis Penyedia (SIPLah)</label>
+                    <select id="v-jenis-penyedia" class="w-full rounded-xl border border-slate-300 p-2 bg-white outline-none">
+                        <option value="Perorangan">Perorangan</option>
+                        <option value="Badan Usaha">Badan Usaha</option>
+                    </select>
+                </div>
+                <div><label class="block font-semibold text-slate-600 mb-1">Link Toko SIPLah</label><input type="url" id="v-link-siplah" class="w-full rounded-xl border border-slate-300 p-2 outline-none" placeholder="https://siplah..."></div>
             </div>
         </div>
         <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex justify-end gap-2">

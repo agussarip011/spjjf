@@ -11,8 +11,21 @@ function buildHonorDaftarDocHtml(per, extraClass = '', modeOverride = null) {
     const tglDok = per?.tanggal || per?.tanggalLunas || '';
     const tglLunas = per?.tanggalLunas || per?.tanggal || '';
 
+    const isKuota = modeCfg.mode === 'kuota';
+
     const rows = activeRecs.map((r, i) => {
-        const no = i + 1, odd = no % 2 === 1, c = calcHonorRecipient(r);
+        const no = i + 1, odd = no % 2 === 1;
+        if (isKuota) {
+            return `<tr>
+                <td class="text-center">${no}</td>
+                <td class="bold" style="padding:4px 6px;">${esc(r.nama)}</td>
+                <td class="text-center" style="padding:4px 5px; overflow-wrap:anywhere;">${esc(r.nuptk || '-')}</td>
+                <td class="text-center" style="padding:4px 5px; overflow-wrap:anywhere;">${esc(r.jabatan)}</td>
+                <td class="ttd-l"><div style="height:${cfg.rowH || 36}px;">${odd ? no + '.' : ''}</div></td>
+                <td class="ttd-r"><div style="height:${cfg.rowH || 36}px;">${!odd ? no + '.' : ''}</div></td>
+            </tr>`;
+        }
+        const c = calcHonorRecipient(r);
         return `<tr>
             <td class="text-center">${no}</td>
             <td class="bold" style="padding:4px 4px;">${esc(r.nama)}</td>
@@ -28,6 +41,39 @@ function buildHonorDaftarDocHtml(per, extraClass = '', modeOverride = null) {
             <td class="ttd-r"><div style="height:${cfg.rowH || 36}px;">${!odd ? no + '.' : ''}</div></td>
         </tr>`;
     }).join('');
+
+    const tableHtml = isKuota
+        ? `<table class="tbl fixed-tbl" style="font-size:${cfg.font || 9}pt;">
+                <colgroup>
+                    <col style="width:5%;">
+                    <col style="width:27%;">
+                    <col style="width:21%;">
+                    <col style="width:21%;">
+                    <col style="width:13%;">
+                    <col style="width:13%;">
+                </colgroup>
+                <thead><tr><th>No</th><th>${esc(modeCfg.colNama)}</th><th>${esc(modeCfg.colId)}</th><th>${esc(modeCfg.colJabatan)}</th><th colspan="2">Tanda Tangan</th></tr></thead>
+                <tbody>${rows || '<tr><td colspan="6" class="text-center italic">Belum ada penerima pulsa / kuota internet aktif.</td></tr>'}</tbody>
+            </table>`
+        : `<table class="tbl fixed-tbl" style="font-size:${cfg.font || 9}pt;">
+                <colgroup>
+                    <col style="width:3%;">
+                    <col style="width:14%;">
+                    <col style="width:14%;">
+                    <col style="width:14.5%;">
+                    <col style="width:4.5%;">
+                    <col style="width:6.5%;">
+                    <col style="width:7.5%;">
+                    <col style="width:7.5%;">
+                    <col style="width:6%;">
+                    <col style="width:8.5%;">
+                    <col style="width:7%;">
+                    <col style="width:7%;">
+                </colgroup>
+                <thead><tr><th>No</th><th>${esc(modeCfg.colNama)}</th><th>${esc(modeCfg.colId)}</th><th>${esc(modeCfg.colJabatan)}</th><th>${esc(modeCfg.colVol)}</th><th>Sat</th><th>${esc(modeCfg.colTarif)}</th><th>Bruto (Rp)</th><th>PPh 21</th><th>Diterima (Rp)</th><th colspan="2">Tanda Tangan</th></tr></thead>
+                <tbody>${rows || `<tr><td colspan="12" class="text-center italic">Belum ada penerima ${modeCfg.mode === 'tukang' ? 'upah tukang' : (modeCfg.mode === 'ekskul' ? 'honor pembina ekskul' : 'honorarium')} aktif.</td></tr>`}<tr style="background:#f8fafc;"><td colspan="7" class="text-center bold">JUMLAH</td><td class="text-right bold">${fmtRp(totals.bruto, false)}</td><td class="text-right bold">${fmtRp(totals.pajak, false)}</td><td class="text-right bold">${fmtRp(totals.netto, false)}</td><td colspan="2"></td></tr></tbody>
+            </table>
+            <div class="terbilang-box">Terbilang: ${esc(terbilangRp(totals.netto))}</div>`;
 
     return `
     <div class="doc-page is-landscape ${extraClass}" style="font-size:${cfg.font || 9}pt;">
@@ -47,25 +93,7 @@ function buildHonorDaftarDocHtml(per, extraClass = '', modeOverride = null) {
                     <tr><td>Sumber Dana</td><td>: ${esc(sc.sumberDana)}</td></tr>
                 </table>
             </div>
-            <table class="tbl fixed-tbl" style="font-size:${cfg.font || 9}pt;">
-                <colgroup>
-                    <col style="width:3%;">
-                    <col style="width:14%;">
-                    <col style="width:14%;">
-                    <col style="width:14.5%;">
-                    <col style="width:4.5%;">
-                    <col style="width:6.5%;">
-                    <col style="width:7.5%;">
-                    <col style="width:7.5%;">
-                    <col style="width:6%;">
-                    <col style="width:8.5%;">
-                    <col style="width:7%;">
-                    <col style="width:7%;">
-                </colgroup>
-                <thead><tr><th>No</th><th>${esc(modeCfg.colNama)}</th><th>${esc(modeCfg.colId)}</th><th>${esc(modeCfg.colJabatan)}</th><th>${esc(modeCfg.colVol)}</th><th>Sat</th><th>${esc(modeCfg.colTarif)}</th><th>Bruto (Rp)</th><th>PPh 21</th><th>Diterima (Rp)</th><th colspan="2">Tanda Tangan</th></tr></thead>
-                <tbody>${rows || `<tr><td colspan="12" class="text-center italic">Belum ada penerima ${modeCfg.mode === 'tukang' ? 'upah tukang' : (modeCfg.mode === 'ekskul' ? 'honor pembina ekskul' : (modeCfg.mode === 'kuota' ? 'pulsa / kuota internet' : 'honorarium'))} aktif.</td></tr>`}<tr style="background:#f8fafc;"><td colspan="7" class="text-center bold">JUMLAH</td><td class="text-right bold">${fmtRp(totals.bruto, false)}</td><td class="text-right bold">${fmtRp(totals.pajak, false)}</td><td class="text-right bold">${fmtRp(totals.netto, false)}</td><td colspan="2"></td></tr></tbody>
-            </table>
-            <div class="terbilang-box">Terbilang: ${esc(terbilangRp(totals.netto))}</div>
+            ${tableHtml}
             <div class="sig-grid-2" style="font-size:${cfg.font || 9}pt;">
                 <div>
                     <div>&nbsp;</div>

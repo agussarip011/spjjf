@@ -443,7 +443,7 @@ function toggleHonorLayoutPanel(key) {
 
 function syncHonorLayoutSliders() {
     const lh = appState.layout?.honor || getDefaultLayout().honor;
-    const prefixMap = { daftar: 'hdaf', kwitansi: 'hkw', rekap: 'hrek' };
+    const prefixMap = { daftar: 'hdaf', rekap: 'hrek' };
     Object.keys(prefixMap).forEach(key => {
         const panel = document.getElementById('honor-layout-panel-' + key);
         const cfg = lh[key];
@@ -462,7 +462,7 @@ function updateHonorLayoutSetting(key, prop, val) {
     if (!appState.layout) appState.layout = getDefaultLayout();
     appState.layout.honor[key][prop] = parseFloat(val);
     saveState();
-    const prefixMap = { daftar: 'hdaf', kwitansi: 'hkw', rekap: 'hrek' };
+    const prefixMap = { daftar: 'hdaf', rekap: 'hrek' };
     const lbl = document.getElementById(`lbl-${prefixMap[key]}-${prop}`);
     const unit = prop === 'font' ? 'pt' : (prop === 'rowH' ? 'px' : '%');
     if (lbl) lbl.textContent = val + unit;
@@ -483,12 +483,10 @@ function renderHonorActivePrintSheets() {
     const per = getActivePeriodByMode(cfg.mode);
     const modeLabel = cfg.mode === 'tukang' ? 'upah tukang' : (cfg.mode === 'ekskul' ? 'honor pembina ekskul' : (cfg.mode === 'kuota' ? 'pulsa / kuota internet' : 'honorarium'));
     const elD = document.getElementById('render-honor-daftar-single');
-    const elK = document.getElementById('render-honor-kwitansi-single');
     const elJ = document.getElementById('render-honor-jadwal-single');
     const elF = document.getElementById('render-honor-foto-single');
     const elR = document.getElementById('render-honor-rekap-single');
     if (elD) elD.innerHTML = per ? buildHonorDaftarDocHtml(per, 'paper-sheet', cfg.mode) : `<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada periode ${modeLabel} pada bulan ini.</div>`;
-    if (elK) elK.innerHTML = per ? buildHonorKwitansiDocHtml(per, 'paper-sheet', cfg.mode) : `<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada periode ${modeLabel} pada bulan ini.</div>`;
     if (elJ) elJ.innerHTML = (cfg.mode === 'ekskul' && per) ? buildEkskulJadwalDocHtml(per, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Pilih mode <strong>Honor Pembina Ekskul</strong> &amp; periode aktif untuk melihat Jadwal Kehadiran.</div>';
     if (elF) elF.innerHTML = (cfg.mode === 'ekskul' && per) ? buildEkskulFotoDocHtml(per, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Pilih mode <strong>Honor Pembina Ekskul</strong> &amp; periode aktif untuk melihat Dokumentasi Foto Kegiatan.</div>';
     if (elR) elR.innerHTML = buildHonorRekapDocHtml('paper-sheet', cfg.mode);
@@ -502,7 +500,6 @@ function printCurrentHonorSheet() {
     if (appState.activeHonorSheet === 'master') switchHonorSheet('daftar');
     const sheet = appState.activeHonorSheet;
     if (sheet === 'daftar') executePrintDirect(buildHonorDaftarDocHtml(per, '', cfg.mode), 'landscape', `Daftar ${labelBase} - ${per.bulanTahun}`);
-    else if (sheet === 'kwitansi') executePrintDirect(buildHonorKwitansiDocHtml(per, '', cfg.mode), 'portrait', `Kwitansi ${labelBase} - ${per.bulanTahun}`);
     else if (sheet === 'jadwal' && cfg.mode === 'ekskul') executePrintDirect(buildEkskulJadwalDocHtml(per, ''), 'landscape', `Jadwal Kehadiran Ekskul - ${per.bulanTahun}`);
     else if (sheet === 'foto' && cfg.mode === 'ekskul') executePrintDirect(buildEkskulFotoDocHtml(per, ''), 'portrait', `Foto Kegiatan Ekskul - ${per.bulanTahun}`);
     else executePrintDirect(buildHonorRekapDocHtml('', cfg.mode), 'landscape', `Rekapitulasi ${labelBase} Tahunan`);
@@ -534,8 +531,7 @@ function refreshHonorBatchPreview() {
     const cfg = getPayModeConfig();
     const labelBase = cfg.mode === 'tukang' ? 'Daftar Upah Tukang' : (cfg.mode === 'ekskul' ? 'Daftar Honor Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Bukti Penerimaan Pulsa & Kuota' : 'Daftar Honorarium'));
     const filtered = getFilteredPeriodsByMode(cfg.mode);
-    const incDaftar = document.getElementById('hbatch-inc-daftar').checked;
-    const incKwi = document.getElementById('hbatch-inc-kwitansi').checked;
+    const incDaftar = Boolean(document.getElementById('hbatch-inc-daftar')?.checked);
     const incJadwal = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-jadwal')?.checked);
     const incFoto = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-foto')?.checked);
     const paperLabel = (PAPER_DIMENSIONS[appState.paperSize] || PAPER_DIMENSIONS.F4).label;
@@ -546,9 +542,6 @@ function refreshHonorBatchPreview() {
         if (!per) continue;
         if (incDaftar) {
             pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-amber-400 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — ${labelBase} (${paperLabel} Landscape)`, html: buildHonorDaftarDocHtml(per, 'paper-sheet print-page-break mx-auto', cfg.mode) });
-        }
-        if (incKwi) {
-            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-sky-400 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — Kwitansi (${paperLabel} Portrait)`, html: buildHonorKwitansiDocHtml(per, 'paper-sheet print-page-break mx-auto', cfg.mode) });
         }
         if (incJadwal) {
             pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-indigo-300 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — Jadwal & Kehadiran Pembina (${paperLabel} Landscape)`, html: buildEkskulJadwalDocHtml(per, 'paper-sheet print-page-break mx-auto') });
@@ -632,75 +625,90 @@ async function exportHonorToExcel() {
 
         const daftarSheetName = isTukang ? 'DAFTAR_UPAH' : (isEkskul ? 'DAFTAR_EKSKUL' : (isKuota ? 'BUKTI_KUOTA' : 'DAFTAR_HONOR'));
         const wsH = wb.addWorksheet(daftarSheetName, { views: [{ showGridLines: false }], pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
-        wsH.columns = [{ width: 5 }, { width: 24 }, { width: 22 }, { width: 24 }, { width: 8 }, { width: 12 }, { width: 14 }, { width: 14 }, { width: 12 }, { width: 15 }, { width: 11 }, { width: 11 }];
-        wsH.mergeCells('A1:L1'); wsH.getCell('A1').value = cfg.docTitleDaftar; wsH.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsH.getCell('A1').alignment = { horizontal: 'center' };
-        wsH.mergeCells('A2:L2'); wsH.getCell('A2').value = `${appState.school.sekolah} - BULAN ${(activePer?.bulanTahun || '').toUpperCase()}`; wsH.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A2').alignment = { horizontal: 'center' };
-        wsH.mergeCells('A3:L3');
-        wsH.getCell('A3').value = `Nomor BNU: ${activePer?.nomorBnu || '-'} | Program: ${activePer?.program || '-'} | Kode Rekening: ${activePer?.kodeRekening || '-'} | Tgl. Lunas Bayar: ${fmtDateId(tglLunas)}`;
-        wsH.getCell('A3').font = { name: 'Times New Roman', size: 9.5 };
-        wsH.getCell('A3').alignment = { horizontal: 'center' };
-        wsH.mergeCells('K4:L4');
-        ['No', cfg.colNama, cfg.colId, cfg.colJabatan, cfg.colVol, 'Satuan', cfg.colTarif, 'Bruto (Rp)', 'PPh 21 (Rp)', 'Diterima (Rp)', 'Tanda Tangan'].forEach((h, i) => {
-            const c = wsH.getCell(4, i + 1); c.value = h; c.font = { name: 'Times New Roman', size: 9.5, bold: true }; c.fill = headerFill; c.border = thinBorder; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-        });
-        wsH.getCell(4, 12).border = thinBorder; wsH.getCell(4, 12).fill = headerFill; wsH.getRow(4).height = 24;
-        activeRecs.forEach((r, idx) => {
-            const rowNum = 5 + idx, no = idx + 1, c = calcHonorRecipient(r);
-            wsH.getRow(rowNum).height = 28;
-            [no, r.nama, r.nuptk, r.jabatan, r.volume, r.satuan, r.tarif, c.bruto, c.pajak, c.netto, no % 2 === 1 ? `${no}.` : '', no % 2 === 0 ? `${no}.` : ''].forEach((v, i) => {
-                const cell = wsH.getCell(rowNum, i + 1); cell.value = v; cell.font = { name: 'Times New Roman', size: 9.5 }; cell.border = thinBorder;
-                if ([6, 7, 8, 9].includes(i)) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
-                else if ([0, 2, 3, 4, 5].includes(i)) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                else if (i >= 10) cell.alignment = { horizontal: 'left', vertical: 'top' };
-                else cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
-            });
-        });
-        const totRow = 5 + activeRecs.length;
-        wsH.mergeCells(totRow, 1, totRow, 7); wsH.mergeCells(totRow, 11, totRow, 12);
-        wsH.getCell(totRow, 1).value = 'JUMLAH'; wsH.getCell(totRow, 1).alignment = { horizontal: 'center' };
-        wsH.getCell(totRow, 8).value = totals.bruto; wsH.getCell(totRow, 9).value = totals.pajak; wsH.getCell(totRow, 10).value = totals.netto;
-        for (let c = 1; c <= 12; c++) { const cell = wsH.getCell(totRow, c); cell.font = { name: 'Times New Roman', size: 9.5, bold: true }; cell.border = thinBorder; if ([8, 9, 10].includes(c)) cell.numFmt = '#,##0'; }
-        const terbRow = totRow + 1;
-        wsH.mergeCells(terbRow, 1, terbRow, 12);
-        wsH.getCell(terbRow, 1).value = `Terbilang: ${terbilangRp(totals.netto)}`;
-        wsH.getCell(terbRow, 1).font = { name: 'Times New Roman', size: 9.5, italic: true, bold: true };
-
-        const sigRow = terbRow + 2;
         const sigFont = { name: 'Times New Roman', size: 9.5 };
         const sigBold = { name: 'Times New Roman', size: 9.5, bold: true };
         const sigUnd = { name: 'Times New Roman', size: 9.5, bold: true, underline: true };
-        wsH.mergeCells(sigRow + 1, 2, sigRow + 1, 4); wsH.getCell(sigRow + 1, 2).value = 'Mengetahui/Menyetujui'; wsH.getCell(sigRow + 1, 2).font = sigFont; wsH.getCell(sigRow + 1, 2).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigRow + 2, 2, sigRow + 2, 4); wsH.getCell(sigRow + 2, 2).value = 'Kepala Sekolah,'; wsH.getCell(sigRow + 2, 2).font = sigFont; wsH.getCell(sigRow + 2, 2).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigRow, 9, sigRow, 12); wsH.getCell(sigRow, 9).value = `${appState.school.kecamatan || '-'}, ${fmtDateId(tglDok)}`; wsH.getCell(sigRow, 9).font = sigFont; wsH.getCell(sigRow, 9).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigRow + 1, 9, sigRow + 1, 12); wsH.getCell(sigRow + 1, 9).value = `Dibayar Lunas Tgl. ${fmtDateId(tglLunas)}`; wsH.getCell(sigRow + 1, 9).font = sigFont; wsH.getCell(sigRow + 1, 9).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigRow + 2, 9, sigRow + 2, 12); wsH.getCell(sigRow + 2, 9).value = 'Bendahara BOS,'; wsH.getCell(sigRow + 2, 9).font = sigFont; wsH.getCell(sigRow + 2, 9).alignment = { horizontal: 'center' };
-        wsH.getRow(sigRow + 3).height = 20; wsH.getRow(sigRow + 4).height = 20;
-        wsH.mergeCells(sigRow + 5, 2, sigRow + 5, 4); wsH.getCell(sigRow + 5, 2).value = ks.nama; wsH.getCell(sigRow + 5, 2).font = sigUnd; wsH.getCell(sigRow + 5, 2).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigRow + 5, 9, sigRow + 5, 12); wsH.getCell(sigRow + 5, 9).value = bend.nama; wsH.getCell(sigRow + 5, 9).font = sigUnd; wsH.getCell(sigRow + 5, 9).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigRow + 6, 2, sigRow + 6, 4); wsH.getCell(sigRow + 6, 2).value = ks.nip; wsH.getCell(sigRow + 6, 2).font = sigBold; wsH.getCell(sigRow + 6, 2).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigRow + 6, 9, sigRow + 6, 12); wsH.getCell(sigRow + 6, 9).value = bend.nip; wsH.getCell(sigRow + 6, 9).font = sigBold; wsH.getCell(sigRow + 6, 9).alignment = { horizontal: 'center' };
 
-        const wsK = wb.addWorksheet('KWITANSI', { views: [{ showGridLines: false }], pageSetup: { paperSize: paperCode, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
-        wsK.columns = [{ width: 22 }, { width: 3 }, { width: 58 }];
-        wsK.mergeCells('A1:C1'); wsK.getCell('A1').value = (appState.school.sekolah || '').toUpperCase(); wsK.getCell('A1').font = { name: 'Times New Roman', size: 13, bold: true }; wsK.getCell('A1').alignment = { horizontal: 'center' };
-        wsK.mergeCells('A3:C3'); wsK.getCell('A3').value = 'K W I T A N S I'; wsK.getCell('A3').font = { name: 'Times New Roman', size: 12, bold: true, underline: true }; wsK.getCell('A3').alignment = { horizontal: 'center' };
-        [[5, 'Nomor BNU', activePer?.nomorBnu || '-'], [6, 'Kode Rekening', activePer?.kodeRekening || '-'], [7, 'Sudah Terima Dari', `Bendahara BOSP ${appState.school.sekolah || '-'}`], [8, 'Banyaknya Uang', terbilangRp(totals.netto)], [9, 'Untuk Pembayaran', `${activePer?.uraian || '-'} (${totals.count} orang penerima)`], [10, 'Jumlah', fmtRp(totals.netto)], [11, 'Tanggal', fmtDateId(tglDok)], [12, 'Dibayar Lunas Tgl.', fmtDateId(tglLunas)]].forEach(([rn, lbl, val]) => {
-            wsK.getCell(rn, 1).value = lbl; wsK.getCell(rn, 1).font = { name: 'Times New Roman', size: 10.5 };
-            wsK.getCell(rn, 2).value = ':'; wsK.getCell(rn, 2).font = { name: 'Times New Roman', size: 10.5 };
-            wsK.getCell(rn, 3).value = val; wsK.getCell(rn, 3).font = { name: 'Times New Roman', size: 10.5, bold: rn === 8 || rn === 10, italic: rn === 8 }; wsK.getCell(rn, 3).alignment = { wrapText: true };
-        });
-        const kSigFont = { name: 'Times New Roman', size: 10 };
-        const kSigBold = { name: 'Times New Roman', size: 10, bold: true };
-        const kSigUnd = { name: 'Times New Roman', size: 10, bold: true, underline: true };
-        wsK.getCell(14, 1).value = 'Mengetahui/Menyetujui,'; wsK.getCell(14, 1).font = kSigFont; wsK.getCell(14, 1).alignment = { horizontal: 'center' };
-        wsK.getCell(15, 1).value = 'Kepala Sekolah,'; wsK.getCell(15, 1).font = kSigFont; wsK.getCell(15, 1).alignment = { horizontal: 'center' };
-        wsK.getCell(14, 3).value = `Lunas Dibayar Tgl. ${fmtDateId(tglLunas)}`; wsK.getCell(14, 3).font = kSigFont; wsK.getCell(14, 3).alignment = { horizontal: 'center' };
-        wsK.getCell(15, 3).value = 'Bendahara BOS,'; wsK.getCell(15, 3).font = kSigFont; wsK.getCell(15, 3).alignment = { horizontal: 'center' };
-        wsK.getRow(16).height = 20; wsK.getRow(17).height = 20;
-        wsK.getCell(18, 1).value = ks.nama; wsK.getCell(18, 1).font = kSigUnd; wsK.getCell(18, 1).alignment = { horizontal: 'center' };
-        wsK.getCell(19, 1).value = ks.nip; wsK.getCell(19, 1).font = kSigBold; wsK.getCell(19, 1).alignment = { horizontal: 'center' };
-        wsK.getCell(18, 3).value = bend.nama; wsK.getCell(18, 3).font = kSigUnd; wsK.getCell(18, 3).alignment = { horizontal: 'center' };
-        wsK.getCell(19, 3).value = bend.nip; wsK.getCell(19, 3).font = kSigBold; wsK.getCell(19, 3).alignment = { horizontal: 'center' };
+        if (isKuota) {
+            wsH.columns = [{ width: 6 }, { width: 30 }, { width: 24 }, { width: 24 }, { width: 15 }, { width: 15 }];
+            wsH.mergeCells('A1:F1'); wsH.getCell('A1').value = cfg.docTitleDaftar; wsH.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsH.getCell('A1').alignment = { horizontal: 'center' };
+            wsH.mergeCells('A2:F2'); wsH.getCell('A2').value = `${appState.school.sekolah} - BULAN ${(activePer?.bulanTahun || '').toUpperCase()}`; wsH.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A2').alignment = { horizontal: 'center' };
+            wsH.mergeCells('A3:F3');
+            wsH.getCell('A3').value = `Nomor BNU: ${activePer?.nomorBnu || '-'} | Program: ${activePer?.program || '-'} | Kode Rekening: ${activePer?.kodeRekening || '-'} | Tgl. Lunas Bayar: ${fmtDateId(tglLunas)}`;
+            wsH.getCell('A3').font = { name: 'Times New Roman', size: 9.5 };
+            wsH.getCell('A3').alignment = { horizontal: 'center' };
+            wsH.mergeCells('E4:F4');
+            ['No', cfg.colNama, cfg.colId, cfg.colJabatan, 'Tanda Tangan'].forEach((h, i) => {
+                const c = wsH.getCell(4, i + 1); c.value = h; c.font = { name: 'Times New Roman', size: 9.5, bold: true }; c.fill = headerFill; c.border = thinBorder; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            });
+            wsH.getCell(4, 6).border = thinBorder; wsH.getCell(4, 6).fill = headerFill; wsH.getRow(4).height = 24;
+            activeRecs.forEach((r, idx) => {
+                const rowNum = 5 + idx, no = idx + 1;
+                wsH.getRow(rowNum).height = 28;
+                [no, r.nama, r.nuptk || '-', r.jabatan, no % 2 === 1 ? `${no}.` : '', no % 2 === 0 ? `${no}.` : ''].forEach((v, i) => {
+                    const cell = wsH.getCell(rowNum, i + 1); cell.value = v; cell.font = { name: 'Times New Roman', size: 9.5, bold: i === 1 }; cell.border = thinBorder;
+                    if ([0, 2, 3].includes(i)) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                    else if (i >= 4) cell.alignment = { horizontal: 'left', vertical: 'top' };
+                    else cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+                });
+            });
+            const sigRow = 5 + activeRecs.length + 2;
+            wsH.mergeCells(sigRow + 1, 1, sigRow + 1, 3); wsH.getCell(sigRow + 1, 1).value = 'Mengetahui/Menyetujui'; wsH.getCell(sigRow + 1, 1).font = sigFont; wsH.getCell(sigRow + 1, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 2, 1, sigRow + 2, 3); wsH.getCell(sigRow + 2, 1).value = 'Kepala Sekolah,'; wsH.getCell(sigRow + 2, 1).font = sigFont; wsH.getCell(sigRow + 2, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow, 4, sigRow, 6); wsH.getCell(sigRow, 4).value = `${appState.school.kecamatan || '-'}, ${fmtDateId(tglDok)}`; wsH.getCell(sigRow, 4).font = sigFont; wsH.getCell(sigRow, 4).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 1, 4, sigRow + 1, 6); wsH.getCell(sigRow + 1, 4).value = `Dibayar Lunas Tgl. ${fmtDateId(tglLunas)}`; wsH.getCell(sigRow + 1, 4).font = sigFont; wsH.getCell(sigRow + 1, 4).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 2, 4, sigRow + 2, 6); wsH.getCell(sigRow + 2, 4).value = 'Bendahara BOS,'; wsH.getCell(sigRow + 2, 4).font = sigFont; wsH.getCell(sigRow + 2, 4).alignment = { horizontal: 'center' };
+            wsH.getRow(sigRow + 3).height = 20; wsH.getRow(sigRow + 4).height = 20;
+            wsH.mergeCells(sigRow + 5, 1, sigRow + 5, 3); wsH.getCell(sigRow + 5, 1).value = ks.nama; wsH.getCell(sigRow + 5, 1).font = sigUnd; wsH.getCell(sigRow + 5, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 5, 4, sigRow + 5, 6); wsH.getCell(sigRow + 5, 4).value = bend.nama; wsH.getCell(sigRow + 5, 4).font = sigUnd; wsH.getCell(sigRow + 5, 4).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 6, 1, sigRow + 6, 3); wsH.getCell(sigRow + 6, 1).value = ks.nip; wsH.getCell(sigRow + 6, 1).font = sigBold; wsH.getCell(sigRow + 6, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 6, 4, sigRow + 6, 6); wsH.getCell(sigRow + 6, 4).value = bend.nip; wsH.getCell(sigRow + 6, 4).font = sigBold; wsH.getCell(sigRow + 6, 4).alignment = { horizontal: 'center' };
+        } else {
+            wsH.columns = [{ width: 5 }, { width: 24 }, { width: 22 }, { width: 24 }, { width: 8 }, { width: 12 }, { width: 14 }, { width: 14 }, { width: 12 }, { width: 15 }, { width: 11 }, { width: 11 }];
+            wsH.mergeCells('A1:L1'); wsH.getCell('A1').value = cfg.docTitleDaftar; wsH.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsH.getCell('A1').alignment = { horizontal: 'center' };
+            wsH.mergeCells('A2:L2'); wsH.getCell('A2').value = `${appState.school.sekolah} - BULAN ${(activePer?.bulanTahun || '').toUpperCase()}`; wsH.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A2').alignment = { horizontal: 'center' };
+            wsH.mergeCells('A3:L3');
+            wsH.getCell('A3').value = `Nomor BNU: ${activePer?.nomorBnu || '-'} | Program: ${activePer?.program || '-'} | Kode Rekening: ${activePer?.kodeRekening || '-'} | Tgl. Lunas Bayar: ${fmtDateId(tglLunas)}`;
+            wsH.getCell('A3').font = { name: 'Times New Roman', size: 9.5 };
+            wsH.getCell('A3').alignment = { horizontal: 'center' };
+            wsH.mergeCells('K4:L4');
+            ['No', cfg.colNama, cfg.colId, cfg.colJabatan, cfg.colVol, 'Satuan', cfg.colTarif, 'Bruto (Rp)', 'PPh 21 (Rp)', 'Diterima (Rp)', 'Tanda Tangan'].forEach((h, i) => {
+                const c = wsH.getCell(4, i + 1); c.value = h; c.font = { name: 'Times New Roman', size: 9.5, bold: true }; c.fill = headerFill; c.border = thinBorder; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            });
+            wsH.getCell(4, 12).border = thinBorder; wsH.getCell(4, 12).fill = headerFill; wsH.getRow(4).height = 24;
+            activeRecs.forEach((r, idx) => {
+                const rowNum = 5 + idx, no = idx + 1, c = calcHonorRecipient(r);
+                wsH.getRow(rowNum).height = 28;
+                [no, r.nama, r.nuptk, r.jabatan, r.volume, r.satuan, r.tarif, c.bruto, c.pajak, c.netto, no % 2 === 1 ? `${no}.` : '', no % 2 === 0 ? `${no}.` : ''].forEach((v, i) => {
+                    const cell = wsH.getCell(rowNum, i + 1); cell.value = v; cell.font = { name: 'Times New Roman', size: 9.5 }; cell.border = thinBorder;
+                    if ([6, 7, 8, 9].includes(i)) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
+                    else if ([0, 2, 3, 4, 5].includes(i)) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                    else if (i >= 10) cell.alignment = { horizontal: 'left', vertical: 'top' };
+                    else cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+                });
+            });
+            const totRow = 5 + activeRecs.length;
+            wsH.mergeCells(totRow, 1, totRow, 7); wsH.mergeCells(totRow, 11, totRow, 12);
+            wsH.getCell(totRow, 1).value = 'JUMLAH'; wsH.getCell(totRow, 1).alignment = { horizontal: 'center' };
+            wsH.getCell(totRow, 8).value = totals.bruto; wsH.getCell(totRow, 9).value = totals.pajak; wsH.getCell(totRow, 10).value = totals.netto;
+            for (let c = 1; c <= 12; c++) { const cell = wsH.getCell(totRow, c); cell.font = { name: 'Times New Roman', size: 9.5, bold: true }; cell.border = thinBorder; if ([8, 9, 10].includes(c)) cell.numFmt = '#,##0'; }
+            const terbRow = totRow + 1;
+            wsH.mergeCells(terbRow, 1, terbRow, 12);
+            wsH.getCell(terbRow, 1).value = `Terbilang: ${terbilangRp(totals.netto)}`;
+            wsH.getCell(terbRow, 1).font = { name: 'Times New Roman', size: 9.5, italic: true, bold: true };
+
+            const sigRow = terbRow + 2;
+            wsH.mergeCells(sigRow + 1, 2, sigRow + 1, 4); wsH.getCell(sigRow + 1, 2).value = 'Mengetahui/Menyetujui'; wsH.getCell(sigRow + 1, 2).font = sigFont; wsH.getCell(sigRow + 1, 2).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 2, 2, sigRow + 2, 4); wsH.getCell(sigRow + 2, 2).value = 'Kepala Sekolah,'; wsH.getCell(sigRow + 2, 2).font = sigFont; wsH.getCell(sigRow + 2, 2).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow, 9, sigRow, 12); wsH.getCell(sigRow, 9).value = `${appState.school.kecamatan || '-'}, ${fmtDateId(tglDok)}`; wsH.getCell(sigRow, 9).font = sigFont; wsH.getCell(sigRow, 9).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 1, 9, sigRow + 1, 12); wsH.getCell(sigRow + 1, 9).value = `Dibayar Lunas Tgl. ${fmtDateId(tglLunas)}`; wsH.getCell(sigRow + 1, 9).font = sigFont; wsH.getCell(sigRow + 1, 9).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 2, 9, sigRow + 2, 12); wsH.getCell(sigRow + 2, 9).value = 'Bendahara BOS,'; wsH.getCell(sigRow + 2, 9).font = sigFont; wsH.getCell(sigRow + 2, 9).alignment = { horizontal: 'center' };
+            wsH.getRow(sigRow + 3).height = 20; wsH.getRow(sigRow + 4).height = 20;
+            wsH.mergeCells(sigRow + 5, 2, sigRow + 5, 4); wsH.getCell(sigRow + 5, 2).value = ks.nama; wsH.getCell(sigRow + 5, 2).font = sigUnd; wsH.getCell(sigRow + 5, 2).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 5, 9, sigRow + 5, 12); wsH.getCell(sigRow + 5, 9).value = bend.nama; wsH.getCell(sigRow + 5, 9).font = sigUnd; wsH.getCell(sigRow + 5, 9).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 6, 2, sigRow + 6, 4); wsH.getCell(sigRow + 6, 2).value = ks.nip; wsH.getCell(sigRow + 6, 2).font = sigBold; wsH.getCell(sigRow + 6, 2).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 6, 9, sigRow + 6, 12); wsH.getCell(sigRow + 6, 9).value = bend.nip; wsH.getCell(sigRow + 6, 9).font = sigBold; wsH.getCell(sigRow + 6, 9).alignment = { horizontal: 'center' };
+        }
 
         const wsR = wb.addWorksheet('REKAP_TAHUNAN', { views: [{ showGridLines: false }], pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
         wsR.columns = [{ width: 6 }, { width: 18 }, { width: 12 }, { width: 16 }, { width: 42 }, { width: 14 }, { width: 16 }, { width: 14 }, { width: 16 }];

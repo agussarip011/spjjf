@@ -1,0 +1,640 @@
+<!-- ===================================================================== -->
+<!-- MODUL: PAKET PEMELIHARAAN TERPADU (UPAH + BARJAS + MODAL) TA 2027+    -->
+<!-- ===================================================================== -->
+<section id="mod-pemeliharaan" class="hidden space-y-4">
+    <div class="spj-card overflow-visible">
+        <!-- Ribbon Navy Formal -->
+        <div class="spj-ribbon bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2 pr-2.5 border-r border-white/20">
+                    <i class="fa-solid fa-screwdriver-wrench text-sm text-sky-300" aria-hidden="true"></i>
+                    <span class="font-bold text-xs sm:text-sm tracking-tight">Paket Pemeliharaan</span>
+                </div>
+                <div class="flex items-center bg-black/25 rounded-lg p-1 border border-white/15">
+                    <button type="button" onclick="prevMaintPkg()" aria-label="Paket Sebelumnya" title="Paket Sebelumnya" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
+                        <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
+                    </button>
+                    <span id="nav-maint-label" class="px-3 text-xs font-bold whitespace-nowrap tabular-nums">Paket #0 / 0</span>
+                    <button type="button" onclick="nextMaintPkg()" aria-label="Paket Selanjutnya" title="Paket Selanjutnya" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
+                        <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <button type="button" onclick="createNewMaintPackage()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <i class="fa-solid fa-plus"></i><span>Paket Baru</span>
+                </button>
+                <button type="button" onclick="openMaintAutoRabModal()" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition" title="Otomatis pecah nominal BKU (misal Rp 5.000.000) menjadi Upah Tukang + Bahan SSH 2027 yang bebas diedit">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i><span>Auto-Rinci dari BKU</span>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+                <select id="maint-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-800 text-xs font-bold cursor-pointer border border-white/30 shadow-sm outline-none">
+                    <option value="F4">Kertas: F4 / Folio</option>
+                    <option value="A4">Kertas: A4</option>
+                    <option value="Legal">Kertas: Legal</option>
+                    <option value="Letter">Kertas: Letter</option>
+                </select>
+                <button type="button" onclick="printCurrentMaintSheet()" class="px-3 py-1.5 rounded-lg bg-white text-[#0d5da6] hover:bg-sky-50 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <i class="fa-solid fa-print"></i><span>Cetak Lembar Ini</span>
+                </button>
+                <button type="button" onclick="printFullMaintPackage()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition">
+                    <i class="fa-solid fa-copy"></i><span>Cetak Paket Lengkap</span>
+                </button>
+                <button type="button" onclick="exportMaintPackageToExcel()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 transition" title="Ekspor Workbook Excel Berumus =SUM">
+                    <i class="fa-solid fa-file-excel"></i><span>Excel (.xlsx)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Sub-Toolbar Netral -->
+        <div class="spj-subbar px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="font-semibold text-slate-600 shrink-0"><i class="fa-regular fa-folder-open text-slate-400 mr-1"></i>TA <span id="maint-active-year-label">2026</span></span>
+                <span class="text-slate-300">|</span>
+                <span id="active-maint-summary" class="text-slate-700 truncate max-w-[680px]">Belum ada paket pemeliharaan. Klik <strong>+ Paket Baru</strong> untuk menyusun rincian Upah Tukang, Barjas &amp; Modal.</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="duplicateActiveMaintPkg()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-[11px] cursor-pointer transition">
+                    <i class="fa-regular fa-copy mr-1"></i>Duplikat
+                </button>
+                <button type="button" onclick="deleteActiveMaintPkg()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-[11px] cursor-pointer transition">
+                    <i class="fa-regular fa-trash-can mr-1"></i>Hapus Paket
+                </button>
+            </div>
+        </div>
+
+        <!-- Tab Lembar Kerja Manusiawi -->
+        <div class="sheet-tab-strip spj-tab-scroller px-2 pt-1.5 flex items-center gap-1" role="tablist" aria-label="Lembar Paket Pemeliharaan">
+            <button type="button" id="maint-sheet-tab-master" onclick="switchMaintSheet('master')" class="sheet-tab active px-3.5 py-2 rounded-t-lg text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-layer-group"></i><span>Data &amp; Penyusun Paket</span>
+            </button>
+            <button type="button" id="maint-sheet-tab-rekap" onclick="switchMaintSheet('rekap')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-file-invoice-dollar"></i><span>Rekap Paket</span>
+            </button>
+            <button type="button" id="maint-sheet-tab-barjas" onclick="switchMaintSheet('barjas')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-boxes-stacked"></i><span>Rincian Bahan / Barjas</span>
+            </button>
+            <button type="button" id="maint-sheet-tab-modal" onclick="switchMaintSheet('modal')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-computer"></i><span>Belanja Modal</span>
+            </button>
+            <button type="button" id="maint-sheet-tab-tukang" onclick="switchMaintSheet('tukang')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-helmet-safety"></i><span>Rincian Upah Tukang</span>
+            </button>
+            <button type="button" id="maint-sheet-tab-hadir" onclick="switchMaintSheet('hadir')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-calendar-check"></i><span>Daftar Hadir Tukang</span>
+            </button>
+            <button type="button" id="maint-sheet-tab-foto" onclick="switchMaintSheet('foto')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+                <i class="fa-solid fa-camera"></i><span>Lampiran Foto</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- SHEET 1: MASTER & PENYUSUN PAKET PEMELIHARAAN                     -->
+    <!-- ================================================================= -->
+    <div id="maint-sheet-master" class="space-y-4">
+        <!-- Daftar Paket -->
+        <div class="spj-card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Daftar Paket Pemeliharaan (<span id="maint-pkg-count-lbl">0 Paket</span>)</h3>
+                    <p class="text-[11px] text-slate-500">Pemisahan otomatis <strong>Belanja Operasi</strong> (Upah + Barjas + Konsumsi) vs <strong>Belanja Modal</strong> sesuai pembukuan BOSP/ARKAS.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <input type="search" id="maint-search-input" oninput="renderMaintPackagesTable()" placeholder="Cari kode / nama paket…" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 outline-none w-52">
+                    <select id="maint-status-filter" onchange="renderMaintPackagesTable()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 outline-none">
+                        <option value="all">Semua Status</option>
+                        <option value="Rencana RAB">Rencana RAB</option>
+                        <option value="Berjalan">Berjalan</option>
+                        <option value="Selesai SPJ">Selesai SPJ</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-200 rounded-xl spj-table-contain">
+                <table class="w-full text-xs border-collapse tabular-nums">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                            <th class="py-2 px-2.5 w-20 text-center">Pilih</th>
+                            <th class="py-2 px-2.5 w-24 text-center">Kode</th>
+                            <th class="py-2 px-2.5 text-left min-w-[200px]">Nama Paket &amp; Lokasi</th>
+                            <th class="py-2 px-2.5 w-28 text-center">Status</th>
+                            <th class="py-2 px-2.5 w-32 text-right">Operasi (Rp)</th>
+                            <th class="py-2 px-2.5 w-32 text-right">Modal (Rp)</th>
+                            <th class="py-2 px-2.5 w-32 text-right">Total Paket</th>
+                            <th class="py-2 px-2.5 w-32 text-right">Pagu RAB</th>
+                            <th class="py-2 px-2.5 w-28 text-right">Selisih</th>
+                        </tr>
+                    </thead>
+                    <tbody id="maint-packages-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Panel Editor Paket Aktif -->
+        <div id="maint-editor-empty" class="spj-card p-8 text-center text-xs text-slate-500 space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+            </div>
+            <div class="font-bold text-sm text-slate-800">Belum Ada Paket Pemeliharaan pada TA <span id="maint-empty-year">2026</span></div>
+            <p class="max-w-lg mx-auto leading-relaxed">Buat paket pemeliharaan pertama Anda untuk menyusun rincian <strong>Upah Tukang</strong>, <strong>Bahan/Barjas</strong> (bisa ditarik dari SPJ atau impor Excel Tabel Barjas), serta <strong>Belanja Modal</strong> (tarik dari SPJ atau impor Excel Tabel Modal).</p>
+            <button type="button" onclick="createNewMaintPackage()" class="px-4 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i><span>Buat Paket Pemeliharaan Pertama</span>
+            </button>
+        </div>
+
+        <div id="maint-editor-wrap" class="hidden space-y-4">
+            <!-- Identitas Paket + Kartu Ringkasan KPI -->
+            <div class="spj-card p-4 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-3 text-xs">
+                    <div>
+                        <label for="mp-kode" class="block font-semibold text-slate-600 mb-1">Kode Paket</label>
+                        <input type="text" id="mp-kode" oninput="updateActiveMaintField('kodePaket', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-bold text-slate-900 outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="mp-nama" class="block font-semibold text-slate-600 mb-1">Nama Paket Pemeliharaan</label>
+                        <input type="text" id="mp-nama" oninput="updateActiveMaintField('namaPaket', this.value)" placeholder="Contoh: Paket 1 — Rehab Ringan Ruang Kelas & Sanitasi WC" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold text-slate-900 outline-none">
+                    </div>
+                    <div>
+                        <label for="mp-no-bnu" class="block font-semibold text-slate-600 mb-1">No. BNU Paket</label>
+                        <input type="text" id="mp-no-bnu" oninput="updateActiveMaintField('noBukti', this.value)" placeholder="Contoh: BNU45" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-bold text-[#0d5da6] outline-none">
+                    </div>
+                    <div>
+                        <label for="mp-status" class="block font-semibold text-slate-600 mb-1">Status Paket</label>
+                        <select id="mp-status" onchange="updateActiveMaintField('status', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-semibold text-slate-800 bg-white outline-none">
+                            <option value="Rencana RAB">Rencana RAB</option>
+                            <option value="Berjalan">Berjalan</option>
+                            <option value="Selesai SPJ">Selesai SPJ</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="mp-pagu" class="block font-semibold text-slate-600 mb-1">Pagu RAB (Rp)</label>
+                        <input type="number" id="mp-pagu" min="0" step="1000" oninput="updateActiveMaintField('paguRab', Number(this.value) || 0)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-bold text-right text-slate-900 outline-none tabular-nums">
+                    </div>
+                    <div>
+                        <label for="mp-program" class="block font-semibold text-slate-600 mb-1">Kode Kegiatan</label>
+                        <input type="text" id="mp-program" oninput="updateActiveMaintField('program', this.value)" placeholder="05.08.01." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="mp-lokasi" class="block font-semibold text-slate-600 mb-1">Lokasi Pekerjaan</label>
+                        <input type="text" id="mp-lokasi" oninput="updateActiveMaintField('lokasi', this.value)" placeholder="Gedung Utama / Kelas 1–3 / WC Siswa" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none">
+                    </div>
+                    <div>
+                        <label for="mp-tgl-mulai" class="block font-semibold text-slate-600 mb-1">Tgl Mulai</label>
+                        <input type="date" id="mp-tgl-mulai" oninput="updateActiveMaintField('tglMulai', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none">
+                    </div>
+                    <div>
+                        <label for="mp-tgl-selesai" class="block font-semibold text-slate-600 mb-1">Tgl Selesai</label>
+                        <input type="date" id="mp-tgl-selesai" oninput="updateActiveMaintField('tglSelesai', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none">
+                    </div>
+                    <div>
+                        <label for="mp-keterangan" class="block font-semibold text-slate-600 mb-1">Keterangan / Catatan</label>
+                        <input type="text" id="mp-keterangan" oninput="updateActiveMaintField('keterangan', this.value)" placeholder="Opsional" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none">
+                    </div>
+                </div>
+
+                <!-- 5 Kartu Ringkasan Anggaran Paket (Operasi vs Modal Terpisah Tegas) -->
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs tabular-nums">
+                    <div class="rounded-xl border border-slate-200 border-l-[3px] border-l-amber-500 bg-slate-50/70 p-3">
+                        <div class="text-[10.5px] font-semibold text-slate-500">Upah Tukang (Operasi)</div>
+                        <div id="mp-sum-upah" class="text-sm font-extrabold text-slate-900 mt-0.5">Rp 0</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 border-l-[3px] border-l-[#0d5da6] bg-slate-50/70 p-3">
+                        <div class="text-[10.5px] font-semibold text-slate-500">Bahan &amp; Barjas (Operasi)</div>
+                        <div id="mp-sum-barjas" class="text-sm font-extrabold text-slate-900 mt-0.5">Rp 0</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 border-l-[3px] border-l-indigo-500 bg-slate-50/70 p-3">
+                        <div class="text-[10.5px] font-semibold text-slate-500">Belanja Modal (Terpisah)</div>
+                        <div id="mp-sum-modal" class="text-sm font-extrabold text-slate-900 mt-0.5">Rp 0</div>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 border-l-[3px] border-l-[#107c41] bg-slate-50/70 p-3">
+                        <div class="text-[10.5px] font-semibold text-slate-500">Total Paket (Opr + Mdl)</div>
+                        <div id="mp-sum-grand" class="text-sm font-extrabold text-slate-900 mt-0.5">Rp 0</div>
+                        <div id="mp-sum-split" class="text-[10px] text-slate-500 mt-0.5">Opr: Rp 0</div>
+                    </div>
+                    <div id="mp-sum-selisih-card" class="rounded-xl border border-slate-200 border-l-[3px] border-l-slate-400 bg-white p-3 col-span-2 lg:col-span-1">
+                        <div class="text-[10.5px] font-semibold text-slate-500">Sisa / Selisih vs RAB</div>
+                        <div id="mp-sum-selisih" class="text-sm font-extrabold text-slate-900 mt-0.5">Rp 0</div>
+                        <div id="mp-sum-selisih-lbl" class="text-[10px] text-slate-500 mt-0.5">Sesuai Pagu</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BAGIAN A: UPAH TUKANG / TENAGA KERJA -->
+            <div class="spj-card p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded bg-amber-100 text-amber-800 inline-flex items-center justify-center text-[10px] font-extrabold">A</span>
+                            <span>Upah Tukang / Tenaga Kerja (Belanja Operasi)</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-500">Tarik langsung dari periode Upah Tukang atau tambah rincian Orang/hari manual.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="openSshCatalog2027('tukang')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-book-open mr-1"></i>Tarif SSH Tukang 2027
+                        </button>
+                        <button type="button" onclick="openMaintSourcePicker('tukang')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-link mr-1 text-amber-600"></i>Tarik dari Upah Tukang
+                        </button>
+                        <button type="button" onclick="addMaintTukangRow()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer transition">
+                            <i class="fa-solid fa-plus mr-1"></i>Tambah Tukang
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="excel-grid w-full text-xs">
+                        <thead>
+                            <tr class="excel-header">
+                                <th class="py-1.5 px-2 w-8 text-center">No</th>
+                                <th class="py-1.5 px-2 text-left min-w-[180px]">Nama Tukang / Pekerja</th>
+                                <th class="py-1.5 px-2 text-left min-w-[150px]">Keahlian / Peran</th>
+                                <th class="py-1.5 px-2 w-20 text-center">Jml Hari</th>
+                                <th class="py-1.5 px-2 w-24 text-center">Satuan</th>
+                                <th class="py-1.5 px-2 w-28 text-right">Upah/Hari (Rp)</th>
+                                <th class="py-1.5 px-2 w-16 text-center">PPh%</th>
+                                <th class="py-1.5 px-2 w-28 text-right">Bruto (Rp)</th>
+                                <th class="py-1.5 px-2 w-10 text-center"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="mp-tukang-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- PANEL CEKLIS DAFTAR HADIR TUKANG 1–31 HARI (OTOMATIS HITUNG VOLUME × UPAH) -->
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                            <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-calendar-check text-[#0d5da6]"></i>
+                                <span>Daftar Hadir Harian Tukang (Ceklis Tanggal 1–31 &rarr; Otomatis Jadi Jumlah Hari &times; Upah)</span>
+                            </div>
+                            <div id="mp-hadir-active-info" class="text-[11px] text-slate-500 mt-0.5">Kolom tanggal di cetak hanya menampilkan tanggal yang diceklis.</div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <select id="mp-hadir-mode" onchange="setMaintHadirDisplayMode(this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700 outline-none cursor-pointer" title="Atur kolom tanggal yang tampil saat cetak &amp; Excel">
+                                <option value="checked">Cetak: Hanya Tanggal Diceklis</option>
+                                <option value="full31">Cetak: Penuh 1–31 Hari</option>
+                            </select>
+                            <div class="inline-flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-0.5">
+                                <span class="text-slate-500 font-semibold">Tgl</span>
+                                <input type="number" id="mp-hadir-range-start" min="1" max="31" value="11" class="w-10 text-center font-bold text-slate-800 outline-none">
+                                <span class="text-slate-400">s.d.</span>
+                                <input type="number" id="mp-hadir-range-end" min="1" max="31" value="15" class="w-10 text-center font-bold text-slate-800 outline-none">
+                                <button type="button" onclick="applyMaintDateRangeToAll()" class="ml-1 px-2 py-0.5 rounded bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer">Terapkan</button>
+                            </div>
+                            <button type="button" onclick="syncMaintDatesFromSchedule()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold cursor-pointer" title="Ceklis otomatis mulai dari Tgl Mulai paket">Sesuai Jadwal</button>
+                            <button type="button" onclick="clearAllMaintDates()" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-semibold cursor-pointer" title="Kosongkan seluruh ceklis">Reset</button>
+                        </div>
+                    </div>
+                    <div id="mp-hadir-grid-wrap" class="overflow-x-auto border border-slate-200 rounded-xl bg-white"></div>
+                </div>
+            </div>
+
+            <!-- BAGIAN B: BAHAN & BARJAS (TABEL BARJAS) -->
+            <div class="spj-card p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded bg-blue-100 text-[#0d5da6] inline-flex items-center justify-center text-[10px] font-extrabold">B</span>
+                            <span>Bahan Bangunan &amp; Barjas — Tabel Barjas (Belanja Operasi)</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-500">Tarik dari SPJ Barjas / RKAS (`5.1.*`) atau impor langsung dari Excel / copy-paste Tabel Barjas Anda.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="roundActiveMaintPricesToThousand()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold cursor-pointer transition" title="Bulatkan semua harga satuan &amp; jumlah ke kelipatan Rp 1.000 (bebas receh ratusan)">
+                            <i class="fa-solid fa-sliders mr-1"></i>Bulatkan Rp 1.000
+                        </button>
+                        <button type="button" onclick="openSshCatalog2027('barjas')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-300 text-[#0d5da6] text-xs font-bold cursor-pointer transition">
+                            <i class="fa-solid fa-magnifying-glass mr-1"></i>Katalog SSH Barjas (10.798)
+                        </button>
+                        <button type="button" onclick="openMaintExcelImport('barjas')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300 text-[#107c41] text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-file-excel mr-1"></i>Import .ODS / Excel Barjas
+                        </button>
+                        <button type="button" onclick="openMaintSourcePicker('barjas')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-link mr-1 text-[#0d5da6]"></i>Tarik dari SPJ Barjas
+                        </button>
+                        <button type="button" onclick="addMaintItemRow('barjas')" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer transition">
+                            <i class="fa-solid fa-plus mr-1"></i>Tambah Bahan
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="excel-grid w-full text-xs">
+                        <thead>
+                            <tr class="excel-header">
+                                <th class="py-1.5 px-2 w-8 text-center">No</th>
+                                <th class="py-1.5 px-2 text-left min-w-[200px]">Nama Bahan / Barang / Jasa</th>
+                                <th class="py-1.5 px-2 w-28 text-left">Rekening</th>
+                                <th class="py-1.5 px-2 w-24 text-center">No. BNU/Nota</th>
+                                <th class="py-1.5 px-2 w-16 text-center">Vol</th>
+                                <th class="py-1.5 px-2 w-20 text-center">Satuan</th>
+                                <th class="py-1.5 px-2 w-28 text-right">Harga Sat (Rp)</th>
+                                <th class="py-1.5 px-2 w-28 text-right">Jumlah (Rp)</th>
+                                <th class="py-1.5 px-2 text-left min-w-[120px]">Toko / Ket</th>
+                                <th class="py-1.5 px-2 w-10 text-center"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="mp-barjas-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BAGIAN C: BELANJA MODAL (TABEL MODAL) -->
+            <div class="spj-card p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded bg-indigo-100 text-indigo-800 inline-flex items-center justify-center text-[10px] font-extrabold">C</span>
+                            <span>Peralatan &amp; Aset — Tabel Modal (Belanja Modal 5.2.*)</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-500">Tetap dipisahkan dari Belanja Operasi saat cetak &amp; rekap laporan ARKAS.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="openSshCatalog2027('modal')" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 text-xs font-bold cursor-pointer transition">
+                            <i class="fa-solid fa-magnifying-glass mr-1"></i>Katalog SSH Modal (616)
+                        </button>
+                        <button type="button" onclick="openMaintExcelImport('modal')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300 text-[#107c41] text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-file-excel mr-1"></i>Import .ODS / Excel Modal
+                        </button>
+                        <button type="button" onclick="openMaintSourcePicker('modal')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                            <i class="fa-solid fa-link mr-1 text-indigo-600"></i>Tarik dari SPJ Modal
+                        </button>
+                        <button type="button" onclick="addMaintItemRow('modal')" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer transition">
+                            <i class="fa-solid fa-plus mr-1"></i>Tambah Modal
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="excel-grid w-full text-xs">
+                        <thead>
+                            <tr class="excel-header">
+                                <th class="py-1.5 px-2 w-8 text-center">No</th>
+                                <th class="py-1.5 px-2 text-left min-w-[200px]">Nama Barang Modal / Aset</th>
+                                <th class="py-1.5 px-2 w-28 text-left">Rekening 5.2.*</th>
+                                <th class="py-1.5 px-2 w-24 text-center">No. BNU/Nota</th>
+                                <th class="py-1.5 px-2 w-16 text-center">Vol</th>
+                                <th class="py-1.5 px-2 w-20 text-center">Satuan</th>
+                                <th class="py-1.5 px-2 w-28 text-right">Harga Sat (Rp)</th>
+                                <th class="py-1.5 px-2 w-28 text-right">Jumlah (Rp)</th>
+                                <th class="py-1.5 px-2 text-left min-w-[120px]">Toko / Spesifikasi</th>
+                                <th class="py-1.5 px-2 w-10 text-center"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="mp-modal-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- BAGIAN D & E: KONSUMSI TUKANG (OPSIONAL) & FOTO PROGRES 0/50/100% -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="spj-card p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs sm:text-sm font-bold text-slate-900">D. Konsumsi Pekerja (Opsional)</h4>
+                            <p class="text-[11px] text-slate-500">Masuk ke kelompok Belanja Operasi jika ada konsumsi tukang.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="openMaintSourcePicker('konsumsi')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">
+                                <i class="fa-solid fa-link mr-1"></i>Tarik
+                            </button>
+                            <button type="button" onclick="addMaintKonsumsiRow()" class="px-2.5 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer">+ Baris</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="excel-grid w-full text-xs">
+                            <thead>
+                                <tr class="excel-header">
+                                    <th class="py-1.5 px-2 text-left">Uraian Konsumsi</th>
+                                    <th class="py-1.5 px-2 w-24 text-center">No. BNU</th>
+                                    <th class="py-1.5 px-2 w-28 text-right">Nominal (Rp)</th>
+                                    <th class="py-1.5 px-2 w-9"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="mp-konsumsi-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="spj-card p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs sm:text-sm font-bold text-slate-900">E. Lampiran Foto Dokumentasi</h4>
+                            <p class="text-[11px] text-slate-500">Hanya menampilkan foto bersih tanpa keterangan persentase (dikompresi otomatis).</p>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-upload"></i><span>Unggah Foto</span>
+                            <input type="file" accept="image/*" multiple onchange="handleMaintPhotoUpload(this)" class="hidden">
+                        </label>
+                    </div>
+                    <div id="mp-photos-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHEET 2–7: PRATINJAU CETAK F4/A4 -->
+    <div id="maint-sheet-rekap" class="hidden"><div id="render-maint-rekap-single"></div></div>
+    <div id="maint-sheet-barjas" class="hidden"><div id="render-maint-barjas-single"></div></div>
+    <div id="maint-sheet-modal" class="hidden"><div id="render-maint-modal-single"></div></div>
+    <div id="maint-sheet-tukang" class="hidden"><div id="render-maint-tukang-single"></div></div>
+    <div id="maint-sheet-hadir" class="hidden"><div id="render-maint-hadir-single"></div></div>
+    <div id="maint-sheet-foto" class="hidden"><div id="render-maint-foto-single"></div></div>
+
+    <!-- MODAL A: TARIK DATA DARI APLIKASI (ANTI-DOBEL BNU) -->
+    <div id="modal-maint-source-picker" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[88vh]">
+            <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 id="maint-picker-title" class="font-bold text-sm">Tarik Data ke Paket Pemeliharaan</h3>
+                <button type="button" onclick="closeModal('modal-maint-source-picker')" aria-label="Tutup dialog" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <input type="search" id="maint-picker-search" oninput="renderMaintSourcePickerRows()" placeholder="Cari BNU, uraian, atau kode rekening…" class="rounded-lg border border-slate-300 px-3 py-1.5 outline-none w-full sm:w-80">
+                    <span id="maint-picker-hint" class="text-[11px] text-slate-500">Item yang sudah dipakai paket lain diberi tanda peringatan anti-dobel.</span>
+                </div>
+                <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                    <table class="w-full text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                                <th class="py-2 px-2 w-10 text-center">Pilih</th>
+                                <th class="py-2 px-2 w-24 text-center">BNU</th>
+                                <th class="py-2 px-2 w-24 text-center">Tanggal</th>
+                                <th class="py-2 px-2 w-32 text-left">Rekening</th>
+                                <th class="py-2 px-2 text-left">Uraian &amp; Status</th>
+                                <th class="py-2 px-2 w-28 text-right">Nominal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="maint-picker-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                <span id="maint-picker-selected-info" class="text-xs font-semibold text-slate-600">Dipilih: 0 baris</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeModal('modal-maint-source-picker')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer">Batal</button>
+                    <button type="button" onclick="confirmMaintSourcePicker()" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#0d5da6] hover:bg-[#0b4f90] text-white cursor-pointer">Masukkan ke Paket</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL B: IMPORT / PASTE EXCEL TABEL BARJAS & TABEL MODAL -->
+    <div id="modal-maint-excel-import" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 id="maint-excel-title" class="font-bold text-sm">Import Tabel Excel / Copy-Paste</h3>
+                <button type="button" onclick="closeModal('modal-maint-excel-import')" aria-label="Tutup dialog" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <label class="dropzone-box rounded-xl p-4 text-center cursor-pointer flex flex-col items-center justify-center">
+                        <i class="fa-solid fa-file-excel text-2xl text-[#107c41] mb-1.5"></i>
+                        <span class="font-bold text-slate-800">Pilih File .ODS / Excel / CSV</span>
+                        <span class="text-[11px] text-slate-500 mt-0.5">Mendukung BARJAS.ods, MODAL.ods, .xlsx, .xls, dan .csv.</span>
+                        <input type="file" id="inp-maint-excel-file" accept=".ods,.xlsx,.xls,.csv" onchange="handleMaintExcelFileSelect(this)" class="hidden">
+                    </label>
+                    <div class="space-y-1.5">
+                        <label for="inp-maint-excel-paste" class="block font-bold text-slate-700">Atau Copy-Paste Langsung dari Excel / Spreadsheet:</label>
+                        <textarea id="inp-maint-excel-paste" rows="4" oninput="parseMaintPastePreview()" placeholder="Nama Barang	Vol	Satuan	Harga Satuan	Rekening	No BNU	Toko&#10;Cat Tembok 25kg	2	Pail	450000	5.1.02.01.01.0001	BNU15	TB Jaya" class="w-full rounded-xl border border-slate-300 p-2.5 font-mono text-[11px] outline-none"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span id="maint-excel-preview-info">Pratinjau: belum ada baris terbaca.</span>
+                    <button type="button" onclick="parseMaintPastePreview()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold cursor-pointer">Baca Ulang Teks</button>
+                </div>
+
+                <div class="border border-slate-200 rounded-xl overflow-x-auto max-h-60">
+                    <table class="w-full text-xs border-collapse tabular-nums">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                                <th class="py-1.5 px-2 w-8 text-center">No</th>
+                                <th class="py-1.5 px-2 text-left">Nama Barang / Bahan</th>
+                                <th class="py-1.5 px-2 w-14 text-center">Vol</th>
+                                <th class="py-1.5 px-2 w-16 text-center">Satuan</th>
+                                <th class="py-1.5 px-2 w-24 text-right">Harga Sat</th>
+                                <th class="py-1.5 px-2 w-24 text-right">Jumlah</th>
+                                <th class="py-1.5 px-2 w-28 text-left">Rekening</th>
+                                <th class="py-1.5 px-2 w-20 text-center">BNU</th>
+                            </tr>
+                        </thead>
+                        <tbody id="maint-excel-preview-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                    <input type="checkbox" id="chk-maint-excel-replace" class="accent-[#0d5da6]">
+                    <span>Ganti seluruh isi tabel tujuan (kosongkan centang untuk menambahkan)</span>
+                </label>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeModal('modal-maint-excel-import')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer">Batal</button>
+                    <button type="button" onclick="confirmMaintExcelImport()" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-[#0d5da6] hover:bg-[#0b4f90] text-white cursor-pointer">Tambahkan ke Paket</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL C: KATALOG REFERENSI SSH ARKAS 2027 (BARJAS.ods & MODAL.ods) -->
+    <div id="modal-ssh-catalog-2027" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 id="ssh-cat-title" class="font-bold text-sm">Referensi SSH ARKAS 2027</h3>
+                <button type="button" onclick="closeModal('modal-ssh-catalog-2027')" aria-label="Tutup dialog" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-4 space-y-3 overflow-hidden flex flex-col flex-1 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <input type="search" id="ssh-cat-search" oninput="renderSshCatalogRows()" placeholder="Cari barang: cat tembok, semen, keramik, pipa, pintu, pompa air, tukang…" class="flex-1 min-w-[240px] rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-[#0d5da6]">
+                    <span id="ssh-cat-stat" class="text-[11px] font-semibold text-slate-500">Siap memuat katalog…</span>
+                </div>
+                <div id="ssh-cat-chips" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+                <div class="border border-slate-200 rounded-xl overflow-auto flex-1">
+                    <table class="w-full text-xs border-collapse tabular-nums">
+                        <thead class="sticky top-0 bg-slate-100 z-10">
+                            <tr class="text-slate-600 font-bold border-b border-slate-200">
+                                <th class="py-2 px-2 w-52 text-left">Rekening &amp; ID Barang</th>
+                                <th class="py-2 px-2 text-left">Nama Barang / Jasa (SSH 2027)</th>
+                                <th class="py-2 px-2 w-24 text-center">Satuan</th>
+                                <th class="py-2 px-2 w-28 text-right">Harga SSH (Rp)</th>
+                                <th class="py-2 px-2 w-20 text-center">Vol</th>
+                                <th class="py-2 px-2 w-24 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ssh-cat-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span>Klik <strong>+ Tambah</strong> pada barang yang dibutuhkan — Anda bisa menambahkan beberapa item sekaligus tanpa menutup jendela.</span>
+                <button type="button" onclick="closeModal('modal-ssh-catalog-2027')" class="px-4 py-1.5 rounded-xl font-bold text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 cursor-pointer">Selesai &amp; Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL D: AUTO-RINCI OTOMATIS DARI NOMINAL BKU / TARGET (MISAL 5 JUTA -> PAS TARGET, BEBAS DIEDIT) -->
+    <div id="modal-maint-auto-rab" class="no-print hidden fixed inset-0 z-[95] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="spj-modal-card bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-[#0f172a] text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                    <span>Auto-Rinci Pemeliharaan dari BKU / Nominal Target (SSH ARKAS 2027)</span>
+                </h3>
+                <button type="button" onclick="closeModal('modal-maint-auto-rab')" aria-label="Tutup dialog" class="text-white/80 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 text-slate-700 leading-relaxed">
+                    Pilih baris <strong>Pemeliharaan dari BKU</strong> (atau ketik nominal langsung, contoh <strong>5000000</strong>). Aplikasi otomatis menyusun rincian <strong>Upah Tukang (Rp 180.000/OH)</strong> + <strong>Bahan Bangunan SSH 2027</strong> tepat pas target (<strong>Selisih Rp 0</strong>). Setelah diterapkan, <strong>semua baris bebas diedit, diganti, ditambah, atau dihapus!</strong>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="md:col-span-2">
+                        <label for="autorab-bku-select" class="block font-bold text-slate-700 mb-1">Ambil dari Baris BKU / SPJ Pemeliharaan (Opsional)</label>
+                        <select id="autorab-bku-select" onchange="handleMaintAutoRabPickBku(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 outline-none focus:border-[#0d5da6]"></select>
+                    </div>
+                    <div>
+                        <label for="autorab-target-nominal" class="block font-bold text-slate-700 mb-1">Target Nominal Total (Rp)</label>
+                        <input type="number" id="autorab-target-nominal" min="0" step="50000" value="5000000" oninput="generateMaintAutoRabPreview(false)" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-extrabold text-slate-900 outline-none focus:border-[#0d5da6] tabular-nums">
+                    </div>
+                    <div>
+                        <label for="autorab-job-type" class="block font-bold text-slate-700 mb-1">Jenis Pekerjaan Pemeliharaan</label>
+                        <select id="autorab-job-type" onchange="generateMaintAutoRabPreview(false)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+                            <option value="pengecatan">Pengecatan Ruang Kelas / Gedung</option>
+                            <option value="wc_sanitasi">Perbaikan WC / Sanitasi / Pipa Air</option>
+                            <option value="atap_plafon">Perbaikan Atap / Plafon / Genteng</option>
+                            <option value="pintu_jendela">Perbaikan Pintu, Jendela &amp; Kunci</option>
+                            <option value="lantai_dinding">Perbaikan Lantai / Keramik / Dinding</option>
+                            <option value="listrik">Perbaikan Instalasi Listrik Sekolah</option>
+                            <option value="umum">Pemeliharaan Umum Bangunan Sekolah</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="autorab-labor-pct" class="block font-bold text-slate-700 mb-1">Komposisi Biaya: <span id="autorab-labor-pct-lbl" class="text-[#0d5da6]">30% Upah : 70% Bahan</span></label>
+                        <input type="range" id="autorab-labor-pct" min="0" max="60" step="5" value="30" oninput="generateMaintAutoRabPreview(false)" class="w-full accent-[#0d5da6]">
+                    </div>
+                    <div>
+                        <label for="autorab-source-bnu" class="block font-bold text-slate-700 mb-1">No. BNU / Bukti (Opsional)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="autorab-source-bnu" placeholder="Contoh: BNU99" oninput="generateMaintAutoRabPreview(false)" class="flex-1 rounded-xl border border-slate-300 px-3 py-1.5 font-mono font-bold outline-none focus:border-[#0d5da6]">
+                            <button type="button" onclick="generateMaintAutoRabPreview(true)" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold cursor-pointer whitespace-nowrap">
+                                <i class="fa-solid fa-shuffle mr-1"></i>Acak Item
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="autorab-preview-box"></div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="chk-autorab-replace" checked class="accent-[#0d5da6]">
+                    <span>Ganti rincian Upah &amp; Barjas di paket aktif (matikan jika ingin menambahkan)</span>
+                </label>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeModal('modal-maint-auto-rab')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer">Batal</button>
+                    <button type="button" onclick="applyMaintAutoRabToPackage()" class="px-4 py-1.5 rounded-xl text-xs font-extrabold bg-[#0d5da6] hover:bg-[#0b4f90] text-white cursor-pointer">
+                        <i class="fa-solid fa-check mr-1"></i>Terapkan ke Paket (Bisa Diedit)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

@@ -411,7 +411,8 @@ async function enableSecurityVault() {
         const pwWrap = await secWrapRawDek(rawDek, pw, iter);
         const recWrap = await secWrapRawDek(rawDek, normalizeRecoveryKeyInput(recoveryKey), iter);
         const dekKey = await secImportDekKey(rawDek);
-        const enc = await secEncryptStringWithKey(JSON.stringify(appState), dekKey);
+        const rawForEnc = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+        const enc = await secEncryptStringWithKey(rawForEnc, dekKey);
         const envelope = { __encrypted: true, v: 1, alg: 'AES-256-GCM', iv: enc.iv, ct: enc.ct };
 
         try {
@@ -551,7 +552,8 @@ async function unlockSecurityVault(event) {
         secVaultRuntime.unlocked = true;
         secVaultRuntime.dekKey = dekKey;
         if (needsImmediateEncrypt) {
-            await enqueueEncryptedStateSave(JSON.stringify(appState));
+            const rawForEnc = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            await enqueueEncryptedStateSave(rawForEnc);
         }
 
         clearSecurityCooldownInterval();
@@ -733,7 +735,8 @@ async function disableSecurityVault() {
     try {
         await secUnwrapRawDek(meta.pwWrap, pw, meta.iter || 150000);
         await secVaultRuntime.writePromise;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+        localStorage.setItem(STORAGE_KEY, compact);
         clearSecMeta();
         secVaultRuntime.unlocked = false;
         secVaultRuntime.dekKey = null;

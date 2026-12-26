@@ -44,12 +44,17 @@ function countInlineBase64PhotosInState(stateObj = appState) {
     };
     (stateObj.transactions || []).forEach(tx => {
         (tx.photos || []).forEach(ph => inspectUrl(ph?.dataUrl));
+        inspectUrl(tx?.pembandingan?.p1?.gambar);
+        inspectUrl(tx?.pembandingan?.p2?.gambar);
     });
     (stateObj.meetings || []).forEach(m => {
         (m.photoGrid || []).forEach(sl => inspectUrl(sl?.dataUrl));
     });
     (stateObj.ekskulPeriods || []).forEach(per => {
         (per.photos || []).forEach(ph => inspectUrl(ph?.dataUrl));
+    });
+    (stateObj.maintenancePackages || []).forEach(pkg => {
+        (pkg.photos || []).forEach(ph => inspectUrl(ph?.dataUrl));
     });
     (stateObj.transporItems || []).forEach(tr => inspectUrl(tr?.visumStamp));
     return { count, approxBytes };
@@ -85,12 +90,17 @@ async function migrateInlinePhotosToMediaFolder(silent = false) {
         if (!ws || typeof ws !== 'object') return;
         for (const tx of (ws.transactions || [])) {
             for (const ph of (tx.photos || [])) await convertField(ph, 'dataUrl');
+            if (tx.pembandingan?.p1) await convertField(tx.pembandingan.p1, 'gambar');
+            if (tx.pembandingan?.p2) await convertField(tx.pembandingan.p2, 'gambar');
         }
         for (const m of (ws.meetings || [])) {
             for (const sl of (m.photoGrid || [])) await convertField(sl, 'dataUrl');
         }
         for (const per of (ws.ekskulPeriods || [])) {
             for (const ph of (per.photos || [])) await convertField(ph, 'dataUrl');
+        }
+        for (const pkg of (ws.maintenancePackages || [])) {
+            for (const ph of (pkg.photos || [])) await convertField(ph, 'dataUrl');
         }
         for (const tr of (ws.transporItems || [])) {
             await convertField(tr, 'visumStamp');
@@ -141,11 +151,19 @@ async function _fetchMediaPathAsDataUrl(relUrl, cacheMap) {
 }
 
 async function hydrateExternalMediaInStateClone(sourceState) {
-    const cloned = JSON.parse(JSON.stringify(sourceState || {}));
+    const baseSrc = typeof buildPersistableState === 'function' ? buildPersistableState(sourceState) : sourceState;
+    const cloned = JSON.parse(JSON.stringify(baseSrc || {}));
     const cache = new Map();
     const hydrateField = async (holder, prop) => {
         const v = holder?.[prop];
-        if (typeof v === 'string' && !v.startsWith('data:') && (v.includes('data_lokal/media/') || v.startsWith('/media/'))) {
+        if (!v || typeof v !== 'string') return;
+        if (v.startsWith('data:')) return;
+        if (typeof resolveWebIdbMediaAsDataUrl === 'function' && (v.startsWith('idb-media://') || v.startsWith('blob:'))) {
+            const dUrl = await resolveWebIdbMediaAsDataUrl(v, cache);
+            if (dUrl) holder[prop] = dUrl;
+            return;
+        }
+        if (v.includes('data_lokal/media/') || v.startsWith('/media/')) {
             holder[prop] = await _fetchMediaPathAsDataUrl(v, cache);
         }
     };
@@ -153,12 +171,17 @@ async function hydrateExternalMediaInStateClone(sourceState) {
         if (!ws || typeof ws !== 'object') return;
         for (const tx of (ws.transactions || [])) {
             for (const ph of (tx.photos || [])) await hydrateField(ph, 'dataUrl');
+            if (tx.pembandingan?.p1) await hydrateField(tx.pembandingan.p1, 'gambar');
+            if (tx.pembandingan?.p2) await hydrateField(tx.pembandingan.p2, 'gambar');
         }
         for (const m of (ws.meetings || [])) {
             for (const sl of (m.photoGrid || [])) await hydrateField(sl, 'dataUrl');
         }
         for (const per of (ws.ekskulPeriods || [])) {
             for (const ph of (per.photos || [])) await hydrateField(ph, 'dataUrl');
+        }
+        for (const pkg of (ws.maintenancePackages || [])) {
+            for (const ph of (pkg.photos || [])) await hydrateField(ph, 'dataUrl');
         }
         for (const tr of (ws.transporItems || [])) {
             await hydrateField(tr, 'visumStamp');
@@ -176,6 +199,7 @@ async function hydrateExternalMediaInStateClone(sourceState) {
 // -------------------- TITIK PULIH OTOMATIS (ROLLING SNAPSHOTS) --------------------
 
 async function createAutoDiskSnapshot(label = 'Titik Pulih Otomatis') {
+    if (typeof flushStatePersistNow === 'function') flushStatePersistNow();
     if (typeof isWebIdbModeActive === 'function' && isWebIdbModeActive()) {
         return typeof createWebIdbSnapshot === 'function' ? await createWebIdbSnapshot(label) : null;
     }
@@ -257,12 +281,15 @@ async function refreshDiskSnapshotsModalList() {
 
     if (isWebMode && typeof listWebIdbSnapshots === 'function') {
         try {
+            const mediaStats = typeof getWebIdbMediaStats === 'function'
+                ? await getWebIdbMediaStats().catch(() => ({ count: 0, bytes: 0 }))
+                : { count: inlineInfo.count, bytes: inlineInfo.approxBytes };
             if (statDb) statDb.textContent = formatByteSizeId(diskSyncRuntime?.lastSavedBytes || 0);
-            if (statMedia) statMedia.textContent = `${inlineInfo.count} Foto (IndexedDB)`;
+            if (statMedia) statMedia.textContent = `${mediaStats.count || 0} Foto (${formatByteSizeId(mediaStats.bytes || 0)})`;
             const dbSub = document.getElementById('snap-stat-db-sub');
             const mediaSub = document.getElementById('snap-stat-media-sub');
-            if (dbSub) dbSub.textContent = 'IndexedDB Browser (Privat & Anti-Batas 5 MB)';
-            if (mediaSub) mediaSub.textContent = 'Tersimpan lokal di browser Anda';
+            if (dbSub) dbSub.textContent = 'IndexedDB Browser (Teks JSON Ringan, Bebas Duplikasi)';
+            if (mediaSub) mediaSub.textContent = 'Binary Blob terpisah di store media IndexedDB';
             const snaps = await listWebIdbSnapshots();
             if (snaps.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Mode Web Aman (IndexedDB Browser): Belum ada titik pulih. Klik <strong>"+ Buat Titik Pulih Sekarang"</strong> di atas.</td></tr>';
@@ -372,7 +399,10 @@ async function restoreDiskSnapshotById(snapId) {
         }
         appState = sanitizeState(restoredObj);
         appState._diskSavedAt = Date.now();
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+        try {
+            const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            localStorage.setItem(STORAGE_KEY, compact);
+        } catch (e) {}
         initAllViews();
         if (typeof renderDualUploadStatusPills === 'function') renderDualUploadStatusPills();
         await refreshDiskSnapshotsModalList();

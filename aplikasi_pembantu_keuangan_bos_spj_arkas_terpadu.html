@@ -70,7 +70,10 @@
                             <div id="nav-school-name" class="text-[11px] text-sky-100/85 truncate mt-0.5">SD NEGERI CIPTAGUMATI</div>
                         </div>
                     </div>
-                    <button type="button" onclick="toggleMainNavMenu(event, false)" title="Tutup / Lipat Sidebar" class="w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white cursor-pointer shrink-0 transition lg:w-7 lg:h-7" aria-label="Tutup / Lipat Sidebar"><i class="fa-solid fa-xmark text-sm"></i></button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" id="btn-sidebar-pin" onclick="toggleSidebarPin(event)" title="Kunci agar sidebar selalu muncul / klik lagi untuk mode auto-muncul" aria-label="Sematkan atau aktifkan auto-muncul sidebar" aria-pressed="true" class="hidden lg:flex w-7 h-7 rounded-lg bg-white text-[#0d5da6] hover:bg-sky-50 items-center justify-center cursor-pointer transition shadow-sm"><i id="icon-sidebar-pin" class="fa-solid fa-thumbtack text-xs"></i></button>
+                        <button type="button" onclick="toggleMainNavMenu(event, false)" title="Tutup Menu" class="lg:hidden w-8 h-8 rounded-lg hover:bg-white/15 flex items-center justify-center text-white/80 hover:text-white cursor-pointer shrink-0 transition" aria-label="Tutup Menu"><i class="fa-solid fa-xmark text-sm"></i></button>
+                    </div>
                 </div>
 
                 <!-- Menu Vertikal Terstruktur -->
@@ -101,6 +104,11 @@
                         <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-route"></i></span>
                         <span class="flex-1 truncate">Transpor &amp; SPPD</span>
                         <span id="sb-badge-transpor" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
+                    </button>
+                    <button type="button" id="main-nav-pemeliharaan" onclick="switchMainModule('pemeliharaan')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
+                        <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                        <span class="flex-1 truncate">Paket Pemeliharaan</span>
+                        <span id="sb-badge-pemeliharaan" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
                     </button>
 
                     <div class="sidebar-group-label pt-2.5">Pembukuan &amp; Sistem</div>
@@ -189,8 +197,7 @@
 
                         <!-- Indikator Auto-Save & Titik Pulih Otomatis -->
                         <button type="button" id="btn-header-disk-status" onclick="handleHeaderDiskStatusClick()" title="Penyimpanan harddisk lokal, optimasi media foto &amp; riwayat titik pulih otomatis" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-medium cursor-pointer transition">
-                            <span class="w-2 h-2 rounded-full bg-[#107c41]"></span>
-                            <i id="header-disk-icon" class="fa-solid fa-hard-drive text-slate-400 hidden"></i>
+                            <i id="header-disk-icon" class="fa-solid fa-circle-check text-[#107c41] text-[10px]"></i>
                             <span id="header-disk-label">Tersimpan</span>
                         </button>
 
@@ -288,6 +295,9 @@
     <script src="js/modules/konsumsi-ai-excel.js"></script>
     <script src="js/modules/honor.js"></script>
     <script src="js/modules/honor-ekskul-excel.js"></script>
+    <script src="js/modules/pemeliharaan.js"></script>
+    <script src="js/modules/ssh-catalog-2027.js"></script>
+    <script src="js/modules/maint-auto-rab.js"></script>
     <script src="js/modules/profil.js"></script>
     <script src="js/modules/backup-ai.js"></script>
     <script src="js/modules/rkas12.js"></script>
@@ -295,9 +305,11 @@
     <script src="js/modules/security-vault.js"></script>
     <script src="js/print/print-engine.js"></script>
     <script src="js/print/spj-docs.js"></script>
+    <script src="js/print/siplah-docs.js"></script>
     <script src="js/print/konsumsi-docs.js"></script>
     <script src="js/print/honor-docs.js"></script>
     <script src="js/print/transpor-docs.js"></script>
+    <script src="js/print/pemeliharaan-docs.js"></script>
     <script src="js/print/rkas-reconcile-docs.js"></script>
     <script src="js/boot.js"></script>
 </body>

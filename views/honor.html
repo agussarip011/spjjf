@@ -82,7 +82,7 @@
                             <button type="button" id="btn-honor-mode-kuota" onclick="switchHonorMode('kuota')" class="w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
                                 <span class="inline-flex items-center gap-2">
                                     <i id="icon-mode-kuota" class="fa-solid fa-wifi text-slate-400 text-[11px]"></i>
-                                    <span>Pulsa &amp; Kuota Internet (Opt/Bend)</span>
+                                    <span>Pulsa &amp; Kuota Internet</span>
                                 </span>
                                 <span id="badge-mode-kuota-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Org</span>
                             </button>
@@ -110,9 +110,6 @@
             </button>
             <button type="button" id="honor-tab-daftar" onclick="switchHonorSheet('daftar')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
                 <i class="fa-solid fa-money-check-dollar" aria-hidden="true"></i><span id="honor-tab-daftar-label">Daftar Penerimaan Honor</span>
-            </button>
-            <button type="button" id="honor-tab-kwitansi" onclick="switchHonorSheet('kwitansi')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-receipt" aria-hidden="true"></i><span>Kuitansi Honor</span>
             </button>
             <button type="button" id="honor-tab-jadwal" onclick="switchHonorSheet('jadwal')" class="sheet-tab hidden px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
                 <i class="fa-solid fa-calendar-check" aria-hidden="true"></i><span>Jadwal Kehadiran</span>
@@ -489,7 +486,7 @@
             </div>
         </div>
 
-        <!-- SEKSI 4: BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET (OPERATOR & BENDAHARA) -->
+        <!-- SEKSI 4: BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET -->
         <div id="master-kuota-section" class="hidden space-y-4 rounded-2xl p-3 sm:p-4 bg-slate-50/70 border border-slate-200 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                 <div class="flex items-center gap-2">
@@ -538,14 +535,14 @@
                 </div>
             </div>
 
-            <!-- Bagian J: Daftar Penerima Pulsa / Kuota Internet (Operator & Bendahara) -->
+            <!-- Bagian J: Daftar Penerima Pulsa / Kuota Internet -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-sim-card text-cyan-600 mr-1.5"></i>J. Daftar Penerima Pulsa / Kuota Internet (Operator &amp; Bendahara)
+                            <i class="fa-solid fa-sim-card text-cyan-600 mr-1.5"></i>J. Daftar Penerima Pulsa / Kuota Internet
                         </h3>
-                        <p class="text-[11px] text-cyan-900/75 mt-0.5">Digunakan sebagai bukti penerimaan/pengisian kuota internet untuk Operator Sekolah dan Bendahara BOS.</p>
+                        <p class="text-[11px] text-cyan-900/75 mt-0.5">Digunakan sebagai bukti penerimaan/pengisian pulsa &amp; kuota internet untuk semua penerima di sekolah (Guru, Tendik, Operator, Bendahara, dll.).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
                         <button type="button" onclick="fillKuotaOperatorBendahara()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
@@ -571,7 +568,7 @@
                                 <th class="py-2 px-1.5 w-10">No</th>
                                 <th class="py-2 px-2 min-w-[180px]">Nama Penerima</th>
                                 <th class="py-2 px-2 w-40">No. HP / Provider</th>
-                                <th class="py-2 px-2 w-40">Jabatan (Operator / Bendahara)</th>
+                                <th class="py-2 px-2 w-40">Jabatan</th>
                                 <th class="py-2 px-1.5 w-14">Vol</th>
                                 <th class="py-2 px-1.5 w-24">Satuan</th>
                                 <th class="py-2 px-2 w-28">Nominal (Rp)</th>
@@ -628,43 +625,6 @@
         </div>
         <div class="overflow-x-auto pb-4">
             <div id="render-honor-daftar-single" class="max-w-[297mm] mx-auto"></div>
-        </div>
-    </div>
-
-    <!-- SHEET 3.3: KWITANSI HONOR (PORTRAIT) -->
-    <div id="honor-sheet-kwitansi" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-300 p-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 text-xs">
-                    <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold">ORIENTASI: PORTRAIT</span>
-                    <span class="text-slate-600 hidden sm:inline">Sesuaikan tampilan Kwitansi Pembayaran Honorarium BOSP:</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="toggleHonorLayoutPanel('kwitansi')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-sliders"></i><span>Sesuaikan Tampilan</span>
-                    </button>
-                    <button type="button" onclick="resetHonorLayout('kwitansi')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        Reset Tampilan
-                    </button>
-                </div>
-            </div>
-            <div id="honor-layout-panel-kwitansi" class="hidden mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Konten</span><span id="lbl-hkw-tableW">100%</span></label>
-                    <input type="range" min="80" max="100" value="100" oninput="updateHonorLayoutSetting('kwitansi','tableW',this.value)" class="w-full accent-[#107c41]">
-                </div>
-                <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Ukuran Huruf</span><span id="lbl-hkw-font">10.5pt</span></label>
-                    <input type="range" min="9" max="12.5" step="0.5" value="10.5" oninput="updateHonorLayoutSetting('kwitansi','font',this.value)" class="w-full accent-[#107c41]">
-                </div>
-                <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Jarak 2 Logo Kop</span><span class="logo-offset-label text-[#107c41]">4%</span></label>
-                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#107c41]">
-                </div>
-            </div>
-        </div>
-        <div class="overflow-x-auto pb-4">
-            <div id="render-honor-kwitansi-single" class="max-w-[210mm] mx-auto"></div>
         </div>
     </div>
 

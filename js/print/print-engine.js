@@ -108,7 +108,7 @@ function executePrintDirect(htmlContent, mode = 'portrait', title = 'Cetak SPJ')
     } else if (mode === 'portrait') {
         pageRules = `@page { size: ${dim.portrait}; margin: 0; } @page portrait-page { size: ${dim.portrait}; margin: 0; } @page landscape-page { size: ${dim.portrait}; margin: 0; }`;
     } else {
-        pageRules = `@page { size: ${dim.portrait}; margin: 0; } @page portrait-page { size: ${dim.portrait}; margin: 0; } @page landscape-page { size: ${dim.landscape}; margin: 0; }`;
+        pageRules = `@page { margin: 0; } @page portrait-page { size: ${dim.portrait}; margin: 0; } @page landscape-page { size: ${dim.landscape}; margin: 0; }`;
     }
 
     const baseHrefTag = (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol))

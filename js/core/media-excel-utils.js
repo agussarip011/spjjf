@@ -148,18 +148,18 @@ function updateHeaderDiskStatusUI(status, detail = '') {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-circle-check text-[#107c41] text-[10px]';
         lbl.textContent = `Tersimpan${sizeTxt}`;
-        btn.title = `Tersimpan otomatis di harddisk lokal: data_lokal\\database_spj_bos.json${sizeTxt}. Bebas batas 5 MB browser & aman walau riwayat browser dihapus.`;
+        btn.title = `Tersimpan otomatis di harddisk lokal: data_lokal\\database_spj_bos.json${sizeTxt} (teks JSON saja — foto dokumentasi tersimpan terpisah di data_lokal\\media\\ agar tetap ringan). Klik untuk melihat statistik & titik pulih.`;
         if (foot) {
-            foot.innerHTML = `<i class="fa-solid fa-circle-check text-[#107c41] mr-1"></i>Database lokal aktif: <strong>data_lokal/database_spj_bos.json</strong>${sizeTxt} &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
+            foot.innerHTML = `<i class="fa-solid fa-circle-check text-[#107c41] mr-1"></i>Database lokal aktif: <strong>data_lokal/database_spj_bos.json</strong>${sizeTxt} (foto terpisah di <code>media/</code>) &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
         }
     } else if (status === 'web_saved') {
         const sizeTxt = diskSyncRuntime.lastSavedBytes > 0 ? ` (${formatByteSizeId(diskSyncRuntime.lastSavedBytes)})` : '';
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-circle-check text-[#107c41] text-[10px]';
         lbl.textContent = `Tersimpan Web${sizeTxt}`;
-        btn.title = `Mode Web Aman (Cloudflare / Browser): Data tersimpan privat di IndexedDB browser${sizeTxt} (bebas batas 5 MB, tidak dikirim ke server publik). Gunakan Backup JSON untuk pindah perangkat.`;
+        btn.title = `Mode Web Aman (Cloudflare / Browser): Data teks JSON tersimpan privat di IndexedDB${sizeTxt}, sedangkan foto disimpan terpisah sebagai Blob biner di store media IndexedDB. Gunakan Backup JSON untuk pindah perangkat.`;
         if (foot) {
-            foot.innerHTML = `<i class="fa-solid fa-shield-halved text-[#107c41] mr-1"></i>Mode Web Aman (IndexedDB Lokal Browser${sizeTxt}) &bull; Data tidak dikirim ke server publik &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
+            foot.innerHTML = `<i class="fa-solid fa-shield-halved text-[#107c41] mr-1"></i>Mode Web Aman (IndexedDB Lokal Browser${sizeTxt} &bull; Foto di Blob Store terpisah) &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
         }
     } else if (status === 'browser_only') {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold cursor-pointer transition';
@@ -190,6 +190,7 @@ function showDiskStorageInfoToast() {
 }
 
 async function flushDiskAutoSaveQueue() {
+    if (typeof flushStatePersistNow === 'function') flushStatePersistNow();
     if (diskSyncRuntime.storageMode === 'web-idb' && typeof flushWebIdbSaveQueue === 'function') {
         await flushWebIdbSaveQueue();
         return;
@@ -316,7 +317,8 @@ async function tryRestoreFromLocalDiskOnBoot() {
             // Belum ada file di data_lokal/, cadangkan state saat ini ke harddisk
             if (!document.body.classList.contains('vault-locked') && typeof appState === 'object' && appState) {
                 appState._diskSavedAt = Date.now();
-                scheduleDiskAutoSave(JSON.stringify(appState));
+                const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+                scheduleDiskAutoSave(compact);
             } else {
                 const existingEnc = localStorage.getItem(STORAGE_KEY);
                 if (existingEnc) scheduleDiskAutoSave(existingEnc);
@@ -349,12 +351,19 @@ async function tryRestoreFromLocalDiskOnBoot() {
         if (shouldAdoptDisk && diskObj && (diskObj.school || Array.isArray(diskObj.transactions) || Array.isArray(diskObj.drafts))) {
             appState = sanitizeState(diskObj);
             appState._diskSavedAt = diskTs || Date.now();
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {
+            const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            try { localStorage.setItem(STORAGE_KEY, compact); } catch (e) {
                 diskSyncRuntime.localQuotaExceeded = true;
+            }
+            // Jika file disk lama masih memiliki duplikasi fiscalWorkspaces[tahunAktif], rampingkan otomatis sekali
+            const hasLegacyDup = Boolean(diskObj?.fiscalWorkspaces?.[String(appState.school?.tahun || '2026')]?.drafts?.length);
+            if (hasLegacyDup && compact.length < rawText.length * 0.8) {
+                scheduleDiskAutoSave(compact);
             }
             restored = true;
         } else if (localParsed && localTs > diskTs) {
-            scheduleDiskAutoSave(JSON.stringify(appState));
+            const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            scheduleDiskAutoSave(compact);
         }
     } catch (e) {
         updateHeaderDiskStatusUI('browser_only');

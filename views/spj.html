@@ -9,7 +9,7 @@
                 <span id="badge-draft-count" class="ml-1 px-1.5 py-0.5 rounded-full bg-black/15 text-[10px]">0</span>
             </button>
             <button type="button" id="spj-tab-transaksi" onclick="switchSpjTab('transaksi')" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer transition">
-                <i class="fa-solid fa-list-check mr-1"></i>2. Daftar Transaksi &amp; Cetak 5 SPJ
+                <i class="fa-solid fa-file-shield mr-1"></i>2. Data Pendukung SIPLah
                 <span id="badge-tx-count" class="ml-1 px-1.5 py-0.5 rounded-full bg-black/15 text-[10px]">0</span>
             </button>
             <button type="button" id="spj-tab-penyedia" onclick="switchSpjTab('penyedia')" class="subtab-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer transition">
@@ -333,17 +333,17 @@
         </div>
     </div>
 
-    <!-- TAB 1.2: DAFTAR TRANSAKSI & CETAK 5 SPJ (HALAMAN AWAL SIMPEL DATA UTAMA + 6 SHEET CETAK) -->
+    <!-- TAB 1.2: DATA PENDUKUNG SIPLAH (7 SHEET: DATA, WORKPLAN, PEMBANDINGAN, NEGOSIASI, SP, PEMERIKSAAN, BAST) -->
     <div id="spj-pane-transaksi" class="hidden space-y-4">
         <datalist id="arkas-rekening-datalist"></datalist>
 
-        <!-- Ribbon Navigasi Worksheet SPJ -->
+        <!-- Ribbon Navigasi Worksheet SIPLah -->
         <div class="spj-card overflow-visible">
             <div class="spj-ribbon bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl">
                 <div class="flex flex-wrap items-center gap-2.5">
                     <div class="flex items-center gap-2 pr-2.5 border-r border-white/25">
-                        <i class="fa-solid fa-file-invoice-dollar text-lg text-amber-300"></i>
-                        <span class="font-bold text-xs sm:text-sm tracking-tight">Transaksi &amp; Cetak 5 SPJ</span>
+                        <i class="fa-solid fa-file-shield text-lg text-amber-300"></i>
+                        <span class="font-bold text-xs sm:text-sm tracking-tight">Data Pendukung SIPLah (7 Sheet)</span>
                     </div>
                     <div class="flex items-center bg-black/25 rounded-lg p-1 border border-white/15">
                         <button type="button" onclick="prevTransaction()" aria-label="Transaksi Sebelumnya" title="Transaksi Sebelumnya" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
@@ -361,7 +361,7 @@
                         <i class="fa-solid fa-print"></i><span>Cetak Lembar Ini</span>
                     </button>
                     <button type="button" onclick="printActiveTxPaket5()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-layer-group"></i><span>Cetak Paket 5 SPJ</span>
+                        <i class="fa-solid fa-layer-group"></i><span>Cetak Paket SIPLah</span>
                     </button>
                     <div class="relative" id="wrap-menu-cetak">
                         <button type="button" onclick="toggleDropdown('menu-cetak-dokumen')" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white/10 hover:bg-white/20 text-white border border-white/20">
@@ -369,41 +369,38 @@
                             <span>Cetak Banyak</span>
                             <i class="fa-solid fa-chevron-down text-[10px]"></i>
                         </button>
-                        <div id="menu-cetak-dokumen" class="hidden absolute right-0 mt-1.5 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-40 text-xs">
-                            <button type="button" onclick="openPrintSelectModal('paket_lengkap')" class="w-full px-3.5 py-2 text-left hover:bg-emerald-50 flex items-center gap-2.5 cursor-pointer font-bold text-emerald-700">
-                                <i class="fa-solid fa-layer-group text-emerald-600 w-4"></i> Paket Lengkap SPJ (SP, BAST, SHP + Lampiran Gambar, Nota, Kuitansi)
+                        <div id="menu-cetak-dokumen" class="hidden absolute right-0 mt-1.5 w-76 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-40 text-xs">
+                            <button type="button" onclick="openPrintSelectModal('paket_siplah')" class="w-full px-3.5 py-2 text-left hover:bg-emerald-50 flex items-center gap-2.5 cursor-pointer font-bold text-emerald-700">
+                                <i class="fa-solid fa-layer-group text-emerald-600 w-4"></i> Paket Lengkap SIPLah (6 Dokumen)
                             </button>
                             <div class="my-1 border-t border-slate-100"></div>
-                            <button type="button" onclick="openPrintSelectModal('kwitansi')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
-                                <i class="fa-solid fa-receipt text-blue-600 w-4"></i> Kuitansi BOSP Saja
+                            <button type="button" onclick="openPrintSelectModal('workplan')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
+                                <i class="fa-solid fa-list-check text-blue-600 w-4"></i> Workplan (Perencanaan)
                             </button>
-                            <button type="button" onclick="openPrintSelectModal('invoice')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
-                                <i class="fa-solid fa-file-lines text-purple-600 w-4"></i> Nota Rekanan Saja
+                            <button type="button" onclick="openPrintSelectModal('pembandingan')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
+                                <i class="fa-solid fa-scale-balanced text-indigo-600 w-4"></i> Pembandingan (Produk I vs II)
                             </button>
-                            <button type="button" onclick="openPrintSelectModal('bast')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
-                                <i class="fa-solid fa-file-signature text-emerald-600 w-4"></i> BAST (Serah Terima) Saja
+                            <button type="button" onclick="openPrintSelectModal('negosiasi')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
+                                <i class="fa-solid fa-handshake text-amber-600 w-4"></i> Negosiasi Harga
                             </button>
-                            <button type="button" onclick="openPrintSelectModal('shp')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
-                                <i class="fa-solid fa-clipboard-check text-teal-600 w-4"></i> SHP (Hasil Pemeriksaan) Saja
+                            <button type="button" onclick="openPrintSelectModal('sp_siplah')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
+                                <i class="fa-solid fa-cart-shopping text-sky-600 w-4"></i> Surat Pesanan (SIPLah)
                             </button>
-                            <button type="button" onclick="openPrintSelectModal('gambar')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
-                                <i class="fa-solid fa-images text-pink-600 w-4"></i> Lampiran Gambar (Setelah SHP) Saja
+                            <button type="button" onclick="openPrintSelectModal('pemeriksaan')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
+                                <i class="fa-solid fa-clipboard-check text-teal-600 w-4"></i> Surat Hasil Pemeriksaan
                             </button>
-                            <button type="button" onclick="openPrintSelectModal('nota')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
-                                <i class="fa-solid fa-cart-shopping text-amber-600 w-4"></i> Surat Pesanan (SP) Saja
-                            </button>
-                            <button type="button" onclick="openPrintSelectModal('modela2')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
-                                <i class="fa-solid fa-file-invoice text-indigo-600 w-4"></i> Model A2 / Bukti Pengeluaran
+                            <button type="button" onclick="openPrintSelectModal('bast_siplah')" class="w-full px-3.5 py-2 text-left hover:bg-blue-50 flex items-center gap-2.5 cursor-pointer font-semibold text-slate-700">
+                                <i class="fa-solid fa-file-signature text-emerald-600 w-4"></i> BAST + Lampiran Gambar
                             </button>
                         </div>
                     </div>
-                    <button type="button" onclick="exportSpjToExcel()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Ekspor Excel Lengkap">
-                        <i class="fa-solid fa-file-excel"></i><span>Excel</span>
+                    <button type="button" onclick="exportSiplahWorkbookExcel()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Ekspor Excel 7 Sheet Data Pendukung SIPLah">
+                        <i class="fa-solid fa-file-excel text-[#107c41]"></i><span>Excel SIPLah</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Sub-Toolbar Konteks Bersih: Filter Bulan + Pencarian + Aksi Cepat + Ringkasan Aktif -->
+            <!-- Sub-Toolbar Konteks Bersih -->
             <div class="spj-subbar px-3.5 py-2 space-y-1.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
@@ -414,15 +411,15 @@
                         <div id="spj-tx-month-bar" class="inline-flex items-center"></div>
                         <div class="relative min-w-[180px] sm:w-60">
                             <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-2.5 top-2 text-[11px]" aria-hidden="true"></i>
-                            <input type="text" id="tx-search-input" aria-label="Cari uraian, BNU, atau rekanan" oninput="renderTransactionsTable()" placeholder="Cari uraian / BNU / rekanan…" class="w-full pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:border-[#0d5da6] outline-none">
+                            <input type="text" id="tx-search-input" aria-label="Cari BNU, barang, atau penyedia SIPLah" oninput="renderTransactionsTable()" placeholder="Cari BNU / barang / penyedia…" class="w-full pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white focus:border-[#0d5da6] outline-none">
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="enrichAllSpjItemsFromRkas(false)" title="Pecah otomatis Volume x Satuan x Harga Satuan pada Nota/BAST berdasarkan Kertas Kerja RKAS" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200">
+                        <button type="button" onclick="enrichAllSpjItemsFromRkas(false)" title="Pecah otomatis Volume x Satuan x Harga Satuan berdasarkan Kertas Kerja RKAS" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200">
                             <i class="fa-solid fa-boxes-stacked text-slate-500" aria-hidden="true"></i><span>Sinkron Vol RKAS</span>
                         </button>
-                        <button type="button" onclick="openSpjPreAuditModal()" title="Periksa tanggal hari Minggu/libur nasional, urutan tanggal SP vs BAST, nomor surat ganda & NTPN pajak" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200">
-                            <i class="fa-solid fa-clipboard-check text-[#107c41]" aria-hidden="true"></i><span>Pre-Audit SPJ</span>
+                        <button type="button" onclick="openSpjPreAuditModal()" title="Periksa kelengkapan tanggal, nomor surat & NTPN pajak" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200">
+                            <i class="fa-solid fa-clipboard-check text-[#107c41]" aria-hidden="true"></i><span>Pre-Audit</span>
                             <span id="spj-audit-issue-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">0</span>
                         </button>
                         <button type="button" onclick="openPickDraftModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200">
@@ -435,59 +432,58 @@
                 </div>
                 <div class="text-[11.5px] text-slate-600 flex items-center gap-2 overflow-x-auto pt-1 border-t border-slate-200/70">
                     <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-600 shrink-0">Aktif</span>
-                    <div id="active-tx-summary" class="whitespace-nowrap">Pilih atau tambahkan transaksi untuk mengisi Data Utama &amp; Cetak 5 SPJ…</div>
+                    <div id="active-tx-summary" class="whitespace-nowrap">Pilih atau tambahkan transaksi SIPLah…</div>
                 </div>
             </div>
 
-            <!-- 8 Tab Dokumen SPJ Berbahasa Manusiawi & Tenang -->
-            <div class="sheet-tab-strip spj-tab-scroller px-2 sm:px-3 pt-1.5 flex items-center gap-1 rounded-b-2xl" role="tablist" aria-label="Lembar Dokumen SPJ">
-                <button type="button" id="spj-sheet-tab-utama" onclick="switchSpjSheet('utama')" class="sheet-tab active px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-table-cells" aria-hidden="true"></i><span>Data Utama</span></button>
-                <button type="button" id="spj-sheet-tab-kuitansi" onclick="switchSpjSheet('kuitansi')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-receipt" aria-hidden="true"></i><span>Kuitansi BOSP</span></button>
-                <button type="button" id="spj-sheet-tab-nota" onclick="switchSpjSheet('nota')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Nota Rekanan</span></button>
-                <button type="button" id="spj-sheet-tab-bast" onclick="switchSpjSheet('bast')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Berita Acara (BAST)</span></button>
-                <button type="button" id="spj-sheet-tab-shp" onclick="switchSpjSheet('shp')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><span>Pemeriksaan (SHP)</span></button>
-                <button type="button" id="spj-sheet-tab-gambar" onclick="switchSpjSheet('gambar')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-images" aria-hidden="true"></i><span>Lampiran Foto</span></button>
+            <!-- 7 Tab Resmi Data Pendukung SIPLah -->
+            <div class="sheet-tab-strip spj-tab-scroller px-2 sm:px-3 pt-1.5 flex items-center gap-1 rounded-b-2xl" role="tablist" aria-label="Lembar Data Pendukung SIPLah">
+                <button type="button" id="spj-sheet-tab-utama" onclick="switchSpjSheet('utama')" class="sheet-tab active px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-table-cells" aria-hidden="true"></i><span>data</span></button>
+                <button type="button" id="spj-sheet-tab-workplan" onclick="switchSpjSheet('workplan')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Workplan</span></button>
+                <button type="button" id="spj-sheet-tab-pembandingan" onclick="switchSpjSheet('pembandingan')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i><span>Pembandingan</span></button>
+                <button type="button" id="spj-sheet-tab-negosiasi" onclick="switchSpjSheet('negosiasi')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-handshake" aria-hidden="true"></i><span>Negosiasi</span></button>
                 <button type="button" id="spj-sheet-tab-sp" onclick="switchSpjSheet('sp')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i><span>Surat Pesanan</span></button>
-                <button type="button" id="spj-sheet-tab-modela2" onclick="switchSpjSheet('modela2')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i><span>Model A2</span></button>
+                <button type="button" id="spj-sheet-tab-pemeriksaan" onclick="switchSpjSheet('pemeriksaan')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><span>Pemeriksaan</span></button>
+                <button type="button" id="spj-sheet-tab-bast" onclick="switchSpjSheet('bast')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>BAST</span></button>
             </div>
         </div>
 
-        <!-- SHEET 1: HALAMAN AWAL SIMPEL (PANDUAN 3 LANGKAH + DAFTAR TRANSAKSI + DATA UTAMA & RINCIAN) -->
+        <!-- SHEET 1: DATA (TABEL MASTER SIPLAH + EDITOR LENGKAP 7 SHEET) -->
         <div id="spj-sheet-utama" class="space-y-4">
-            <!-- Banner Panduan 3 Langkah Mudah -->
-            <div class="bg-white border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-700 shadow-sm">
-                <span class="px-2.5 py-1 rounded-full bg-[#107c41] text-white font-bold text-[11px] shrink-0">
-                    <i class="fa-solid fa-lightbulb mr-1 text-amber-300"></i>CARA PAKAI MUDAH:
-                </span>
+            <!-- Header Ringkas Identitas Sekolah & Panduan -->
+            <div class="bg-white border border-slate-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 shadow-sm">
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <span><strong class="text-[#107c41]">1.</strong> Klik transaksi (<strong>#1, #2, dst.</strong>) di daftar bawah</span>
-                    <span><strong class="text-blue-700">2.</strong> Pilih <strong>Toko/Penyedia</strong> &amp; cek <strong>Tanggal / Rincian Barang</strong></span>
-                    <span><strong class="text-pink-700">3.</strong> Upload <strong>Foto Barang (setelah SHP)</strong> lalu klik <strong>Cetak Paket 5 SPJ</strong></span>
+                    <span class="px-2 py-0.5 rounded-md bg-[#0d5da6] text-white font-bold text-[10px] uppercase tracking-wider">TA <span id="du-lbl-tahun">2026</span></span>
+                    <span>Sekolah: <strong id="du-lbl-sekolah">-</strong></span>
+                    <span>Kepsek: <strong id="du-lbl-kepsek">-</strong> (<span id="du-lbl-kepsek-nip" class="font-mono text-[11px]">-</span>)</span>
+                    <span class="hidden xl:inline text-slate-500">Alamat: <span id="du-lbl-alamat">-</span></span>
                 </div>
+                <button type="button" onclick="switchMainModule('profil')" class="text-[11px] font-bold text-[#0d5da6] hover:underline cursor-pointer shrink-0">Ubah Profil</button>
             </div>
 
-            <!-- Daftar Ringkas Transaksi SPJ -->
+            <!-- Tabel Master Data SIPLah (Mengikuti Sheet "data") -->
             <div class="spj-card overflow-hidden">
                 <div class="bg-slate-50/90 border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div class="font-bold text-xs sm:text-[13px] text-slate-800 flex flex-wrap items-center gap-2">
-                        <span><i class="fa-solid fa-list-ol text-[#0d5da6] mr-1.5" aria-hidden="true"></i>Daftar Transaksi SPJ</span>
+                        <span><i class="fa-solid fa-table-list text-[#0d5da6] mr-1.5" aria-hidden="true"></i>Tabel Data Pengadaan SIPLah</span>
                         <span id="du-active-tx-banner" class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px]">Aktif: -</span>
                     </div>
-                    <span class="text-[11px] text-slate-500">Klik baris atau tombol <strong>#</strong> untuk membuka. Perubahan tersimpan otomatis.</span>
+                    <span class="text-[11px] text-slate-500">Klik baris untuk membuka &amp; melengkapi 7 sheet SIPLah.</span>
                 </div>
-                <div class="overflow-x-auto max-h-56">
+                <div class="overflow-x-auto max-h-60">
                     <table class="w-full excel-grid text-xs">
                         <thead class="sticky top-0 z-10 bg-slate-200">
                             <tr class="excel-header bg-slate-200 text-center">
-                                <th class="py-2 px-2 w-14 bg-slate-200">Pilih</th>
-                                <th class="py-2 px-2 w-24 bg-slate-200">No. Bukti</th>
-                                <th class="py-2 px-2 w-28 bg-slate-200">Tanggal</th>
-                                <th class="py-2 px-2 w-36 bg-slate-200">Kode Rekening</th>
-                                <th class="py-2 px-2 w-40 bg-slate-200">Rekanan / Penyedia</th>
-                                <th class="py-2 px-2 text-left min-w-[200px] bg-slate-200">Uraian Kegiatan / Belanja</th>
-                                <th class="py-2 px-2 w-28 bg-slate-200">Bruto (Rp)</th>
-                                <th class="py-2 px-2 w-24 bg-slate-200">Pajak (Rp)</th>
-                                <th class="py-2 px-2 w-28 bg-slate-200">Aksi &amp; Cetak</th>
+                                <th class="py-2 px-2 w-12 bg-slate-200">No</th>
+                                <th class="py-2 px-2 w-24 bg-slate-200">Bulan</th>
+                                <th class="py-2 px-2 w-20 bg-slate-200">No. Bukti</th>
+                                <th class="py-2 px-2 w-28 bg-slate-200">Tgl. Pesanan</th>
+                                <th class="py-2 px-2 w-28 bg-slate-200">Jumlah</th>
+                                <th class="py-2 px-2 text-left min-w-[210px] bg-slate-200">Spesifikasi / Ruang Lingkup</th>
+                                <th class="py-2 px-2 w-28 bg-slate-200">Alokasi (Rp)</th>
+                                <th class="py-2 px-2 w-24 bg-slate-200">Penyedia</th>
+                                <th class="py-2 px-2 w-40 bg-slate-200">Nama Penyedia</th>
+                                <th class="py-2 px-2 w-24 bg-slate-200">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="spj-tx-tbody" class="divide-y divide-slate-100"></tbody>
@@ -495,225 +491,227 @@
                 </div>
             </div>
 
-            <!-- Form Simpel 2 Kolom: KIRI = DATA UTAMA (3 KARTU JELAS), KANAN = RINCIAN, FOTO & PAJAK -->
+            <!-- Form Kosong -->
             <div id="du-form-empty" class="hidden bg-white rounded-2xl p-8 text-center text-xs text-slate-500 border border-slate-200">
-                Belum ada transaksi SPJ pada bulan ini. Klik <strong>"+ Transaksi Baru"</strong> atau <strong>"Ambil dari BKU"</strong> di atas.
+                Belum ada transaksi SIPLah pada bulan ini. Klik <strong>"+ Transaksi Baru"</strong> atau <strong>"Ambil dari BKU"</strong> di atas.
             </div>
+
+            <!-- Editor 2 Kolom Lengkap untuk 7 Sheet SIPLah -->
             <div id="du-form-container" class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-                <!-- KOLOM KIRI: DATA UTAMA SIMPEL -->
+                <!-- KOLOM KIRI: DATA UTAMA SIPLAH, PENYEDIA, TANGGAL & NOMOR SURAT -->
                 <div class="xl:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
                     <div class="bg-[#0f172a] text-white px-4 py-2.5 flex items-center justify-between">
                         <h3 class="font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center gap-2">
-                            <i class="fa-solid fa-pen-to-square text-emerald-200"></i>
-                            <span>DATA UTAMA TRANSAKSI (Simpel &amp; Mudah)</span>
+                            <i class="fa-solid fa-pen-to-square text-amber-300"></i>
+                            <span>Data Transaksi SIPLah</span>
                         </h3>
                         <span id="du-active-bnu-badge" class="px-2.5 py-0.5 rounded-full bg-black/25 font-mono text-[11px] font-bold">BNU</span>
                     </div>
 
                     <div class="p-3.5 space-y-3.5 text-xs">
-                        <!-- Baris Ringkas Info Sekolah -->
-                        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] space-y-1">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-slate-700">
-                                    <span>Sekolah: <strong id="du-lbl-sekolah">-</strong></span>
-                                    <span>&bull; Kepsek: <strong id="du-lbl-kepsek">-</strong></span>
-                                    <span>&bull; Bendahara: <strong id="du-lbl-bendahara">-</strong></span>
-                                </div>
-                                <button type="button" onclick="switchMainModule('profil')" class="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer shrink-0">Ubah di Profil</button>
+                        <!-- Blok 1: Data Belanja & Kategori SIPLah -->
+                        <div class="border border-slate-200 bg-slate-50/50 rounded-xl p-3 space-y-2.5">
+                            <div class="font-bold text-xs text-slate-800 flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
+                                <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">1</span>
+                                <span>Workplan &amp; Kategori Barang/Jasa</span>
                             </div>
-                            <details class="text-[10px] text-slate-500">
-                                <summary class="cursor-pointer font-semibold text-slate-500 hover:text-slate-700">Detail Sekolah (NIP, NPSN, NPWP, Alamat Surat)</summary>
-                                <div class="pt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1 border-t border-slate-200 mt-1">
-                                    <div>NIP Kepsek: <span id="du-lbl-kepsek-nip" class="font-mono">-</span></div>
-                                    <div>NIP Bendahara: <span id="du-lbl-bendahara-nip" class="font-mono">-</span></div>
-                                    <div>NPSN: <strong id="du-lbl-npsn">-</strong> &bull; NPWP: <span id="du-lbl-npwp" class="font-mono">-</span></div>
-                                    <div>HP: <span id="du-lbl-telp">-</span> &bull; Surat: <span id="du-lbl-alamat">-</span></div>
-                                </div>
-                            </details>
-                        </div>
-
-                        <!-- Kartu 1: Data Belanja dari BKU -->
-                        <div class="border border-emerald-200 bg-emerald-50/25 rounded-xl p-3 space-y-2.5">
-                            <div class="font-bold text-xs text-emerald-950 flex items-center gap-1.5 border-b border-emerald-200 pb-1.5">
-                                <span class="w-5 h-5 rounded-full bg-[#107c41] text-white inline-flex items-center justify-center text-[10px] font-bold">1</span>
-                                <span>DATA BELANJA DARI BKU (Otomatis Terisi)</span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div>
-                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">No. Bukti BKU (BNU)</label>
-                                    <input type="text" id="du-nobukti" oninput="updateActiveTxField('noBukti', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-blue-700 outline-none focus:border-[#107c41]" placeholder="Contoh: BNU110">
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">No. Bukti BKU</label>
+                                    <input type="text" id="du-nobukti" oninput="updateActiveTxField('noBukti', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-[#0d5da6] outline-none focus:border-[#0d5da6]">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Jenis Belanja</label>
-                                    <select id="du-jenis" onchange="updateActiveTxField('jenis', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold outline-none focus:border-[#107c41] cursor-pointer">
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Jumlah Barang/Jasa</label>
+                                    <input type="text" id="du-jumlah-ringkas" oninput="updateActiveTxField('jumlahRingkas', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold outline-none focus:border-[#0d5da6]" placeholder="Auto (mis: 63 Eksemplar)">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Jenis Belanja</label>
+                                    <select id="du-jenis" onchange="updateActiveTxField('jenis', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold outline-none cursor-pointer">
                                         <option value="Belanja Barang">Belanja Barang</option>
                                         <option value="Belanja Jasa">Belanja Jasa</option>
                                         <option value="Belanja Pemeliharaan">Belanja Pemeliharaan</option>
-                                        <option value="Perjalanan Dinas">Perjalanan Dinas</option>
                                         <option value="Belanja Modal">Belanja Modal</option>
                                     </select>
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Kode Rekening ARKAS (Ketik atau pilih dari 185+ kamus rekening)</label>
-                                <input type="text" id="du-rekening" list="arkas-rekening-datalist" oninput="updateActiveTxField('rekening', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono font-bold text-emerald-800 outline-none focus:border-[#107c41]" placeholder="Ketik / pilih kode rekening 5.1... atau 5.2...">
-                                <div class="mt-1 px-2.5 py-1 rounded-lg bg-emerald-100/70 border border-emerald-200 text-[11px] text-emerald-900">
-                                    <span class="font-bold">Nama Rekening:</span> <span id="du-rekening-nama">-</span>
-                                </div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Kategori Barang/Jasa SIPLah (Tampil di Workplan, Pemeriksaan &amp; BAST)</label>
+                                <select id="du-kategori-siplah" onchange="updateActiveTxField('kategoriSiplah', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 outline-none focus:border-[#0d5da6] cursor-pointer"></select>
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Kegiatan / Uraian Belanja (Tampil di SP, BAST &amp; Kuitansi)</label>
-                                <input type="text" id="du-uraian" oninput="updateActiveTxField('uraian', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold outline-none focus:border-[#107c41]" placeholder="Contoh: Pengadaan Alat Tulis Kantor / Kebersihan">
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Spesifikasi / Ruang Lingkup Barang/Jasa</label>
+                                <textarea id="du-spesifikasi-siplah" rows="2" oninput="updateActiveTxField('spesifikasiSiplah', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 outline-none focus:border-[#0d5da6] resize-y" placeholder="Contoh: Buku Literasi/Perpustakaan atau ATK Sekolah..."></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Uraian Transaksi / Rekening ARKAS</label>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <input type="text" id="du-uraian" oninput="updateActiveTxField('uraian', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold outline-none focus:border-[#0d5da6]" placeholder="Uraian singkat BKU">
+                                    <input type="text" id="du-rekening" list="arkas-rekening-datalist" oninput="updateActiveTxField('rekening', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-[11px] outline-none focus:border-[#0d5da6]" placeholder="5.1.02...">
+                                </div>
+                                <div id="du-rekening-nama" class="mt-1 text-[10.5px] text-slate-500">-</div>
                             </div>
                         </div>
 
-                        <!-- Kartu 2: Toko / Penyedia Barang & Jasa -->
+                        <!-- Blok 2: Penyedia SIPLah -->
                         <div class="border border-blue-200 bg-blue-50/25 rounded-xl p-3 space-y-2.5">
                             <div class="font-bold text-xs text-blue-950 flex flex-wrap items-center justify-between gap-2 border-b border-blue-200 pb-1.5">
                                 <div class="flex items-center gap-1.5">
                                     <span class="w-5 h-5 rounded-full bg-blue-600 text-white inline-flex items-center justify-center text-[10px] font-bold">2</span>
-                                    <span>TOKO / PENYEDIA BARANG &amp; JASA</span>
+                                    <span>Identitas Penyedia &amp; Link SIPLah</span>
                                 </div>
-                                <button type="button" onclick="openVendorModal()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">+ Tambah Toko Baru</button>
+                                <button type="button" onclick="openVendorModal()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">+ Tambah Penyedia</button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Pilih Penyedia / Toko</label>
+                                    <select id="du-vendor-select" onchange="updateActiveTxField('vendorId', this.value)" class="w-full rounded-lg border border-blue-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none cursor-pointer"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Jenis Penyedia</label>
+                                    <select id="du-v-jenis" onchange="updateActiveTxVendorField('jenisPenyedia', this.value)" class="w-full rounded-lg border border-blue-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none cursor-pointer">
+                                        <option value="Perorangan">Perorangan</option>
+                                        <option value="Badan Usaha">Badan Usaha</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Nama Penyedia (Toko / CV)</label>
+                                    <input type="text" id="du-v-nama" oninput="updateActiveTxVendorField('nama', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Direktur / Pemilik</label>
+                                    <input type="text" id="du-v-pimpinan" oninput="updateActiveTxVendorField('pimpinan', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 outline-none">
+                                </div>
                             </div>
                             <div>
-                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Pilih Toko / Penyedia</label>
-                                <select id="du-vendor-select" onchange="updateActiveTxField('vendorId', this.value)" class="w-full rounded-lg border border-blue-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 cursor-pointer"></select>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Link Toko SIPLah</label>
+                                <input type="url" id="du-v-link-siplah" oninput="updateActiveTxVendorField('linkSiplah', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-mono text-blue-700 outline-none" placeholder="https://siplah.tokoladang.co.id/m/...">
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div>
-                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Toko / CV / Warung</label>
-                                    <input type="text" id="du-v-nama" oninput="updateActiveTxVendorField('nama', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold outline-none focus:border-blue-600">
+                                    <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">NPWP Penyedia</label>
+                                    <input type="text" id="du-v-npwp" oninput="updateActiveTxVendorField('npwp', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Pemilik / Direktur</label>
-                                    <input type="text" id="du-v-pimpinan" oninput="updateActiveTxVendorField('pimpinan', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 outline-none focus:border-blue-600">
+                                    <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">No. Telp / HP</label>
+                                    <input type="text" id="du-v-telp" oninput="updateActiveTxVendorField('telp', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs outline-none">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Alamat Lengkap Penyedia</label>
+                                    <input type="text" id="du-v-alamat" oninput="updateActiveTxVendorField('alamat', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs outline-none">
                                 </div>
                             </div>
-                            <details class="bg-slate-50 rounded-xl border border-slate-200 p-2.5">
-                                <summary class="cursor-pointer font-bold text-[11px] text-blue-700">Ubah Detail Toko (Jabatan, Alamat, No. HP, NPWP) — Opsional</summary>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2.5 mt-2 border-t border-slate-200">
-                                    <div>
-                                        <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Jabatan di Toko</label>
-                                        <input type="text" id="du-v-jabatan" oninput="updateActiveTxVendorField('jabatan', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs outline-none" placeholder="Direktur / Pemilik">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Alamat Surat / Kecamatan</label>
-                                        <input type="text" id="du-v-alamat-surat" oninput="updateActiveTxVendorField('alamatSurat', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs outline-none">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Alamat Perusahaan / Toko</label>
-                                        <input type="text" id="du-v-alamat" oninput="updateActiveTxVendorField('alamat', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs outline-none">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">No. HP / Telepon</label>
-                                        <input type="text" id="du-v-telp" oninput="updateActiveTxVendorField('telp', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs outline-none" placeholder="0812...">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">NPWP Toko</label>
-                                        <input type="text" id="du-v-npwp" oninput="updateActiveTxVendorField('npwp', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono outline-none">
-                                    </div>
+                            <details class="text-[11px] text-slate-600">
+                                <summary class="cursor-pointer font-semibold text-blue-700">Jabatan &amp; Alamat Surat Penyedia</summary>
+                                <div class="grid grid-cols-2 gap-2 pt-2">
+                                    <input type="text" id="du-v-jabatan" oninput="updateActiveTxVendorField('jabatan', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 outline-none" placeholder="Direktur / Pemilik Toko">
+                                    <input type="text" id="du-v-alamat-surat" oninput="updateActiveTxVendorField('alamatSurat', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 outline-none" placeholder="Kota / Kecamatan">
                                 </div>
                             </details>
                         </div>
 
-                        <!-- Kartu 3: Tanggal Transaksi & Nomor Surat Otomatis -->
+                        <!-- Blok 3: Tanggal & Nomor Dokumen SIPLah -->
                         <div class="border border-amber-200 bg-amber-50/30 rounded-xl p-3 space-y-2.5">
                             <div class="font-bold text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-1.5">
                                 <div class="flex items-center gap-1.5">
                                     <span class="w-5 h-5 rounded-full bg-amber-500 text-slate-950 inline-flex items-center justify-center text-[10px] font-bold">3</span>
-                                    <span>TANGGAL &amp; NOMOR SURAT OTOMATIS</span>
+                                    <span>Tanggal, Waktu Serah &amp; Nomor Surat</span>
                                 </div>
-                                <div class="flex flex-wrap gap-1">
-                                    <button type="button" onclick="syncActiveTxDates('same')" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold cursor-pointer">Samakan Semua Tanggal</button>
-                                    <button type="button" onclick="syncActiveTxDates('h-1')" class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Otomatis Pesan H-1</button>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                <div class="bg-white rounded-lg border border-slate-200 p-2">
-                                    <label class="block text-[10px] font-bold text-slate-700 mb-1">1. Tgl. Pesan Barang<br><span class="font-normal text-slate-400">(Surat Pesanan)</span></label>
-                                    <input type="date" id="du-tgl-pesanan" onchange="updateActiveTxField('tglPesanan', this.value)" class="w-full text-xs font-semibold outline-none">
-                                </div>
-                                <div class="bg-white rounded-lg border border-slate-200 p-2">
-                                    <label class="block text-[10px] font-bold text-slate-700 mb-1">2. Tgl. Terima Barang<br><span class="font-normal text-slate-400">(Nota, BAST &amp; SHP)</span></label>
-                                    <input type="date" id="du-tgl-bast" onchange="updateActiveTxField('tglBast', this.value)" class="w-full text-xs font-semibold outline-none">
-                                </div>
-                                <div class="bg-white rounded-lg border border-slate-200 p-2">
-                                    <label class="block text-[10px] font-bold text-slate-700 mb-1">3. Tgl. Bayar Lunas<br><span class="font-normal text-slate-400">(Kuitansi BOSP)</span></label>
-                                    <input type="date" id="du-tgl-kwitansi" onchange="updateActiveTxField('tglKwitansi', this.value)" class="w-full text-xs font-semibold outline-none">
+                                <div class="flex gap-1">
+                                    <button type="button" onclick="syncActiveTxDates('same')" class="px-2 py-0.5 rounded bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold cursor-pointer">Samakan</button>
+                                    <button type="button" onclick="syncActiveTxDates('h-1')" class="px-2 py-0.5 rounded bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[10px] font-bold cursor-pointer">Pesan H-1</button>
                                 </div>
                             </div>
-                            <div id="du-ringkasan-nomor" class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-200 font-mono text-[10px] text-slate-600">SP: - &bull; BAST: - &bull; SHP: -</div>
-                            <details class="bg-amber-50/60 rounded-xl border border-amber-200 p-2.5">
-                                <summary class="cursor-pointer font-bold text-[11px] text-amber-900">Pengaturan Nomor Surat (SP, BAST, SHP) &amp; Kalimat Kuitansi (Sudah Otomatis — Klik jika ingin ubah manual)</summary>
-                                <div class="space-y-2.5 pt-2.5 mt-2 border-t border-amber-200 text-[11px]">
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <button type="button" onclick="autoComposeActiveTxNumbers()" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Susun Ulang Nomor Otomatis</button>
-                                        <button type="button" onclick="autoComposeActiveTxNarrative()" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">Susun Ulang Kalimat Kuitansi</button>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <div class="bg-white rounded-lg border border-slate-200 p-1.5">
+                                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Tgl. Pesanan</label>
+                                    <input type="date" id="du-tgl-pesanan" onchange="updateActiveTxField('tglPesanan', this.value)" class="w-full text-[11px] font-semibold outline-none">
+                                </div>
+                                <div class="bg-white rounded-lg border border-slate-200 p-1.5">
+                                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Batas Serah (SP)</label>
+                                    <input type="date" id="du-tgl-batas-serah" onchange="updateActiveTxField('tglBatasSerah', this.value)" class="w-full text-[11px] font-semibold outline-none">
+                                </div>
+                                <div class="bg-white rounded-lg border border-slate-200 p-1.5">
+                                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Tgl. Pemeriksaan</label>
+                                    <input type="date" id="du-tgl-pemeriksaan" onchange="updateActiveTxField('tglPemeriksaan', this.value)" class="w-full text-[11px] font-semibold outline-none">
+                                </div>
+                                <div class="bg-white rounded-lg border border-slate-200 p-1.5">
+                                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Tgl. BAST / Terima</label>
+                                    <input type="date" id="du-tgl-bast" onchange="updateActiveTxField('tglBast', this.value)" class="w-full text-[11px] font-semibold outline-none">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[10.5px] font-semibold text-slate-600 mb-0.5">Waktu Serah Terima (Workplan &amp; Negosiasi)</label>
+                                <input type="text" id="du-waktu-serah" oninput="updateActiveTxField('waktuSerahTerima', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs outline-none" placeholder="Auto: Estimasi 14 Hari pada Bulan Februari 2026">
+                            </div>
+                            <div id="du-ringkasan-nomor" class="px-2.5 py-1 rounded-lg bg-white border border-amber-200 font-mono text-[10px] text-slate-600">SP: - &bull; Pemeriksaan: - &bull; BAST: -</div>
+                            <details class="text-[11px]">
+                                <summary class="cursor-pointer font-bold text-amber-900">Ubah Nomor Surat Manual (SP, Pemeriksaan, BAST)</summary>
+                                <div class="space-y-2 pt-2">
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <input type="text" id="du-no-urut" oninput="updateActiveTxField('noUrut', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-bold outline-none" placeholder="No. Urut">
+                                        <input type="text" id="du-kode-kat" oninput="updateActiveTxField('kodeKategori', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-center outline-none" placeholder="operasional">
+                                        <select id="du-bos-tahap" onchange="updateActiveTxField('kodeTahap', this.value)" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-center outline-none">
+                                            <option value="BOS-I">BOS-I</option>
+                                            <option value="BOS-II">BOS-II</option>
+                                        </select>
                                     </div>
-                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">No. Urut</label><input type="text" id="du-no-urut" oninput="updateActiveTxField('noUrut', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-bold outline-none"></div>
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Kategori</label><input type="text" id="du-kode-kat" oninput="updateActiveTxField('kodeKategori', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-center outline-none"></div>
-                                        <div>
-                                            <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Tahap</label>
-                                            <select id="du-bos-tahap" onchange="updateActiveTxField('kodeTahap', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-center outline-none">
-                                                <option value="BOS-I">BOS-I</option>
-                                                <option value="BOS-II">BOS-II</option>
-                                            </select>
-                                        </div>
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Lama Kerja</label><input type="text" id="du-lama" oninput="updateActiveTxField('lamaPengerjaan', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-center outline-none"></div>
-                                    </div>
-                                    <div class="grid grid-cols-1 gap-2">
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">No. Surat Pesanan (SP)</label><input type="text" id="du-no-pesanan" oninput="updateActiveTxField('noPesanan', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono outline-none"></div>
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">No. BAST (Serah Terima)</label><input type="text" id="du-no-bast" oninput="updateActiveTxField('noBast', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono outline-none"></div>
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">No. SHP (Hasil Pemeriksaan)</label><input type="text" id="du-no-shp" oninput="updateActiveTxField('noShp', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono outline-none"></div>
-                                    </div>
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Kode Kegiatan (Kuitansi)</label><input type="text" id="du-program" oninput="updateActiveTxField('program', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono outline-none"></div>
-                                        <div><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Keterangan Tahap</label><input type="text" id="du-tahap-label" oninput="updateActiveTxField('tahapLabel', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 outline-none"></div>
-                                        <div class="sm:col-span-2"><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Sumber Dana</label><input type="text" id="du-sumber" oninput="updateActiveTxField('sumberDana', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 outline-none"></div>
-                                        <div class="sm:col-span-2"><label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Kalimat "Untuk Pembayaran" (Kuitansi)</label><textarea id="du-uraian-kwitansi" rows="3" oninput="updateActiveTxField('uraianKwitansi', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 outline-none resize-y"></textarea></div>
-                                    </div>
+                                    <button type="button" onclick="autoComposeActiveTxNumbers()" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">Susun Ulang Nomor Otomatis</button>
+                                    <input type="text" id="du-no-pesanan" oninput="updateActiveTxField('noPesanan', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono outline-none" placeholder="Nomor Surat Pesanan">
+                                    <input type="text" id="du-no-pemeriksaan" oninput="updateActiveTxField('noPemeriksaan', this.value); updateActiveTxField('noShp', this.value);" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono outline-none" placeholder="Nomor Surat Hasil Pemeriksaan">
+                                    <input type="text" id="du-no-bast" oninput="updateActiveTxField('noBast', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono outline-none" placeholder="Nomor BAST">
                                 </div>
                             </details>
                         </div>
                     </div>
                 </div>
 
-                <!-- KOLOM KANAN: RINCIAN BARANG / JASA, LAMPIRAN GAMBAR SETELAH SHP & PAJAK -->
+                <!-- KOLOM KANAN: RINCIAN NEGOSIASI/SP/BAST, PEMBANDINGAN PRODUK I vs II & LAMPIRAN GAMBAR BAST -->
                 <div class="xl:col-span-6 space-y-4">
-                    <!-- Kartu Rincian Barang / Jasa -->
+                    <!-- Kartu A: Rincian Barang/Jasa (Negosiasi, Surat Pesanan, Pemeriksaan & BAST) -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
                         <div class="bg-[#0f172a] text-white px-4 py-2.5 flex items-center justify-between">
                             <h3 class="font-bold text-xs sm:text-sm uppercase tracking-wide flex items-center gap-2">
                                 <i class="fa-solid fa-boxes-stacked text-amber-300"></i>
-                                <span>RINCIAN BARANG / JASA (Untuk Nota, BAST, SHP &amp; SP)</span>
+                                <span>Rincian Barang, Negosiasi &amp; Pemeriksaan</span>
                             </h3>
-                            <button type="button" onclick="addActiveTxItemRow()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">+ Tambah Rincian</button>
+                            <button type="button" onclick="addActiveTxItemRow()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">+ Tambah Baris</button>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full excel-grid text-xs">
                                 <thead>
                                     <tr class="excel-header text-center">
-                                        <th class="py-2 px-1.5 w-10">No</th>
-                                        <th class="py-2 px-2 text-left min-w-[180px]">Rincian Barang / Jasa</th>
-                                        <th class="py-2 px-1.5 w-16">Qty</th>
-                                        <th class="py-2 px-1.5 w-20">Satuan</th>
-                                        <th class="py-2 px-2 w-28">Harga Satuan</th>
-                                        <th class="py-2 px-2 w-28">Jml Harga</th>
-                                        <th class="py-2 px-1 w-10">Aksi</th>
+                                        <th class="py-2 px-1 w-8">No</th>
+                                        <th class="py-2 px-2 text-left min-w-[140px]">Nama Barang / Jasa</th>
+                                        <th class="py-2 px-1 w-14">Qty</th>
+                                        <th class="py-2 px-1 w-16">Satuan</th>
+                                        <th class="py-2 px-1.5 w-24">Penawaran</th>
+                                        <th class="py-2 px-1.5 w-24">Negosiasi</th>
+                                        <th class="py-2 px-1.5 w-24">Total (Rp)</th>
+                                        <th class="py-2 px-1 w-8"></th>
                                     </tr>
                                 </thead>
                                 <tbody id="du-items-tbody"></tbody>
                                 <tfoot>
-                                    <tr class="bg-slate-50">
-                                        <td colspan="4" class="py-1.5 px-3 text-right font-semibold text-slate-600 text-[11px]">Biaya Pengiriman (Surat Pesanan)</td>
-                                        <td class="p-0" colspan="2"><input type="number" min="0" id="du-biaya-kirim" oninput="updateActiveTxField('biayaKirim', parseFloat(this.value)||0)" class="excel-cell-input text-right font-semibold"></td>
+                                    <tr class="bg-slate-50 text-[11px]">
+                                        <td colspan="5" class="py-1 px-2 text-right font-semibold text-slate-600">PPN (Rp)</td>
+                                        <td colspan="2" class="p-0"><input type="number" min="0" id="du-ppn-nominal" oninput="updateActiveTxField('ppnNominal', parseFloat(this.value)||0)" class="excel-cell-input text-right"></td>
+                                        <td></td>
+                                    </tr>
+                                    <tr class="bg-slate-50 text-[11px]">
+                                        <td colspan="5" class="py-1 px-2 text-right font-semibold text-slate-600">Biaya Pengiriman (Rp)</td>
+                                        <td colspan="2" class="p-0"><input type="number" min="0" id="du-biaya-kirim" oninput="updateActiveTxField('biayaKirim', parseFloat(this.value)||0)" class="excel-cell-input text-right"></td>
+                                        <td></td>
+                                    </tr>
+                                    <tr class="bg-slate-50 text-[11px]">
+                                        <td colspan="5" class="py-1 px-2 text-right font-semibold text-slate-600">Asuransi (Rp)</td>
+                                        <td colspan="2" class="p-0"><input type="number" min="0" id="du-asuransi-nominal" oninput="updateActiveTxField('asuransiNominal', parseFloat(this.value)||0)" class="excel-cell-input text-right"></td>
                                         <td></td>
                                     </tr>
                                     <tr class="bg-emerald-50 font-bold text-slate-900">
-                                        <td colspan="5" class="py-2 px-3 text-right uppercase text-xs">Jumlah Total Bruto</td>
-                                        <td id="du-items-total" class="py-2 px-2 text-right font-mono text-emerald-800 text-sm">Rp 0</td>
+                                        <td colspan="5" class="py-2 px-3 text-right uppercase text-xs">Total Pembayaran</td>
+                                        <td id="du-items-total" colspan="2" class="py-2 px-2 text-right font-mono text-emerald-800 text-sm">Rp 0</td>
                                         <td></td>
                                     </tr>
                                 </tfoot>
@@ -723,72 +721,151 @@
                             <span class="font-bold text-slate-600">Terbilang: </span>
                             <span id="du-items-terbilang" class="italic font-bold text-slate-900">-</span>
                         </div>
+                        <div class="p-3 border-t border-slate-200 space-y-2 text-[11px]">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-0.5">Catatan Hasil Negosiasi</label>
+                                    <input type="text" id="du-hasil-negosiasi" oninput="updateActiveTxField('hasilNegosiasi', this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1 outline-none" placeholder="Disepakati harga terbaik...">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-600 mb-0.5">Keterangan Negosiasi</label>
+                                    <input type="text" id="du-ket-negosiasi" oninput="updateActiveTxField('keteranganNegosiasi', this.value)" class="w-full rounded-lg border border-slate-300 px-2 py-1 outline-none" placeholder="Pembayaran setelah barang diterima...">
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Kartu BARU: LAMPIRAN GAMBAR / FOTO BARANG (Cetak Setelah Surat SHP) -->
+                    <!-- Kartu B: Pembandingan Produk I vs Produk II -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-[#0f172a] text-white px-4 py-2.5 flex items-center justify-between">
+                            <h3 class="font-bold text-xs uppercase tracking-wide flex items-center gap-2">
+                                <i class="fa-solid fa-scale-balanced text-sky-300"></i>
+                                <span>Hasil Pembandingan (Produk I vs Produk II)</span>
+                            </h3>
+                            <button type="button" onclick="switchSpjSheet('pembandingan')" class="text-[11px] font-semibold text-sky-200 hover:underline cursor-pointer">Lihat Sheet</button>
+                        </div>
+                        <div class="p-3 space-y-2.5 text-[11px]">
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-0.5">Hasil / Alasan Pembandingan</label>
+                                <input type="text" id="du-catatan-pembandingan" oninput="updateActiveTxField('catatanPembandingan', this.value)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 outline-none" placeholder="Otomatis memilih Produk I berdasarkan harga & spesifikasi...">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <!-- PRODUK I -->
+                                <div class="rounded-xl border border-emerald-200 bg-emerald-50/25 p-2.5 space-y-1.5">
+                                    <div class="font-bold text-emerald-900 flex items-center justify-between gap-1">
+                                        <span>PRODUK I (Dipilih)</span>
+                                        <div class="flex items-center gap-1">
+                                            <label class="px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-800 text-[10px] font-bold cursor-pointer hover:bg-emerald-50">
+                                                <i class="fa-solid fa-image mr-0.5"></i>Foto
+                                                <input type="file" accept="image/*" onchange="handleSiplahCompareImgUpload('p1', this)" class="hidden">
+                                            </label>
+                                            <button type="button" id="btn-del-pb-p1-img" onclick="removeSiplahCompareImg('p1')" title="Hapus Foto Produk I" class="hidden px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-bold cursor-pointer">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div id="du-pb-p1-prev" class="relative h-16 rounded-lg bg-white border border-dashed border-emerald-200 flex items-center justify-center text-[10px] text-slate-400 overflow-hidden">Belum ada foto</div>
+                                    <select id="du-pb-p1-vendor-pick" onchange="pickSiplahCompareVendor('p1', this.value)" class="w-full rounded border border-emerald-200 bg-white px-2 py-1 text-[10.5px] font-semibold text-slate-700 outline-none cursor-pointer"></select>
+                                    <input type="text" id="du-pb-p1-penyedia" oninput="updateSiplahCompareField('p1','penyedia',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1 font-semibold" placeholder="Nama Calon Penyedia SIPLah">
+                                    <input type="text" id="du-pb-p1-produk" oninput="updateSiplahCompareField('p1','produk',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Auto: seluruh produk paket">
+                                    <input type="number" min="0" id="du-pb-p1-harga" oninput="updateSiplahCompareField('p1','harga',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1 text-right font-semibold" placeholder="Auto: Total Harga Paket (Rp)">
+                                    <input type="text" id="du-pb-p1-spesifikasi" oninput="updateSiplahCompareField('p1','spesifikasi',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Spesifikasi">
+                                    <input type="text" id="du-pb-p1-estimasi" oninput="updateSiplahCompareField('p1','estimasi',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Estimasi Pengiriman">
+                                    <input type="text" id="du-pb-p1-alamat" oninput="updateSiplahCompareField('p1','alamat',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Alamat Penyedia">
+                                </div>
+                                <!-- PRODUK II -->
+                                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-1.5">
+                                    <div class="font-bold text-slate-700 flex items-center justify-between gap-1">
+                                        <span>PRODUK II (Pembanding)</span>
+                                        <div class="flex items-center gap-1">
+                                            <label class="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-700 text-[10px] font-bold cursor-pointer hover:bg-slate-100">
+                                                <i class="fa-solid fa-image mr-0.5"></i>Foto
+                                                <input type="file" accept="image/*" onchange="handleSiplahCompareImgUpload('p2', this)" class="hidden">
+                                            </label>
+                                            <button type="button" id="btn-del-pb-p2-img" onclick="removeSiplahCompareImg('p2')" title="Hapus Foto Produk II" class="hidden px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-bold cursor-pointer">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div id="du-pb-p2-prev" class="relative h-16 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400 overflow-hidden">Belum ada foto</div>
+                                    <select id="du-pb-p2-vendor-pick" onchange="pickSiplahCompareVendor('p2', this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1 text-[10.5px] font-semibold text-slate-700 outline-none cursor-pointer"></select>
+                                    <input type="text" id="du-pb-p2-penyedia" oninput="updateSiplahCompareField('p2','penyedia',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1 font-semibold" placeholder="Nama Calon Penyedia Pembanding">
+                                    <input type="text" id="du-pb-p2-produk" oninput="updateSiplahCompareField('p2','produk',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Auto: sama seperti Produk I">
+                                    <input type="number" min="0" id="du-pb-p2-harga" oninput="updateSiplahCompareField('p2','harga',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1 text-right font-semibold" placeholder="Auto: +8% lebih mahal dr Produk I">
+                                    <input type="text" id="du-pb-p2-spesifikasi" oninput="updateSiplahCompareField('p2','spesifikasi',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Spesifikasi">
+                                    <input type="text" id="du-pb-p2-estimasi" oninput="updateSiplahCompareField('p2','estimasi',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Estimasi Pengiriman">
+                                    <input type="text" id="du-pb-p2-alamat" oninput="updateSiplahCompareField('p2','alamat',this.value)" class="w-full rounded border border-slate-300 bg-white px-2 py-1" placeholder="Alamat Penyedia">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kartu C: Lampiran Gambar BAST -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                             <h3 class="font-bold text-xs uppercase tracking-wide flex items-center gap-2">
                                 <i class="fa-solid fa-images text-pink-200"></i>
-                                <span>LAMPIRAN GAMBAR / FOTO BARANG (Cetak Setelah Surat SHP)</span>
+                                <span>Lampiran Gambar BAST</span>
                             </h3>
-                            <div class="flex items-center gap-1.5">
-                                <label class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                                    <i class="fa-solid fa-camera"></i><span>+ Upload Foto Barang</span>
-                                    <input type="file" id="du-photo-input" accept="image/*" multiple onchange="handleTxPhotoUpload(this)" class="hidden">
-                                </label>
-                            </div>
-                        </div>
-                        <div class="bg-pink-50/60 border-b border-pink-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
-                                <input type="checkbox" id="du-cetak-gambar" checked onchange="updateActiveTxField('cetakLampiranGambar', this.checked)" class="w-4 h-4 accent-pink-600 cursor-pointer">
-                                <span>Sertakan Lampiran Gambar setelah SHP saat Cetak Paket</span>
+                            <label class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 shadow-sm bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">
+                                <i class="fa-solid fa-camera"></i><span>+ Upload Foto</span>
+                                <input type="file" id="du-photo-input" accept="image/*" multiple onchange="handleTxPhotoUpload(this)" class="hidden">
                             </label>
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-[11px] font-semibold text-slate-600">Tata Letak Foto:</span>
-                                <select id="du-photo-layout" onchange="updateActiveTxField('photoLayout', this.value)" class="rounded-lg border border-pink-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-800 outline-none cursor-pointer">
-                                    <option value="2">2 Foto Besar Atas-Bawah</option>
-                                    <option value="4">4 Foto Grid 2x2</option>
-                                    <option value="1">1 Foto Penuh</option>
-                                </select>
-                            </div>
+                        </div>
+                        <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                                <input type="checkbox" id="du-cetak-gambar" checked onchange="updateActiveTxField('cetakLampiranGambar', this.checked)" class="w-4 h-4 accent-[#0d5da6] cursor-pointer">
+                                <span>Sertakan Lampiran Gambar di akhir BAST</span>
+                            </label>
                         </div>
                         <div id="du-photos-list" class="p-3 space-y-2 text-xs"></div>
                     </div>
 
-                    <!-- Potongan Pajak (Opsional) -->
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
-                        <div class="bg-slate-100 border-b border-slate-300 px-4 py-2 flex items-center justify-between">
-                            <span class="font-bold text-xs text-slate-800"><i class="fa-solid fa-percent text-rose-600 mr-1.5"></i>Potongan Pajak BOSP (PPN / PPh 22 / PPh 23 / PB1)</span>
-                            <button type="button" onclick="addActiveTxTaxRow()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-white hover:bg-rose-50 text-rose-700 border border-rose-200">+ Tambah Pajak</button>
+                    <!-- Potongan Pajak BOSP (Tersembunyi rapi jika ingin sinkron ke Data Pendukung Pajak) -->
+                    <details class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <summary class="px-4 py-2.5 bg-slate-50 cursor-pointer font-bold text-xs text-slate-700 flex items-center justify-between">
+                            <span><i class="fa-solid fa-percent text-rose-600 mr-1.5"></i>Potongan Pajak BOSP &amp; NTPN (Opsional — Sinkron 2 Arah)</span>
+                            <span class="text-[11px] font-semibold text-slate-500">Pajak: <span id="du-sum-pajak" class="text-rose-700">Rp 0</span></span>
+                        </summary>
+                        <div class="p-3 space-y-2 text-xs border-t border-slate-200">
+                            <div class="flex justify-end">
+                                <button type="button" onclick="addActiveTxTaxRow()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer bg-white hover:bg-rose-50 text-rose-700 border border-rose-200">+ Tambah Pajak</button>
+                            </div>
+                            <div id="du-taxes-list" class="space-y-2"></div>
+                            <div class="pt-1 text-right font-bold text-slate-700">Netto Diterima Rekanan: <span id="du-sum-netto" class="text-[#107c41]">Rp 0</span></div>
                         </div>
-                        <div id="du-taxes-list" class="p-3 space-y-2 text-xs"></div>
-                        <div class="bg-slate-50 px-4 py-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                            <span>Total Pajak: <span id="du-sum-pajak" class="text-rose-700">Rp 0</span></span>
-                            <span>Netto Diterima Rekanan: <span id="du-sum-netto" class="text-[#107c41]">Rp 0</span></span>
-                        </div>
-                    </div>
+                    </details>
                 </div>
             </div>
         </div>
 
-        <!-- SHEET 2 s/d 8: PRATINJAU KERTAS LANGSUNG MASING-MASING DOKUMEN SPJ -->
-        <div id="spj-sheet-kuitansi" class="hidden"><div id="render-spj-kuitansi-single" class="max-w-[210mm] mx-auto"></div></div>
-        <div id="spj-sheet-nota" class="hidden"><div id="render-spj-nota-single" class="max-w-[210mm] mx-auto"></div></div>
-        <div id="spj-sheet-bast" class="hidden"><div id="render-spj-bast-single" class="max-w-[210mm] mx-auto"></div></div>
-        <div id="spj-sheet-shp" class="hidden"><div id="render-spj-shp-single" class="max-w-[210mm] mx-auto"></div></div>
-        <div id="spj-sheet-gambar" class="hidden space-y-3">
-            <div class="no-print max-w-[210mm] mx-auto bg-white rounded-xl border border-slate-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
-                <div class="font-bold text-slate-700"><i class="fa-solid fa-images text-pink-600 mr-1.5"></i>Lampiran Gambar / Dokumentasi Barang (Setelah Surat SHP)</div>
-                <label class="px-3 py-1.5 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                    <i class="fa-solid fa-camera"></i><span>+ Upload Foto Barang</span>
+        <!-- SHEET 2 s/d 7: PRATINJAU KERTAS RESMI SIPLAH -->
+        <div id="spj-sheet-workplan" class="hidden"><div id="render-spj-workplan-single" class="max-w-[210mm] mx-auto"></div></div>
+        <div id="spj-sheet-pembandingan" class="hidden space-y-3">
+            <div class="no-print max-w-[210mm] mx-auto bg-white rounded-xl border border-slate-300 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+                <div class="font-bold text-slate-700"><i class="fa-solid fa-scale-balanced text-[#0d5da6] mr-1.5"></i>Dokumen Hasil Pembandingan Produk I vs II</div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <label class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-white hover:bg-slate-50 text-emerald-800 border border-emerald-300"><i class="fa-solid fa-image mr-1"></i>Foto Produk I<input type="file" accept="image/*" onchange="handleSiplahCompareImgUpload('p1', this)" class="hidden"></label>
+                    <button type="button" id="sheet-del-pb-p1-img" onclick="removeSiplahCompareImg('p1')" class="hidden px-2 py-1 rounded-lg font-bold cursor-pointer bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"><i class="fa-solid fa-trash-can mr-1"></i>Hapus Foto I</button>
+                    <label class="px-2.5 py-1 rounded-lg font-bold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-300"><i class="fa-solid fa-image mr-1"></i>Foto Produk II<input type="file" accept="image/*" onchange="handleSiplahCompareImgUpload('p2', this)" class="hidden"></label>
+                    <button type="button" id="sheet-del-pb-p2-img" onclick="removeSiplahCompareImg('p2')" class="hidden px-2 py-1 rounded-lg font-bold cursor-pointer bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"><i class="fa-solid fa-trash-can mr-1"></i>Hapus Foto II</button>
+                </div>
+            </div>
+            <div id="render-spj-pembandingan-single" class="max-w-[210mm] mx-auto"></div>
+        </div>
+        <div id="spj-sheet-negosiasi" class="hidden"><div id="render-spj-negosiasi-single" class="max-w-[210mm] mx-auto"></div></div>
+        <div id="spj-sheet-sp" class="hidden"><div id="render-spj-sp-single" class="max-w-[210mm] mx-auto"></div></div>
+        <div id="spj-sheet-pemeriksaan" class="hidden"><div id="render-spj-pemeriksaan-single" class="max-w-[210mm] mx-auto"></div></div>
+        <div id="spj-sheet-bast" class="hidden space-y-3">
+            <div class="no-print max-w-[210mm] mx-auto bg-white rounded-xl border border-slate-300 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
+                <div class="font-bold text-slate-700"><i class="fa-solid fa-file-signature text-emerald-700 mr-1.5"></i>Berita Acara Serah Terima (BAST) &amp; Lampiran Gambar</div>
+                <label class="px-3 py-1 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300">
+                    <i class="fa-solid fa-camera"></i><span>+ Upload Lampiran Gambar</span>
                     <input type="file" accept="image/*" multiple onchange="handleTxPhotoUpload(this)" class="hidden">
                 </label>
             </div>
-            <div id="render-spj-gambar-single" class="max-w-[210mm] mx-auto"></div>
+            <div id="render-spj-bast-single" class="max-w-[210mm] mx-auto"></div>
         </div>
-        <div id="spj-sheet-sp" class="hidden"><div id="render-spj-sp-single" class="max-w-[210mm] mx-auto"></div></div>
-        <div id="spj-sheet-modela2" class="hidden"><div id="render-spj-modela2-single" class="max-w-[210mm] mx-auto"></div></div>
     </div>
 
     <!-- TAB 1.3: DATA PENYEDIA -->
@@ -797,7 +874,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-bold text-sm text-slate-800">Database Penyedia / Toko / CV</h3>
-                    <p class="text-xs text-slate-500">Digunakan otomatis untuk Nota Pesanan, BAST, Invoice, dan Kwitansi.</p>
+                    <p class="text-xs text-slate-500">Digunakan otomatis untuk Workplan, Pembandingan, Negosiasi, Surat Pesanan, Pemeriksaan, dan BAST SIPLah.</p>
                 </div>
                 <button type="button" onclick="openVendorModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                     <i class="fa-solid fa-plus"></i> Tambah Penyedia

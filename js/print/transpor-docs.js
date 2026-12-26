@@ -299,14 +299,38 @@ function buildTransporVisumDoc(tr, extraClass = '') {
     const tglPergi = fmtDateId(tr.tanggal);
     const tglPulang = fmtDateId(tr.tanggalKembali || tr.tanggal);
 
-    const stampUrl = typeof tr.visumStamp === 'string' && tr.visumStamp.startsWith('data:image/') ? tr.visumStamp : '';
-    const stampSize = Number.isFinite(Number(tr.visumStampSize)) ? Math.max(50, Math.min(240, Number(tr.visumStampSize))) : 120;
-    const stampOffX = Number.isFinite(Number(tr.visumStampOffsetX)) ? Math.max(-80, Math.min(80, Number(tr.visumStampOffsetX))) : 0;
-    const stampOffY = Number.isFinite(Number(tr.visumStampOffsetY)) ? Math.max(-50, Math.min(60, Number(tr.visumStampOffsetY))) : 0;
-    const stampBlend = tr.visumStampBlend !== false ? 'mix-blend-mode:multiply;' : '';
+    const rawStamp = typeof tr.visumStamp === 'string' ? tr.visumStamp.trim() : '';
+    const stampUrl = (typeof isValidVisumStampUrl === 'function'
+        ? isValidVisumStampUrl(rawStamp)
+        : Boolean(rawStamp && (rawStamp.startsWith('data:image/') || rawStamp.startsWith('blob:') || rawStamp.includes('data_lokal/media/') || rawStamp.startsWith('/media/') || /^https?:\/\//i.test(rawStamp))))
+        ? rawStamp
+        : '';
+    const stampSize = Number.isFinite(Number(tr.visumStampSize)) ? Math.max(40, Math.min(260, Number(tr.visumStampSize))) : 120;
+    const stampThick = Number.isFinite(Number(tr.visumStampThickness)) ? Math.max(-5, Math.min(5, Math.round(Number(tr.visumStampThickness)))) : 0;
+    const stampOffX = Number.isFinite(Number(tr.visumStampOffsetX)) ? Math.max(-100, Math.min(100, Number(tr.visumStampOffsetX))) : 0;
+    const stampOffY = Number.isFinite(Number(tr.visumStampOffsetY)) ? Math.max(-80, Math.min(80, Number(tr.visumStampOffsetY))) : 0;
+    const useBlend = tr.visumStampBlend !== false || stampThick !== 0;
+    const stampBlend = useBlend ? 'mix-blend-mode:multiply;' : '';
+    const filterId = `visum-ink-${String(tr.id || 'tr').replace(/[^a-zA-Z0-9_-]/g, '')}-${stampThick < 0 ? 'm' + Math.abs(stampThick) : 'p' + stampThick}`;
+    let svgFilterHtml = '';
+    let filterStyle = '';
+    if (stampUrl && stampThick !== 0) {
+        if (stampThick > 0) {
+            const rad = (stampThick * 0.35).toFixed(2);
+            const slope = (1 + stampThick * 0.14).toFixed(2);
+            const intercept = (-stampThick * 0.08).toFixed(2);
+            svgFilterHtml = `<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;"><defs><filter id="${filterId}" color-interpolation-filters="sRGB"><feFlood flood-color="#ffffff" result="bg"/><feComposite in="SourceGraphic" in2="bg" operator="over" result="flat"/><feMorphology in="flat" operator="erode" radius="${rad}" result="thick"/><feComponentTransfer in="thick"><feFuncR type="linear" slope="${slope}" intercept="${intercept}"/><feFuncG type="linear" slope="${slope}" intercept="${intercept}"/><feFuncB type="linear" slope="${slope}" intercept="${intercept}"/></feComponentTransfer></filter></defs></svg>`;
+        } else {
+            const lvl = Math.abs(stampThick);
+            const rad = (lvl * 0.25).toFixed(2);
+            const exp = Math.max(0.45, 1 - lvl * 0.10).toFixed(2);
+            svgFilterHtml = `<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;"><defs><filter id="${filterId}" color-interpolation-filters="sRGB"><feFlood flood-color="#ffffff" result="bg"/><feComposite in="SourceGraphic" in2="bg" operator="over" result="flat"/><feMorphology in="flat" operator="dilate" radius="${rad}" result="thin"/><feComponentTransfer in="thin"><feFuncR type="gamma" amplitude="1" exponent="${exp}" offset="0"/><feFuncG type="gamma" amplitude="1" exponent="${exp}" offset="0"/><feFuncB type="gamma" amplitude="1" exponent="${exp}" offset="0"/></feComponentTransfer></filter></defs></svg>`;
+        }
+        filterStyle = `filter:url(#${filterId});`;
+    }
     const buildStampBlock = (show) => {
         if (!stampUrl || !show) return '';
-        return `<div style="margin-top:6px; text-align:center; pointer-events:none; position:relative; z-index:1; transform:translate(${stampOffX}px, ${stampOffY}px);"><img src="${esc(stampUrl)}" alt="TTD dan Cap Visum" style="display:inline-block; width:${stampSize}px; max-width:96%; height:auto; max-height:190px; object-fit:contain; ${stampBlend}"></div>`;
+        return `<div style="position:absolute; left:50%; top:94px; transform:translate(calc(-50% + ${stampOffX}px), calc(-50% + ${stampOffY}px)); pointer-events:none; z-index:3; width:${stampSize}px; line-height:0;"><img src="${esc(stampUrl)}" alt="TTD dan Cap Visum" style="display:block; width:100%; height:auto; object-fit:contain; ${stampBlend} ${filterStyle}"></div>`;
     };
 
     const tdNo = 'border:none; padding:1.5px 2px; vertical-align:top;';
@@ -332,6 +356,7 @@ function buildTransporVisumDoc(tr, extraClass = '') {
 
     return `
     <div class="doc-page is-portrait ${extraClass}" style="font-size:9pt;">
+        ${svgFilterHtml}
         <table class="tbl fixed-tbl" style="font-size:9pt; margin-bottom:0;">
             <colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>
             <tbody>
@@ -352,8 +377,8 @@ function buildTransporVisumDoc(tr, extraClass = '') {
                     </td>
                 </tr>
                 <tr>
-                    <td style="width:50%; height:155px; vertical-align:top; padding:8px 12px;">
-                        <div style="position:relative; min-height:139px;">
+                    <td style="width:50%; height:155px; vertical-align:top; padding:8px 12px; overflow:visible;">
+                        <div style="position:relative; height:139px; overflow:visible;">
                             <div style="position:relative; z-index:2;">
                                 ${renderKvTable('II.', 92, [
                                     ['Tiba di', tujuan],
@@ -363,8 +388,8 @@ function buildTransporVisumDoc(tr, extraClass = '') {
                             ${buildStampBlock(tr.visumStampLeft !== false)}
                         </div>
                     </td>
-                    <td style="width:50%; height:155px; vertical-align:top; padding:8px 12px;">
-                        <div style="position:relative; min-height:139px;">
+                    <td style="width:50%; height:155px; vertical-align:top; padding:8px 12px; overflow:visible;">
+                        <div style="position:relative; height:139px; overflow:visible;">
                             <div style="position:relative; z-index:2;">
                                 ${renderKvTable('II.', 92, [
                                     ['Berangkat dari', tujuan],

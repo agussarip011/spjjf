@@ -598,6 +598,7 @@ function refreshDashboardStats() {
     setTxt('sb-badge-konsumsi', String(meetings.length));
     setTxt('sb-badge-honor', String(honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length));
     setTxt('sb-badge-transpor', String(transporList.length));
+    setTxt('sb-badge-pemeliharaan', String((Array.isArray(appState.maintenancePackages) ? appState.maintenancePackages : []).length));
     setTxt('sb-badge-pendukung', String(pajakItems.length));
 
     // Indikator Kesehatan & Kesiapan Pintar di Hero

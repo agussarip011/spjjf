@@ -4,7 +4,8 @@ const MAIN_NAV_META = {
     spj: { label: 'Import BKU & SPJ', icon: 'fa-file-invoice-dollar', subtitle: 'Pindai BKU ARKAS, kelola Data Utama & cetak paket 5 SPJ' },
     konsumsi: { label: 'Konsumsi & Rapat', icon: 'fa-utensils', subtitle: 'Daftar Hadir, Konsumsi Makan/Snack, Notulen & Kolase 4 Grid' },
     honor: { label: 'Honor, Tukang, Ekskul & Kuota', icon: 'fa-money-check-dollar', subtitle: 'Honor Guru/Tendik, Upah Tukang, Pembina Ekskul & Pulsa/Kuota Internet' },
-    transpor: { label: 'Transpor & SPPD', icon: 'fa-route', subtitle: 'Bukti Transpor, Kwitansi, SPT & SPPD Visum Otomatis' },
+    transpor: { label: 'Transpor & SPPD', icon: 'fa-route', subtitle: 'Bukti Transpor, SPT & SPPD Visum Otomatis' },
+    pemeliharaan: { label: 'Paket Pemeliharaan', icon: 'fa-screwdriver-wrench', subtitle: 'Rincian per paket: Upah Tukang, Tabel Barjas, Tabel Modal & Lampiran Foto' },
     pendukung: { label: 'Data Pendukung & Penutupan Kas', icon: 'fa-file-invoice', subtitle: 'Rekap Pajak NTPN, Realisasi 8 Standar, Buku Pembantu, BA Kas & Audit BNU' },
     profil: { label: 'Profil & Pegawai', icon: 'fa-gear', subtitle: 'Identitas Sekolah, Kop 2 Logo, Brankas AES-256 & Master PTK' }
 };
@@ -65,6 +66,103 @@ function handleHeaderMonthPillClick() {
     }
 }
 
+const SIDEBAR_PIN_KEY = 'spj_bos_sidebar_pinned_v1';
+let _sidebarPeekTimer = null;
+let _sidebarSuppressPeekUntil = 0;
+
+function syncSidebarPinButtonUI() {
+    const btn = document.getElementById('btn-sidebar-pin');
+    const icon = document.getElementById('icon-sidebar-pin');
+    if (!btn || !icon) return;
+    const isPinned = !document.body.classList.contains('sidebar-collapsed');
+    btn.setAttribute('aria-pressed', isPinned ? 'true' : 'false');
+    if (isPinned) {
+        btn.className = 'hidden lg:flex w-7 h-7 rounded-lg bg-white text-[#0d5da6] hover:bg-sky-50 items-center justify-center cursor-pointer transition shadow-sm';
+        btn.title = 'Sidebar terkunci selalu muncul — klik untuk ubah ke mode Auto-Muncul';
+        icon.style.transform = 'rotate(0deg)';
+    } else {
+        btn.className = 'hidden lg:flex w-7 h-7 rounded-lg bg-white/15 text-white hover:bg-white/25 items-center justify-center cursor-pointer transition';
+        btn.title = 'Mode Auto-Muncul aktif — klik untuk mengunci agar selalu muncul';
+        icon.style.transform = 'rotate(45deg)';
+    }
+    icon.style.transition = 'transform 0.18s ease';
+}
+
+function toggleSidebarPin(ev = null) {
+    if (ev) ev.stopPropagation();
+    const isPinnedNow = !document.body.classList.contains('sidebar-collapsed');
+    const nextPinned = !isPinnedNow;
+    try { localStorage.setItem(SIDEBAR_PIN_KEY, nextPinned ? '1' : '0'); } catch (_) {}
+    toggleMainNavMenu(null, nextPinned);
+    syncSidebarPinButtonUI();
+    if (typeof toast === 'function') {
+        toast(nextPinned ? 'Sidebar dikunci: selalu muncul.' : 'Mode Auto-Muncul aktif: arahkan kursor ke tepi kiri atau tombol titik tiga.', 'info');
+    }
+}
+
+function setSidebarPeek(open) {
+    if (window.innerWidth < 1024) return;
+    if (open) {
+        if (!document.body.classList.contains('sidebar-collapsed')) return;
+        if (document.body.classList.contains('vault-locked')) return;
+        if (Date.now() < _sidebarSuppressPeekUntil) return;
+        if (_sidebarPeekTimer) { clearTimeout(_sidebarPeekTimer); _sidebarPeekTimer = null; }
+        document.body.classList.add('sidebar-peek');
+    } else {
+        if (_sidebarPeekTimer) clearTimeout(_sidebarPeekTimer);
+        _sidebarPeekTimer = setTimeout(() => {
+            _sidebarPeekTimer = null;
+            document.body.classList.remove('sidebar-peek');
+        }, 260);
+    }
+}
+
+function initSidebarHoverPeek() {
+    if (window.__spjSidebarPeekBound) return;
+    window.__spjSidebarPeekBound = true;
+
+    try {
+        const saved = localStorage.getItem(SIDEBAR_PIN_KEY);
+        if (window.innerWidth >= 1024 && saved === '0') {
+            document.body.classList.add('sidebar-collapsed');
+        }
+    } catch (_) {}
+
+    let zone = document.getElementById('sidebar-hover-zone');
+    if (!zone) {
+        zone = document.createElement('div');
+        zone.id = 'sidebar-hover-zone';
+        zone.className = 'no-print';
+        zone.title = 'Arahkan kursor ke sini untuk menampilkan menu';
+        zone.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(zone);
+    }
+
+    const sidebar = document.getElementById('app-sidebar');
+    const navBtn = document.getElementById('nav-hamburger-btn');
+
+    zone.addEventListener('mouseenter', () => setSidebarPeek(true));
+    navBtn?.addEventListener('mouseenter', () => setSidebarPeek(true));
+    navBtn?.addEventListener('mouseleave', () => setSidebarPeek(false));
+    sidebar?.addEventListener('mouseenter', () => {
+        if (document.body.classList.contains('sidebar-collapsed')) {
+            if (_sidebarPeekTimer) { clearTimeout(_sidebarPeekTimer); _sidebarPeekTimer = null; }
+            document.body.classList.add('sidebar-peek');
+        }
+    });
+    sidebar?.addEventListener('mouseleave', () => {
+        if (document.body.classList.contains('sidebar-collapsed')) setSidebarPeek(false);
+    });
+    sidebar?.addEventListener('click', (e) => {
+        if (document.body.classList.contains('sidebar-collapsed') && document.body.classList.contains('sidebar-peek')) {
+            if (e.target && e.target.closest && e.target.closest('.sidebar-nav-item')) {
+                setTimeout(() => document.body.classList.remove('sidebar-peek'), 160);
+            }
+        }
+    });
+    syncSidebarPinButtonUI();
+}
+
 function toggleMainNavMenu(ev = null, forceOpen = null) {
     if (ev) ev.stopPropagation();
     const sidebar = document.getElementById('app-sidebar');
@@ -73,13 +171,18 @@ function toggleMainNavMenu(ev = null, forceOpen = null) {
     const isDesktop = window.innerWidth >= 1024;
 
     if (isDesktop) {
+        if (_sidebarPeekTimer) { clearTimeout(_sidebarPeekTimer); _sidebarPeekTimer = null; }
         const collapsedNow = document.body.classList.contains('sidebar-collapsed');
         const shouldOpen = forceOpen !== null ? Boolean(forceOpen) : collapsedNow;
+        document.body.classList.remove('sidebar-peek');
+        if (!shouldOpen) _sidebarSuppressPeekUntil = Date.now() + 600;
         document.body.classList.toggle('sidebar-collapsed', !shouldOpen);
+        try { localStorage.setItem(SIDEBAR_PIN_KEY, shouldOpen ? '1' : '0'); } catch (_) {}
         sidebar?.classList.remove('mobile-open');
         backdrop?.classList.add('hidden');
         btn?.classList.toggle('open', shouldOpen);
         btn?.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+        syncSidebarPinButtonUI();
     } else {
         const openNow = Boolean(sidebar?.classList.contains('mobile-open'));
         const shouldOpen = forceOpen !== null ? Boolean(forceOpen) : !openNow;
@@ -106,7 +209,7 @@ document.addEventListener('click', (e) => {
 });
 
 function _applySwitchMainModuleDOM(mod) {
-    ['dashboard', 'spj', 'konsumsi', 'honor', 'transpor', 'pendukung', 'profil'].forEach(m => {
+    ['dashboard', 'spj', 'konsumsi', 'honor', 'transpor', 'pemeliharaan', 'pendukung', 'profil'].forEach(m => {
         document.getElementById('mod-' + m)?.classList.toggle('hidden', m !== mod);
         document.getElementById('main-nav-' + m)?.classList.toggle('active', m === mod);
     });
@@ -159,6 +262,9 @@ function _applySwitchMainModuleDOM(mod) {
         renderTransporTable();
         renderActiveTransporToMaster();
         renderTransporActivePrintSheets();
+    } else if (mod === 'pemeliharaan') {
+        if (typeof renderMaintenanceModule === 'function') renderMaintenanceModule();
+        if (typeof switchMaintSheet === 'function') switchMaintSheet(appState.activeMaintSheet || 'master');
     } else if (mod === 'pendukung') {
         const curSheet = appState.pajakConfig?.activeSheet || 'pajak';
         if (typeof switchPendukungSheet === 'function') switchPendukungSheet(curSheet);
@@ -262,12 +368,13 @@ function _buildSmartCommandCatalog(qLower) {
         { scope: 'action', icon: 'fa-table-columns', color: 'bg-blue-50 text-[#0d5da6]', badge: 'Navigasi', title: 'Buka Dashboard Eksekutif', sub: 'Ringkasan serapan BKU, grafik bulanan & kesiapan SPJ', run: () => switchMainModule('dashboard') },
         { scope: 'action', icon: 'fa-cloud-arrow-up', color: 'bg-blue-50 text-blue-700', badge: 'Aksi Cepat', title: 'Impor & Distribusi BKU ARKAS (1-Klik)', sub: 'Unggah PDF/Excel BKU & sebar otomatis ke seluruh modul', run: () => { switchMainModule('spj'); switchSpjTab('import'); } },
         { scope: 'action', icon: 'fa-magnifying-glass-dollar', color: 'bg-amber-50 text-amber-800', badge: 'Audit RKAS', title: 'Cek Sisa Anggaran RKAS & Dana Mengendap di Bank', sub: 'Sisir kegiatan terlewat (0%) & sisa eceran RKAS yang belum naik ke BKU', run: () => { switchMainModule('spj'); switchSpjTab('rekonsiliasi'); } },
-        { scope: 'action', icon: 'fa-print', color: 'bg-indigo-50 text-indigo-700', badge: 'Cetak SPJ', title: 'Daftar Transaksi & Cetak Paket 5 SPJ', sub: 'Kwitansi BOSP, Model A2, Nota, BAST, SHP & Lampiran Foto', run: () => { switchMainModule('spj'); switchSpjTab('transaksi'); } },
+        { scope: 'action', icon: 'fa-print', color: 'bg-indigo-50 text-indigo-700', badge: 'SIPLah', title: 'Data Pendukung SIPLah (7 Sheet)', sub: 'Workplan, Pembandingan, Negosiasi, Surat Pesanan, Pemeriksaan & BAST', run: () => { switchMainModule('spj'); switchSpjTab('transaksi'); } },
         { scope: 'action', icon: 'fa-clipboard-check', color: 'bg-emerald-50 text-emerald-700', badge: 'Pre-Audit', title: 'Validator Pre-Audit SPJ (Cek Hari Minggu/Libur, Tanggal & Nomor Surat)', sub: 'Deteksi tanggal jatuh hari libur, urutan SP vs BAST terbalik, nomor ganda & NTPN', run: () => { if (typeof openSpjPreAuditModal === 'function') openSpjPreAuditModal(); } },
         { scope: 'action', icon: 'fa-clock-rotate-left', color: 'bg-sky-50 text-sky-700', badge: 'Titik Pulih', title: 'Riwayat Titik Pulih Otomatis (Snapshots) & Optimasi Media Foto', sub: 'Pulihkan kondisi data sebelumnya atau pindahkan foto ke folder data_lokal/media/', run: () => { if (typeof openDiskSnapshotsModal === 'function') openDiskSnapshotsModal(); } },
         { scope: 'action', icon: 'fa-clipboard-check', color: 'bg-amber-50 text-amber-700', badge: 'Audit', title: 'Audit Kelengkapan Nomor Bukti (BNU)', sub: 'Periksa konsistensi BNU BKU terhadap 7 modul SPJ', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('audit'); } },
         { scope: 'action', icon: 'fa-book-bookmark', color: 'bg-emerald-50 text-[#107c41]', badge: 'Penutupan Kas', title: 'Buku Pembantu (Bank/Tunai/Pajak) & BA Kas', sub: 'Cetak Berita Acara Pemeriksaan Kas Bulanan otomatis klop', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('buku'); } },
         { scope: 'action', icon: 'fa-percent', color: 'bg-rose-50 text-rose-700', badge: 'Pajak NTPN', title: 'Rekap Setoran Pajak & Sinkronisasi NTPN', sub: 'Kelola Kode Billing & NTPN terhubung ke Model A2', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('pajak'); } },
+        { scope: 'action', icon: 'fa-screwdriver-wrench', color: 'bg-amber-50 text-amber-800', badge: '2027+', title: 'Paket Pemeliharaan (Upah + Barjas + Modal)', sub: 'Susun rincian pemeliharaan per paket, impor Excel Barjas & Modal, cetak F4/A4', run: () => switchMainModule('pemeliharaan') },
         { scope: 'action', icon: 'fa-chart-pie', color: 'bg-amber-50 text-amber-800', badge: 'RKAS BOSP', title: 'Daya Serap 12 Komponen Juknis BOSP', sub: 'Analisis realisasi RKAS Tahunan per komponen belanja', run: () => { switchMainModule('spj'); switchSpjTab('komponen'); } },
         { scope: 'action', icon: 'fa-robot', color: 'bg-teal-50 text-teal-700', badge: 'AI Offline', title: 'Tanya AI Konsultan Operator BOS', sub: 'Bantuan aturan pajak BOSP, audit SPJ & panduan ARKAS', run: () => toggleAiAgentDrawer(true) },
         { scope: 'action', icon: 'fa-download', color: 'bg-slate-100 text-slate-700', badge: 'Cadangan', title: 'Unduh File Backup JSON Lengkap', sub: 'Simpan salinan cadangan eksternal seluruh data sekolah', run: () => exportAllBackupJson() }

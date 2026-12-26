@@ -5,6 +5,7 @@ const APP_VIEW_MODULES = [
     'views/konsumsi.html',
     'views/honor.html',
     'views/transpor.html',
+    'views/pemeliharaan.html',
     'views/profil.html'
 ];
 

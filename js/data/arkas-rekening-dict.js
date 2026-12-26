@@ -565,7 +565,7 @@ function confirmNewArkasCodeCategory(rekening, kategori) {
     const sample = (appState.drafts || []).find(d => String(d.rekening || '').replace(/\s+/g, '') === rekening);
     learnCustomArkasRule(rekening, sample?.uraian || '', sample?.program || '', kategori);
     if (typeof autoDistributeAllDrafts === 'function') autoDistributeAllDrafts(true);
-    if (typeof saveState === 'function') saveState();
+    if (typeof saveState === 'function') saveState({ immediate: true });
     if (typeof initAllViews === 'function') initAllViews();
     toast(`Aturan kode ${rekening} disimpan ke memori aplikasi sebagai ${kategori.toUpperCase()}!`, 'success');
 }
@@ -675,6 +675,7 @@ function buildWorkspaceSnapshotFromCurrent(yearStr, existingMeta = null) {
         ekskulPeriods: JSON.parse(JSON.stringify(appState.ekskulPeriods || [])),
         kuotaPeriods: JSON.parse(JSON.stringify(appState.kuotaPeriods || [])),
         transporItems: JSON.parse(JSON.stringify(appState.transporItems || [])),
+        maintenancePackages: JSON.parse(JSON.stringify(appState.maintenancePackages || [])),
         pajakItems: JSON.parse(JSON.stringify(appState.pajakItems || [])),
         pajakConfig: JSON.parse(JSON.stringify(appState.pajakConfig || {})),
         rkas12: JSON.parse(JSON.stringify(appState.rkas12 || getDefaultRkas12State())),
@@ -700,6 +701,7 @@ function createEmptyFiscalWorkspace(yearStr, customTitle = '', customStatus = 'D
         ekskulPeriods: [],
         kuotaPeriods: [],
         transporItems: [],
+        maintenancePackages: [],
         rkas12: {
             ...defRkas,
             tahun: yr,
@@ -748,6 +750,7 @@ function switchFiscalYearWorkspace(targetYear, silent = false) {
     appState.ekskulPeriods = JSON.parse(JSON.stringify(ws.ekskulPeriods || []));
     appState.kuotaPeriods = JSON.parse(JSON.stringify(ws.kuotaPeriods || []));
     appState.transporItems = JSON.parse(JSON.stringify(ws.transporItems || []));
+    appState.maintenancePackages = JSON.parse(JSON.stringify(ws.maintenancePackages || []));
     appState.pajakItems = JSON.parse(JSON.stringify(ws.pajakItems || []));
     if (ws.pajakConfig) appState.pajakConfig = JSON.parse(JSON.stringify(ws.pajakConfig));
     appState.rkas12 = JSON.parse(JSON.stringify(ws.rkas12 || createEmptyFiscalWorkspace(yr).rkas12));
@@ -762,8 +765,9 @@ function switchFiscalYearWorkspace(targetYear, silent = false) {
     appState.activeEkskulPeriodIndex = 0;
     appState.activeKuotaPeriodIndex = 0;
     appState.activeTransporIndex = 0;
+    appState.activeMaintPkgIndex = 0;
 
-    if (typeof saveState === 'function') saveState();
+    if (typeof saveState === 'function') saveState({ immediate: true });
     if (typeof initAllViews === 'function') initAllViews();
     if (!silent && typeof toast === 'function') {
         toast(`Berpindah ke ${ws.title} (Tahun Anggaran ${yr} • ${(ws.drafts || []).length} transaksi belanja).`, 'success');

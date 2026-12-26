@@ -329,9 +329,12 @@ function exportSpjToExcel() {
 function renderVendorsTable() {
     document.getElementById('spj-vendor-tbody').innerHTML = appState.vendors.map(v => `
         <tr class="hover:bg-slate-50">
-            <td class="py-2.5 px-3 font-bold">${esc(v.nama)}</td>
+            <td class="py-2.5 px-3">
+                <div class="font-bold">${esc(v.nama)}</div>
+                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${esc(v.jenisPenyedia || (typeof guessVendorJenisPenyedia === 'function' ? guessVendorJenisPenyedia(v.nama) : 'Perorangan'))}</span>
+            </td>
             <td class="py-2.5 px-3">${esc(v.pimpinan)} <span class="text-[11px] text-slate-500">(${esc(v.jabatan || 'Direktur')})</span></td>
-            <td class="py-2.5 px-3">${esc(v.alamat)}</td>
+            <td class="py-2.5 px-3">${esc(v.alamat)}${v.linkSiplah ? `<div><a href="${esc(v.linkSiplah)}" target="_blank" rel="noopener" class="text-[11px] text-blue-600 hover:underline break-all">${esc(v.linkSiplah)}</a></div>` : ''}</td>
             <td class="py-2.5 px-3">${esc(v.npwp || '-')}${v.telp && v.telp !== '-' ? `<div class="text-[11px] text-slate-500">HP: ${esc(v.telp)}</div>` : ''}</td>
             <td class="py-2.5 px-3 text-center whitespace-nowrap">
                 <button type="button" onclick="openVendorModal('${esc(v.id)}')" class="px-2 py-1 rounded bg-blue-100 hover:bg-blue-200 text-blue-700 cursor-pointer mr-1" title="Edit"><i class="fa-solid fa-pen"></i></button>
@@ -356,6 +359,10 @@ function openVendorModal(vendorId = null) {
     const telpEl = document.getElementById('v-telp');
     if (telpEl) telpEl.value = existing?.telp || '';
     document.getElementById('v-npwp').value = existing?.npwp || '';
+    const jnsEl = document.getElementById('v-jenis-penyedia');
+    if (jnsEl) jnsEl.value = existing?.jenisPenyedia || (typeof guessVendorJenisPenyedia === 'function' ? guessVendorJenisPenyedia(existing?.nama || '') : 'Perorangan');
+    const linkEl = document.getElementById('v-link-siplah');
+    if (linkEl) linkEl.value = existing?.linkSiplah || '';
     document.getElementById('modal-vendor').classList.remove('hidden');
 }
 
@@ -371,7 +378,9 @@ function saveNewVendor() {
         alamat,
         alamatSurat: (document.getElementById('v-alamat-surat')?.value || '').trim() || alamat,
         telp: (document.getElementById('v-telp')?.value || '').trim() || '-',
-        npwp: document.getElementById('v-npwp').value.trim() || '-'
+        npwp: document.getElementById('v-npwp').value.trim() || '-',
+        jenisPenyedia: document.getElementById('v-jenis-penyedia')?.value || (typeof guessVendorJenisPenyedia === 'function' ? guessVendorJenisPenyedia(nama) : 'Perorangan'),
+        linkSiplah: (document.getElementById('v-link-siplah')?.value || '').trim()
     };
     if (editingVendorId) {
         const idx = appState.vendors.findIndex(x => x.id === editingVendorId);
