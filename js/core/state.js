@@ -47,6 +47,102 @@
  * @property {Rkas12State} rkas12
  */
 
+// ==================== NORMALISASI STATUS & IDENTITAS MASTER PEGAWAI ====================
+function inferEmployeeStatusKepegawaian(emp) {
+    const rawStatus = String(emp?.statusKepegawaian || '').trim();
+    if (['PNS', 'PPPK', 'PPPK PW', 'Honorer'].includes(rawStatus)) return rawStatus;
+    const gol = String(emp?.golongan || '').toUpperCase().trim();
+    const nipDigits = String(emp?.nip || '').replace(/\D+/g, '');
+    if (/PPPK\s*PW|PARUH\s*WAKTU/.test(gol)) return 'PPPK PW';
+    if (/PPPK|P3K/.test(gol)) return 'PPPK';
+    if (/^(I|II|III|IV)\s*\/[A-E]/.test(gol) || /\b(PEMBINA|PENATA|PENGATUR|JURU)\b/.test(gol)) return 'PNS';
+    if (nipDigits.length === 18) {
+        if (/^202\d21$/.test(nipDigits.slice(8, 14))) return 'PPPK';
+        return 'PNS';
+    }
+    return 'Honorer';
+}
+
+function extractBirthDateFromNipSimple(nipRaw, kotaFallback = '') {
+    const digits = String(nipRaw || '').replace(/\D+/g, '');
+    if (digits.length < 8) return '';
+    const y = parseInt(digits.slice(0, 4), 10);
+    const m = parseInt(digits.slice(4, 6), 10);
+    const d = parseInt(digits.slice(6, 8), 10);
+    if (y < 1940 || y > 2015 || m < 1 || m > 12 || d < 1 || d > 31) return '';
+    const bulanArr = typeof NAMA_BULAN !== 'undefined'
+        ? NAMA_BULAN
+        : ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const tgl = `${String(d).padStart(2, '0')} ${bulanArr[m - 1] || String(m).padStart(2, '0')} ${y}`;
+    return kotaFallback ? `${kotaFallback}, ${tgl}` : tgl;
+}
+
+function inferEmployeePendidikanDefault(emp) {
+    const existing = String(emp?.pendidikan || '').trim();
+    if (existing) return existing;
+    const nama = String(emp?.nama || '');
+    if (/\b(M\.Pd|M\.Si|M\.M|M\.H|M\.Kom|M\.A)\b/i.test(nama)) return 'S2';
+    if (/\b(S\.Pd|S\.Ag|S\.E|S\.Kom|S\.H|S\.Sos|S\.Si|S\.T|S\.Psi|S\.IP|S\.Pust)\b/i.test(nama)) return 'S1';
+    if (/\b(A\.Md|D\.III|D3)\b/i.test(nama)) return 'D3';
+    return '';
+}
+
+function normalizeEmployeeRecord(emp, schoolRef = null) {
+    const e = (emp && typeof emp === 'object') ? emp : {};
+    const kota = String(schoolRef?.kota || 'Bandung Barat').trim();
+    const statusKepegawaian = inferEmployeeStatusKepegawaian(e);
+    const rawTtl = String(e.ttl || '').trim();
+    const ttl = rawTtl || extractBirthDateFromNipSimple(e.nip, kota);
+    return {
+        ...e,
+        id: String(e.id || ('emp-' + Math.random().toString(36).slice(2, 8))),
+        nama: String(e.nama || '').trim(),
+        nip: String(e.nip || '-').trim() || '-',
+        jabatan: String(e.jabatan || 'GURU').trim(),
+        golongan: String(e.golongan || '-').trim() || '-',
+        hadir: e.hadir !== false,
+        statusKepegawaian,
+        tugasMengajar: String(e.tugasMengajar || '').trim(),
+        ttl,
+        pendidikan: inferEmployeePendidikanDefault(e),
+        alamat: String(e.alamat || '').trim()
+    };
+}
+
+function normalizeTransporSppdTrip(rawTrip, trFallback, idx = 0) {
+    const t = (rawTrip && typeof rawTrip === 'object') ? rawTrip : {};
+    const tgl = String(t.tanggal || trFallback?.tanggal || '2026-01-02').trim();
+    const tglSurat = String(t.tanggalSurat || tgl).trim();
+    const tglKembali = String(t.tanggalKembali || tgl).trim();
+    const allNames = (Array.isArray(trFallback?.participants) ? trFallback.participants : [])
+        .map(p => String(p?.nama || '').trim())
+        .filter(Boolean);
+    const pNames = Array.isArray(t.participantNames)
+        ? t.participantNames.map(n => String(n || '').trim()).filter(Boolean)
+        : allNames;
+    return {
+        id: String(t.id || ('st-' + (idx + 1))),
+        noUrut: String(t.noUrut || trFallback?.noUrut || '038').trim(),
+        nomorSpt: String(t.nomorSpt || trFallback?.nomorSpt || '').trim(),
+        nomorSppd: String(t.nomorSppd || trFallback?.nomorSppd || '').trim(),
+        tanggal: tgl,
+        tanggalSurat: tglSurat,
+        tanggalKembali: tglKembali,
+        lamaPerjalanan: String(t.lamaPerjalanan || trFallback?.lamaPerjalanan || '1 Hari').trim() || '1 Hari',
+        tempatTujuan: String(t.tempatTujuan ?? trFallback?.tempatTujuan ?? '').trim(),
+        maksud: String(t.maksud ?? trFallback?.maksud ?? '').trim(),
+        participantNames: pNames,
+        visumStamp: typeof t.visumStamp === 'string' ? t.visumStamp : (idx === 0 && typeof trFallback?.visumStamp === 'string' ? trFallback.visumStamp : ''),
+        visumStampSize: Number.isFinite(Number(t.visumStampSize)) ? Math.max(40, Math.min(260, Number(t.visumStampSize))) : (Number.isFinite(Number(trFallback?.visumStampSize)) ? Math.max(40, Math.min(260, Number(trFallback.visumStampSize))) : 120),
+        visumStampThickness: Number.isFinite(Number(t.visumStampThickness)) ? Math.max(-5, Math.min(5, Math.round(Number(t.visumStampThickness)))) : (Number.isFinite(Number(trFallback?.visumStampThickness)) ? Math.max(-5, Math.min(5, Math.round(Number(trFallback.visumStampThickness)))) : 0),
+        visumStampOffsetX: Number.isFinite(Number(t.visumStampOffsetX)) ? Math.max(-100, Math.min(100, Number(t.visumStampOffsetX))) : (Number.isFinite(Number(trFallback?.visumStampOffsetX)) ? Math.max(-100, Math.min(100, Number(trFallback.visumStampOffsetX))) : 0),
+        visumStampOffsetY: Number.isFinite(Number(t.visumStampOffsetY)) ? Math.max(-80, Math.min(80, Number(t.visumStampOffsetY))) : (Number.isFinite(Number(trFallback?.visumStampOffsetY)) ? Math.max(-80, Math.min(80, Number(trFallback.visumStampOffsetY))) : 0),
+        visumStampLeft: typeof t.visumStampLeft === 'boolean' ? t.visumStampLeft : (trFallback?.visumStampLeft !== false),
+        visumStampRight: typeof t.visumStampRight === 'boolean' ? t.visumStampRight : (trFallback?.visumStampRight !== false),
+        visumStampBlend: typeof t.visumStampBlend === 'boolean' ? t.visumStampBlend : (trFallback?.visumStampBlend !== false)
+    };
+}
+
 // ==================== STATE DEFAULT & SANITASI ====================
 function getDefaultState() {
     const defaultRecs = [
@@ -64,10 +160,10 @@ function getDefaultState() {
         { id: 'kta-2', aktif: true, nama: 'AGUS SYARIF HIDAYAT', nuptk: '08xx-xxxx-xxxx (Telkomsel)', jabatan: 'OPERATOR SEKOLAH', volume: 1, satuan: 'Paket', tarif: 100000, pphPersen: 0 }
     ];
     const defaultEkskulSchedules = [
-        { id: 'esch-1', tanggal: '2026-08-07', hari: 'Jumat', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Latihan PBB Dasar & Semaphore', jumlahSiswa: 32, status: 'Hadir' },
-        { id: 'esch-2', tanggal: '2026-08-08', hari: 'Sabtu', waktu: '10.00 - 12.00', bidang: 'Seni Tari', pembinaNama: 'IIS GANTINI', materi: 'Gerak Dasar Tari Daerah Jawa Barat', jumlahSiswa: 24, status: 'Hadir' },
-        { id: 'esch-3', tanggal: '2026-08-14', hari: 'Jumat', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Tali Temali & Pionering Tongkat', jumlahSiswa: 34, status: 'Hadir' },
-        { id: 'esch-4', tanggal: '2026-08-15', hari: 'Sabtu', waktu: '10.00 - 12.00', bidang: 'Seni Tari', pembinaNama: 'IIS GANTINI', materi: 'Pola Lantai & Irama Pengiring', jumlahSiswa: 25, status: 'Hadir' }
+        { id: 'esch-1', tanggal: '2026-08-06', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Upacara Latihan & Peraturan Baris-Berbaris (PBB) Dasar', jumlahSiswa: 32, status: 'Hadir' },
+        { id: 'esch-2', tanggal: '2026-08-13', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Tali Temali (Simpul Mati, Simpul Pangkal & Simpul Jangkar)', jumlahSiswa: 34, status: 'Hadir' },
+        { id: 'esch-3', tanggal: '2026-08-20', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Pengenalan Sandi Pramuka, Morse & Semaphore', jumlahSiswa: 33, status: 'Hadir' },
+        { id: 'esch-4', tanggal: '2026-08-27', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Pionering Tongkat & Kerja Sama Regu / Barung', jumlahSiswa: 34, status: 'Hadir' }
     ];
     return {
         paperSize: 'F4',
@@ -115,16 +211,16 @@ function getDefaultState() {
             logoOffset: 4
         },
         employees: [
-            { id: 'emp-1', nama: 'TINI RUKMINI, S.Pd', nip: '197010112014122003', jabatan: 'KEPALA SEKOLAH', golongan: 'III/b', hadir: true },
-            { id: 'emp-2', nama: 'IIM SALAMAH', nip: '197507202023212004', jabatan: 'GURU', golongan: 'PPPK/IX', hadir: true },
-            { id: 'emp-3', nama: 'DEFANI HANA MAULIDA, S.Pd', nip: '199010102022212039', jabatan: 'GURU', golongan: 'PPPK/IX', hadir: true },
-            { id: 'emp-4', nama: 'MIA SHAFIRA, S.Pd', nip: '200009242025212035', jabatan: 'GURU / BENDAHARA', golongan: 'PPPK PW', hadir: true },
-            { id: 'emp-5', nama: 'IIS GANTINI', nip: '-', jabatan: 'GURU', golongan: '-', hadir: true },
-            { id: 'emp-6', nama: 'DEWI SURYANI SEPTYANINGRUM', nip: '198209032025212037', jabatan: 'GURU', golongan: 'PPPK PW', hadir: true },
-            { id: 'emp-7', nama: 'AJENG ADITRA', nip: '199712102025212053', jabatan: 'GURU', golongan: 'PPPK PW', hadir: true },
-            { id: 'emp-8', nama: 'AHMAD FAUZI', nip: '199112272025211075', jabatan: 'GURU', golongan: 'PPPK PW', hadir: true },
-            { id: 'emp-9', nama: 'AGUS SYARIF HIDAYAT', nip: '199708172025211088', jabatan: 'OPERATOR', golongan: 'PPPK PW', hadir: true },
-            { id: 'emp-10', nama: 'LABIB AL FATA SALAM', nip: '-', jabatan: 'TENDIK', golongan: '-', hadir: true }
+            { id: 'emp-1', nama: 'TINI RUKMINI, S.Pd', nip: '197010112014122003', jabatan: 'KEPALA SEKOLAH', golongan: 'III/b', statusKepegawaian: 'PNS', tugasMengajar: 'Kepala Sekolah', ttl: 'Bandung Barat, 11 Oktober 1970', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-2', nama: 'IIM SALAMAH', nip: '197507202023212004', jabatan: 'GURU', golongan: 'PPPK/IX', statusKepegawaian: 'PPPK', tugasMengajar: 'Guru Kelas', ttl: 'Bandung Barat, 20 Juli 1975', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-3', nama: 'DEFANI HANA MAULIDA, S.Pd', nip: '199010102022212039', jabatan: 'GURU', golongan: 'PPPK/IX', statusKepegawaian: 'PPPK', tugasMengajar: 'Guru Kelas', ttl: 'Bandung Barat, 10 Oktober 1990', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-4', nama: 'MIA SHAFIRA, S.Pd', nip: '200009242025212035', jabatan: 'GURU / BENDAHARA', golongan: 'PPPK PW', statusKepegawaian: 'PPPK PW', tugasMengajar: 'Guru Kelas / Bendahara BOS', ttl: 'Bandung Barat, 24 September 2000', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-5', nama: 'IIS GANTINI', nip: '-', jabatan: 'GURU HONORER', golongan: '-', statusKepegawaian: 'Honorer', tugasMengajar: 'Guru Kelas', ttl: '', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-6', nama: 'DEWI SURYANI SEPTYANINGRUM', nip: '198209032025212037', jabatan: 'GURU', golongan: 'PPPK PW', statusKepegawaian: 'PPPK PW', tugasMengajar: 'Guru Kelas', ttl: 'Bandung Barat, 03 September 1982', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-7', nama: 'AJENG ADITRA', nip: '199712102025212053', jabatan: 'GURU', golongan: 'PPPK PW', statusKepegawaian: 'PPPK PW', tugasMengajar: 'Guru Kelas', ttl: 'Bandung Barat, 10 Desember 1997', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-8', nama: 'AHMAD FAUZI', nip: '199112272025211075', jabatan: 'GURU', golongan: 'PPPK PW', statusKepegawaian: 'PPPK PW', tugasMengajar: 'Guru PAI / Mapel', ttl: 'Bandung Barat, 27 Desember 1991', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-9', nama: 'AGUS SYARIF HIDAYAT', nip: '199708172025211088', jabatan: 'OPERATOR', golongan: 'PPPK PW', statusKepegawaian: 'PPPK PW', tugasMengajar: 'Operator Sekolah', ttl: 'Bandung Barat, 17 Agustus 1997', pendidikan: 'S1', alamat: '', hadir: true },
+            { id: 'emp-10', nama: 'LABIB AL FATA SALAM', nip: '-', jabatan: 'OPERATOR SEKOLAH (OPS)', golongan: '-', statusKepegawaian: 'Honorer', tugasMengajar: 'Operator Sekolah (OPS)', ttl: '', pendidikan: 'S1', alamat: '', hadir: true }
         ],
         vendors: [
             { id: 'v-1', nama: 'CV. MAJU JAYA', pimpinan: 'H. Dedi Suryadi', jabatan: 'Direktur', alamat: 'Jl. Raya Cikalongwetan No. 45, Bandung Barat', alamatSurat: 'Cikalongwetan', telp: '081222334455', npwp: '0812-2233-4455' },
@@ -337,7 +433,9 @@ function getDefaultState() {
         rkas12: getDefaultRkas12State(),
         rkasRincian: typeof getDefaultRkasRincian2026 === 'function' ? getDefaultRkasRincian2026() : null,
         pajakItems: [],
-        pajakConfig: { periodeFilter: 'all', modeRincian: 'per_item', tampilBulanKosong: true, kotaTtd: 'BANDUNG BARAT', tanggalTtd: '' },
+        pajakConfig: { periodeFilter: 'all', modeRincian: 'per_bnu', tampilBulanKosong: false, _emptyDefaultV2: true, kotaTtd: 'BANDUNG BARAT', tanggalTtd: '' },
+        honorSkConfig: typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj('2026') : { activeRecipientKey: '', tanggalIso: '2026-01-02', masaBerlakuSampaiIso: '2026-12-31', nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11, showPihakKeduaSig: false, profiles: {} },
+        schoolSiplahPrefs: {},
         customArkasRules: typeof getDefaultCustomArkasRules === 'function' ? getDefaultCustomArkasRules() : [],
         fiscalWorkspaces: {}
     };
@@ -363,11 +461,17 @@ function sanitizeState(parsed) {
         /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(String(ur || ''));
     const drafts = rawDrafts.map(d => {
         const forceEkskul = isEkskulAhliRow(d?.rekening, d?.uraian);
+        const normKat = forceEkskul ? 'ekskul' : (d?.kategori || 'spj');
+        const normJalur = (d?.jalurPengadaan === 'non_siplah' || d?.jalurPengadaan === 'siplah')
+            ? d.jalurPengadaan
+            : (normKat === 'non_siplah' ? 'non_siplah' : undefined);
         return {
             ...d,
             bulanKey: d?.bulanKey || getMonthKeyFromIso(d?.tanggal),
-            kategori: forceEkskul ? 'ekskul' : (d?.kategori || 'spj'),
-            jenis: forceEkskul ? 'Honor Pembina Ekskul' : (d?.jenis || 'Belanja Barang')
+            kategori: normKat,
+            jenis: forceEkskul ? 'Honor Pembina Ekskul' : (d?.jenis || 'Belanja Barang'),
+            ...(normJalur ? { jalurPengadaan: normJalur } : {}),
+            jalurManualOverride: Boolean(d?.jalurManualOverride)
         };
     });
     let rawLedger = Array.isArray(parsed?.bkuLedger) && parsed.bkuLedger.length > 0
@@ -403,6 +507,10 @@ function sanitizeState(parsed) {
     const bkuLedger = rawLedger.map((r, idx) => {
         const rType = r?.rowType || ((Number(r?.pengeluaran) || 0) > 0 ? 'belanja' : 'lainnya');
         const forceEkskul = rType === 'belanja' && isEkskulAhliRow(r?.rekening, r?.uraian);
+        const normKat = forceEkskul ? 'ekskul' : (r?.kategori || '');
+        const normJalur = (r?.jalurPengadaan === 'non_siplah' || r?.jalurPengadaan === 'siplah')
+            ? r.jalurPengadaan
+            : (normKat === 'non_siplah' ? 'non_siplah' : undefined);
         return {
             ...r,
             id: r?.id || ('led-' + (idx + 1)),
@@ -417,10 +525,25 @@ function sanitizeState(parsed) {
             pengeluaran: Number(r?.pengeluaran) || 0,
             saldo: Number(r?.saldo) || 0,
             rowType: rType,
-            kategori: forceEkskul ? 'ekskul' : (r?.kategori || ''),
-            jenis: forceEkskul ? 'Honor Pembina Ekskul' : (r?.jenis || '')
+            kategori: normKat,
+            jenis: forceEkskul ? 'Honor Pembina Ekskul' : (r?.jenis || ''),
+            ...(normJalur ? { jalurPengadaan: normJalur } : {}),
+            jalurManualOverride: Boolean(r?.jalurManualOverride)
         };
     });
+    const schoolSiplahPrefs = {};
+    if (parsed?.schoolSiplahPrefs && typeof parsed.schoolSiplahPrefs === 'object') {
+        Object.entries(parsed.schoolSiplahPrefs).forEach(([rk, val]) => {
+            const cleanRk = String(rk || '').replace(/\s+/g, '').trim();
+            if (cleanRk && (val === 'siplah' || val === 'non_siplah')) {
+                schoolSiplahPrefs[cleanRk] = val;
+            }
+        });
+    }
+    const parsedPajakItems = Array.isArray(parsed?.pajakItems) ? parsed.pajakItems : [];
+    if (typeof applyAutoSiplahDetectionToCollection === 'function') {
+        applyAutoSiplahDetectionToCollection(drafts, bkuLedger, parsedPajakItems, schoolSiplahPrefs);
+    }
     const transactions = (Array.isArray(parsed?.transactions) ? parsed.transactions : def.transactions).map(t => {
         const rawPemb = t?.pembandingan && typeof t.pembandingan === 'object' ? t.pembandingan : {};
         return {
@@ -457,24 +580,30 @@ function sanitizeState(parsed) {
     const meetings = (Array.isArray(parsed?.meetings) ? parsed.meetings : def.meetings).map(m => {
         const smart = typeof inferSmartKonsumsiFromNominal === 'function'
             ? inferSmartKonsumsiFromNominal(m?.nominal, m?.agenda, m?.kodeKegiatan, empHadirCount, m?.program)
-            : { hargaSatuan: 30000, totalPorsi: 10, jumlahPeserta: 10, volumePerOrang: 1, ketTamu: 'Narasumber / Pengawas Pembina', isSnack: false };
+            : { hargaSatuan: 30000, totalPorsi: 10, jumlahPeserta: 10, volumePerOrang: 1, ketTamu: 'Narasumber / Pengawas Pembina', isSnack: false, isKonsumsiTamu: false };
+        const nomVal = Number(m?.nominal) || 0;
         const curQty = Number(m?.jumlahPeserta) || 0;
         const curVol = Number(m?.volumePerOrang) || 1;
-        const isNotKlop = Number(m?.nominal) > 0 && (curQty * curVol !== smart.totalPorsi);
+        const curHarga = Number(m?.hargaSatuan) || 0;
+        const isStaleTamuPrice = Boolean(smart.isKonsumsiTamu) && nomVal > 0 && curHarga > 0 && curHarga !== smart.hargaSatuan && (nomVal % smart.hargaSatuan === 0) && (!smart.isSnack ? curHarga === 30000 : (nomVal % curHarga !== 0));
+        const isNotKlop = nomVal > 0 && (curQty * curVol !== smart.totalPorsi || isStaleTamuPrice);
         const isOld18SingleDay = smart.totalPorsi === 18 && curQty === 18 && curVol === 1 && smart.jumlahPeserta === 6;
-        const hasValidSmartQty = Number(m?.nominal) > 0 && (!m?.hargaSatuan || (curQty === 10 && smart.jumlahPeserta !== 10) || isNotKlop || isOld18SingleDay);
+        const hasValidSmartQty = nomVal > 0 && (!curHarga || (curQty === 10 && smart.jumlahPeserta !== 10) || isNotKlop || isOld18SingleDay);
         const finalQty = hasValidSmartQty ? smart.jumlahPeserta : (curQty > 0 ? curQty : smart.jumlahPeserta);
         const finalVol = hasValidSmartQty ? smart.volumePerOrang : (curVol > 0 ? curVol : smart.volumePerOrang);
+        const finalHarga = (hasValidSmartQty || isStaleTamuPrice || !(curHarga > 0)) ? smart.hargaSatuan : curHarga;
+        const finalTotalPorsi = (hasValidSmartQty || isStaleTamuPrice || !(Number(m?.totalPorsi) > 0)) ? smart.totalPorsi : Number(m?.totalPorsi);
         return {
             ...m,
             bulanKey: m?.bulanKey || getMonthKeyFromIso(m?.tanggal || m?.tanggalLunas),
             jumlahPeserta: finalQty,
             volumePerOrang: finalVol,
-            hargaSatuan: Number(m?.hargaSatuan) > 0 ? Number(m.hargaSatuan) : smart.hargaSatuan,
-            totalPorsi: Number(m?.totalPorsi) > 0 ? Number(m.totalPorsi) : smart.totalPorsi,
+            hargaSatuan: finalHarga,
+            totalPorsi: finalTotalPorsi,
             ketTamu: (typeof m?.ketTamu === 'string' && m.ketTamu.trim()) ? m.ketTamu.trim() : smart.ketTamu,
             namaTamu: typeof m?.namaTamu === 'string' ? m.namaTamu : '',
-            cetakDaftarHadir: typeof m?.cetakDaftarHadir === 'boolean' ? m.cetakDaftarHadir : !smart.isSnack
+            cetakDaftarHadir: typeof m?.cetakDaftarHadir === 'boolean' ? m.cetakDaftarHadir : !smart.isSnack,
+            surat: (m?.surat && typeof m.surat === 'object') ? m.surat : null
         };
     });
     const honorPeriods = (Array.isArray(parsed?.honorPeriods) ? parsed.honorPeriods : def.honorPeriods).map(p => ({
@@ -513,7 +642,10 @@ function sanitizeState(parsed) {
             : cleanEkskulRecList(JSON.parse(JSON.stringify(baseEkskulRecs))),
         schedules: Array.isArray(p?.schedules) ? JSON.parse(JSON.stringify(p.schedules)) : [],
         photoLayout: ['1', '2', '4'].includes(String(p?.photoLayout || '2')) ? String(p.photoLayout || '2') : '2',
-        photos: Array.isArray(p?.photos) ? p.photos : []
+        photos: Array.isArray(p?.photos) ? p.photos : [],
+        certificates: Array.isArray(p?.certificates) ? p.certificates : [],
+        certLayout: p?.certLayout === '2' ? '2' : '1',
+        sk: (p?.sk && typeof p.sk === 'object') ? p.sk : null
     }));
     const kuotaPeriods = (Array.isArray(parsed?.kuotaPeriods) ? parsed.kuotaPeriods : def.kuotaPeriods).map(p => ({
         ...p,
@@ -524,27 +656,40 @@ function sanitizeState(parsed) {
             ? JSON.parse(JSON.stringify(p.recipients))
             : JSON.parse(JSON.stringify(baseKuotaRecs))
     }));
-    const transporItemsRaw = (Array.isArray(parsed?.transporItems) ? parsed.transporItems : def.transporItems).map(tr => ({
-        ...tr,
-        bulanKey: tr?.bulanKey || getMonthKeyFromIso(tr?.tanggal),
-        participants: Array.isArray(tr?.participants) ? tr.participants : [],
-        visumStamp: typeof tr?.visumStamp === 'string' ? tr.visumStamp : '',
-        visumStampSize: Number.isFinite(Number(tr?.visumStampSize)) ? Math.max(50, Math.min(240, Number(tr.visumStampSize))) : 120,
-        visumStampOffsetX: Number.isFinite(Number(tr?.visumStampOffsetX)) ? Math.max(-80, Math.min(80, Number(tr.visumStampOffsetX))) : 0,
-        visumStampOffsetY: Number.isFinite(Number(tr?.visumStampOffsetY)) ? Math.max(-50, Math.min(60, Number(tr.visumStampOffsetY))) : 0,
-        visumStampLeft: tr?.visumStampLeft !== false,
-        visumStampRight: tr?.visumStampRight !== false,
-        visumStampBlend: tr?.visumStampBlend !== false
-    }));
+    const transporItemsRaw = (Array.isArray(parsed?.transporItems) ? parsed.transporItems : def.transporItems).map(tr => {
+        const base = {
+            ...tr,
+            bulanKey: tr?.bulanKey || getMonthKeyFromIso(tr?.tanggal),
+            participants: Array.isArray(tr?.participants) ? tr.participants : [],
+            visumStamp: typeof tr?.visumStamp === 'string' ? tr.visumStamp : '',
+            visumStampSize: Number.isFinite(Number(tr?.visumStampSize)) ? Math.max(40, Math.min(260, Number(tr.visumStampSize))) : 120,
+            visumStampThickness: Number.isFinite(Number(tr?.visumStampThickness)) ? Math.max(-5, Math.min(5, Math.round(Number(tr.visumStampThickness)))) : 0,
+            visumStampOffsetX: Number.isFinite(Number(tr?.visumStampOffsetX)) ? Math.max(-100, Math.min(100, Number(tr.visumStampOffsetX))) : 0,
+            visumStampOffsetY: Number.isFinite(Number(tr?.visumStampOffsetY)) ? Math.max(-80, Math.min(80, Number(tr.visumStampOffsetY))) : 0,
+            visumStampLeft: tr?.visumStampLeft !== false,
+            visumStampRight: tr?.visumStampRight !== false,
+            visumStampBlend: tr?.visumStampBlend !== false
+        };
+        const rawTrips = Array.isArray(tr?.sppdTrips) && tr.sppdTrips.length > 0 ? tr.sppdTrips : [{}];
+        base.sppdTrips = rawTrips.map((st, idx) => normalizeTransporSppdTrip(st, base, idx));
+        base.sppdMode = (tr?.sppdMode === 'multi' || base.sppdTrips.length > 1) ? 'multi' : 'single';
+        return base;
+    });
 
     // Sinkronisasi ketat lintas modul terhadap drafts agar tidak ada BNU nyasar / dobel (mis. BNU119 Sept adalah Listrik SPJ, bukan Transpor)
     const draftMonthsSet = new Set(drafts.map(d => getDraftMonthKey(d)));
     const validCatBnuSet = new Set(drafts.map(d => `${d.kategori}||${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`));
     const spjGroupsByKey = {};
-    drafts.filter(d => d.kategori === 'spj').forEach(d => {
+    drafts.filter(d => d.kategori === 'spj' || d.kategori === 'non_siplah').forEach(d => {
         const k = `${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`;
         if (!spjGroupsByKey[k]) spjGroupsByKey[k] = [];
         spjGroupsByKey[k].push(d);
+    });
+    const konsGroupsByKey = {};
+    drafts.filter(d => d.kategori === 'konsumsi').forEach(d => {
+        const k = `${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`;
+        if (!konsGroupsByKey[k]) konsGroupsByKey[k] = [];
+        konsGroupsByKey[k].push(d);
     });
 
     const seenTxBnu = new Set();
@@ -552,11 +697,22 @@ function sanitizeState(parsed) {
         const mk = getTxMonthKey(t);
         const bnu = (t.noBukti || '').trim().toUpperCase();
         const mBnu = `${mk}||${bnu}`;
-        if (draftMonthsSet.has(mk) && /^BNU/i.test(bnu) && !validCatBnuSet.has(`spj||${mBnu}`)) return false;
+        const isSpjDraft = validCatBnuSet.has(`spj||${mBnu}`) || validCatBnuSet.has(`non_siplah||${mBnu}`);
+        const isKonsDraft = validCatBnuSet.has(`konsumsi||${mBnu}`);
+        const isKonsPbjTx = Boolean(t.isKonsumsiPbj) || (isKonsDraft && /^5\.1\.02\.01\.01\.005[2-8]$/.test(String(t.rekening || '').replace(/\s+/g, '')));
+        if (draftMonthsSet.has(mk) && /^(BNU|BPU)/i.test(bnu) && !isSpjDraft && !isKonsPbjTx) return false;
         if (seenTxBnu.has(mBnu)) return false;
         seenTxBnu.add(mBnu);
         const gRows = spjGroupsByKey[mBnu];
+        const kRows = isKonsPbjTx ? konsGroupsByKey[mBnu] : null;
         if (gRows && gRows.length > 0) {
+            const nextJalur = gRows.some(r => r.kategori === 'non_siplah' || r.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah';
+            t.jalurPengadaan = nextJalur;
+            if (nextJalur === 'non_siplah' && (!t.kategoriSiplah || /melalui\s+SIPLah/i.test(t.kategoriSiplah))) {
+                t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)';
+            } else if (nextJalur === 'siplah' && t.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
+                t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
+            }
             const expTotal = gRows.reduce((s, r) => s + (Number(r.jumlah) || 0), 0);
             const curTotal = (t.items || []).reduce((s, it) => s + ((Number(it.vol) || 1) * (Number(it.harga) || 0)), 0);
             if (curTotal !== expTotal || t.tanggal !== gRows[0].tanggal) {
@@ -567,6 +723,17 @@ function sanitizeState(parsed) {
                 t.uraian = gRows.length === 1 ? gRows[0].uraian : gRows.map(r => r.uraian).slice(0, 3).join(', ') + (gRows.length > 3 ? `, dkk (${gRows.length} item)` : '');
                 t.items = gRows.map(r => ({ nama: r.uraian, vol: 1, satuan: 'paket', harga: r.jumlah }));
             }
+        } else if (kRows && kRows.length > 0) {
+            t.isKonsumsiPbj = true;
+            const nextJalur = kRows.some(r => r.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah';
+            t.jalurPengadaan = nextJalur;
+            if (nextJalur === 'non_siplah' && (!t.kategoriSiplah || /melalui\s+SIPLah/i.test(t.kategoriSiplah))) {
+                t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)';
+            } else if (nextJalur === 'siplah' && t.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
+                t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
+            }
+        } else {
+            t.jalurPengadaan = t.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'siplah';
         }
         return true;
     });
@@ -579,6 +746,7 @@ function sanitizeState(parsed) {
             transactionsClean.push({
                 id: 'tx-sync-' + mk + '-' + bnu,
                 bulanKey: mk,
+                jalurPengadaan: gRows.some(r => r.kategori === 'non_siplah') ? 'non_siplah' : 'siplah',
                 jenis: first.jenis || 'Belanja Barang',
                 noBukti: first.noBukti || bnu,
                 program: first.program || '03.03.06.',
@@ -615,6 +783,18 @@ function sanitizeState(parsed) {
         const bnu = (m.nomorBnu || '').trim().toUpperCase();
         if (draftMonthsSet.has(mk) && /^BNU/i.test(bnu) && !validCatBnuSet.has(`konsumsi||${mk}||${bnu}`)) return false;
         return true;
+    }).map(m => {
+        const mk = getMeetingMonthKey(m);
+        const bnu = (m.nomorBnu || '').trim().toUpperCase();
+        const kRows = konsGroupsByKey[`${mk}||${bnu}`];
+        const nextJalur = (kRows && kRows.length > 0)
+            ? (kRows.some(r => r.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah')
+            : (m.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'siplah');
+        return {
+            ...m,
+            jalurPengadaan: nextJalur,
+            jalurManualOverride: (kRows && kRows.length > 0) ? kRows.some(r => r.jalurManualOverride === true) : Boolean(m.jalurManualOverride)
+        };
     });
 
     const seenTrBnu = new Set();
@@ -778,7 +958,9 @@ function sanitizeState(parsed) {
     }
     const maintPkgs = Array.isArray(parsed?.maintenancePackages) ? parsed.maintenancePackages : [];
     const activeMaintIdx = typeof parsed?.activeMaintPkgIndex === 'number' ? Math.max(0, Math.min(parsed.activeMaintPkgIndex, Math.max(0, maintPkgs.length - 1))) : 0;
-    const activeMaintSheet = ['master', 'rekap', 'barjas', 'modal', 'tukang', 'hadir', 'foto'].includes(parsed?.activeMaintSheet) ? parsed.activeMaintSheet : 'master';
+    const activeMaintSheet = ['master', 'rekap', 'barjas', 'modal', 'tukang', 'spk', 'foto'].includes(parsed?.activeMaintSheet)
+        ? parsed.activeMaintSheet
+        : (parsed?.activeMaintSheet === 'hadir' ? 'tukang' : 'master');
     if (curSchoolYear === '2026') {
         fiscalWorkspaces['2026'] = {
             year: '2026',
@@ -826,13 +1008,13 @@ function sanitizeState(parsed) {
             return 'utama';
         })(),
         activeMeetingIndex: typeof parsed?.activeMeetingIndex === 'number' ? Math.max(0, Math.min(parsed.activeMeetingIndex, Math.max(0, meetingsClean.length - 1))) : 0,
-        activeKonsumsiSheet: ['master', 'hadir', 'konsumsi', 'resume', 'foto'].includes(parsed?.activeKonsumsiSheet) ? parsed.activeKonsumsiSheet : 'master',
+        activeKonsumsiSheet: ['master', 'surat', 'hadir', 'konsumsi', 'resume', 'foto'].includes(parsed?.activeKonsumsiSheet) ? parsed.activeKonsumsiSheet : 'master',
         activeHonorMode: ['guru', 'tukang', 'ekskul', 'kuota'].includes(parsed?.activeHonorMode) ? parsed.activeHonorMode : 'guru',
         activeHonorPeriodIndex: activePerIdx,
         activeTukangPeriodIndex: activeTukangIdx,
         activeEkskulPeriodIndex: activeEkskulIdx,
         activeKuotaPeriodIndex: activeKuotaIdx,
-        activeHonorSheet: ['master', 'daftar', 'jadwal', 'foto', 'rekap'].includes(parsed?.activeHonorSheet) ? parsed.activeHonorSheet : (parsed?.activeHonorSheet === 'kwitansi' ? 'daftar' : 'master'),
+        activeHonorSheet: ['master', 'daftar', 'sk_honor', 'sk', 'jadwal', 'foto', 'sertifikat'].includes(parsed?.activeHonorSheet) ? parsed.activeHonorSheet : (parsed?.activeHonorSheet === 'kwitansi' ? 'daftar' : 'master'),
         activeTransporIndex: activeTransporIdx,
         activeTransporSheet: ['master', 'bukti', 'spt', 'sppd', 'visum'].includes(parsed?.activeTransporSheet) ? parsed.activeTransporSheet : (parsed?.activeTransporSheet === 'kwitansi' ? 'bukti' : 'master'),
         transporConfig: { ...def.transporConfig, ...(parsed?.transporConfig || {}) },
@@ -850,7 +1032,7 @@ function sanitizeState(parsed) {
             }
         },
         school: { ...def.school, ...(parsed?.school || {}) },
-        employees: Array.isArray(parsed?.employees) ? parsed.employees : def.employees,
+        employees: (Array.isArray(parsed?.employees) ? parsed.employees : def.employees).map(e => normalizeEmployeeRecord(e, { ...def.school, ...(parsed?.school || {}) })),
         vendors: (Array.isArray(parsed?.vendors) ? parsed.vendors : def.vendors).map(v => {
             const nm = String(v?.nama || '');
             const autoJenis = /^(CV\.?|PT\.?|UD\.?|FIRMA|KOPERASI|YAYASAN|PD\.?)\b/i.test(nm.trim()) ? 'Badan Usaha' : 'Perorangan';
@@ -878,8 +1060,28 @@ function sanitizeState(parsed) {
         activeMaintSheet,
         rkas12,
         rkasRincian,
-        pajakItems: Array.isArray(parsed?.pajakItems) ? parsed.pajakItems : [],
-        pajakConfig: { ...def.pajakConfig, ...(parsed?.pajakConfig || {}) },
+        pajakItems: parsedPajakItems,
+        pajakConfig: (() => {
+            const merged = { ...def.pajakConfig, ...(parsed?.pajakConfig || {}) };
+            if (!parsed?.pajakConfig?._emptyDefaultV2) {
+                merged.tampilBulanKosong = false;
+                merged._emptyDefaultV2 = true;
+            }
+            return merged;
+        })(),
+        honorSkConfig: (() => {
+            const yr = String(parsed?.school?.tahun || def.school.tahun || '2026').slice(0, 4) || '2026';
+            const defSk = typeof _getDefaultHonorSkConfigObj === 'function'
+                ? _getDefaultHonorSkConfigObj(yr)
+                : { activeRecipientKey: '', tanggalIso: `${yr}-01-02`, masaBerlakuSampaiIso: `${yr}-12-31`, nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11, showPihakKeduaSig: false, profiles: {} };
+            const raw = (parsed?.honorSkConfig && typeof parsed.honorSkConfig === 'object') ? parsed.honorSkConfig : {};
+            return {
+                ...defSk,
+                ...raw,
+                profiles: (raw.profiles && typeof raw.profiles === 'object') ? raw.profiles : {}
+            };
+        })(),
+        schoolSiplahPrefs,
         customArkasRules,
         fiscalWorkspaces
     };

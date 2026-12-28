@@ -240,52 +240,86 @@ function runSpjPreAuditAnalysis() {
         }
     });
 
-    // 3. Audit SPPD & SPT Transpor
+    // 3. Audit SPPD & SPT Transpor (mendukung Multi-SPPD per BNU)
     trs.forEach(tr => {
         const bnu = tr.nomorBnu || '-';
-        const tglSpt = tr.tanggalSurat || tr.tanggal || '';
-        const sptReason = getNonWorkingDayReason(tglSpt);
-        if (sptReason) {
-            autoFixableCount++;
-            issues.push({
-                category: 'tanggal',
-                severity: 'warning',
-                autoFixable: true,
-                module: 'transpor',
-                targetId: tr.id,
-                bnu,
-                title: `Tanggal SPT Perjalanan Dinas jatuh pada ${sptReason}`,
-                detail: `Tanggal Surat Tugas (${tglSpt}) ke ${tr.tempatTujuan || '-'} dapat digeser ke hari kerja sebelumnya (${findPreviousWorkingDay(tglSpt, 1)}).`
-            });
-        }
-        if (tglSpt && tr.tanggal && tglSpt > tr.tanggal) {
-            autoFixableCount++;
-            issues.push({
-                category: 'tanggal',
-                severity: 'danger',
-                autoFixable: true,
-                module: 'transpor',
-                targetId: tr.id,
-                bnu,
-                title: 'Tanggal SPT Melewati Tanggal Perjalanan SPPD',
-                detail: `Tanggal SPT (${tglSpt}) lebih baru daripada tanggal berangkat (${tr.tanggal}).`
-            });
-        }
-        const sptNo = String(tr.nomorSpt || '').trim().toUpperCase();
-        if (sptNo) {
-            if (seenSptNo.has(sptNo) && seenSptNo.get(sptNo) !== bnu) {
+        const trips = typeof getNormalizedSppdTrips === 'function' ? getNormalizedSppdTrips(tr) : [tr];
+        trips.forEach((st, tIdx) => {
+            const tripTag = trips.length > 1 ? ` (SPPD #${tIdx + 1}: ${st.tempatTujuan || '-'})` : '';
+            const tglSpt = st.tanggalSurat || st.tanggal || tr.tanggal || '';
+            const tglTrip = st.tanggal || tr.tanggal || '';
+            const sptReason = getNonWorkingDayReason(tglSpt);
+            if (sptReason) {
+                autoFixableCount++;
                 issues.push({
-                    category: 'nomor',
+                    category: 'tanggal',
+                    severity: 'warning',
+                    autoFixable: true,
+                    module: 'transpor',
+                    targetId: tr.id,
+                    bnu,
+                    title: `Tanggal SPT Perjalanan Dinas${tripTag} jatuh pada ${sptReason}`,
+                    detail: `Tanggal Surat Tugas (${tglSpt}) ke ${st.tempatTujuan || '-'} dapat digeser ke hari kerja sebelumnya (${findPreviousWorkingDay(tglSpt, 1)}).`
+                });
+            }
+            if (tglSpt && tglTrip && tglSpt > tglTrip) {
+                autoFixableCount++;
+                issues.push({
+                    category: 'tanggal',
                     severity: 'danger',
+                    autoFixable: true,
+                    module: 'transpor',
+                    targetId: tr.id,
+                    bnu,
+                    title: `Tanggal SPT${tripTag} Melewati Tanggal Perjalanan SPPD`,
+                    detail: `Tanggal SPT (${tglSpt}) lebih baru daripada tanggal berangkat (${tglTrip}).`
+                });
+            }
+            const sptNo = String(st.nomorSpt || '').trim().toUpperCase();
+            if (sptNo) {
+                const ownerKey = `${bnu}#${tIdx + 1}`;
+                if (seenSptNo.has(sptNo) && seenSptNo.get(sptNo) !== ownerKey) {
+                    issues.push({
+                        category: 'nomor',
+                        severity: 'danger',
+                        autoFixable: false,
+                        module: 'transpor',
+                        targetId: tr.id,
+                        bnu,
+                        title: `Nomor SPT Perjalanan Dinas${tripTag} Ganda`,
+                        detail: `Nomor SPT "${st.nomorSpt}" dipakai juga pada ${seenSptNo.get(sptNo)}.`
+                    });
+                } else {
+                    seenSptNo.set(sptNo, ownerKey);
+                }
+            }
+        });
+        if (typeof computeTransporSppdAudit === 'function') {
+            const trAudit = computeTransporSppdAudit(tr);
+            if (!trAudit.allPtkMatched) {
+                const diffTxt = trAudit.perPtk.filter(p => !p.matched).map(p => `${p.nama} (Vol ${p.buktiVol} vs SPPD ${p.sppdDays} Hr)`).join(', ');
+                issues.push({
+                    category: 'tanggal',
+                    severity: 'warning',
                     autoFixable: false,
                     module: 'transpor',
                     targetId: tr.id,
                     bnu,
-                    title: 'Nomor SPT Perjalanan Dinas Ganda',
-                    detail: `Nomor SPT "${tr.nomorSpt}" dipakai juga pada ${seenSptNo.get(sptNo)}.`
+                    title: 'Volume Bukti Transpor Belum Klop dengan Jumlah SPPD / Hari',
+                    detail: `${diffTxt}. Buka Transpor & SPPD lalu pilih "1 Tempat N Hari" atau "N Tempat Berbeda (Multi-SPPD)".`
                 });
-            } else {
-                seenSptNo.set(sptNo, bnu);
+            }
+            if (trAudit.missingTujuanTrips.length > 0) {
+                issues.push({
+                    category: 'nomor',
+                    severity: 'warning',
+                    autoFixable: false,
+                    module: 'transpor',
+                    targetId: tr.id,
+                    bnu,
+                    title: `Tempat Tujuan SPPD #${trAudit.missingTujuanTrips.join(', #')} Masih Kosong`,
+                    detail: `Lengkapi nama tempat tujuan pada ${bnu} sebelum mencetak SPT & SPPD.`
+                });
             }
         }
     });

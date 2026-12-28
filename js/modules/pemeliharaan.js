@@ -97,6 +97,7 @@ function calcMaintenancePackageTotals(pkg) {
 }
 
 function createNewMaintPackage() {
+    if (typeof clearActiveBnuFocus === 'function') clearActiveBnuFocus(false);
     const list = getMaintPackages();
     const yr = String(appState.school?.tahun || '2027').trim();
     const nextNum = String(list.length + 1).padStart(2, '0');
@@ -184,7 +185,8 @@ function deleteActiveMaintPkg() {
 }
 
 function switchMaintSheet(sheetName) {
-    const valid = ['master', 'rekap', 'barjas', 'modal', 'tukang', 'hadir', 'foto'];
+    if (sheetName === 'hadir') sheetName = 'tukang';
+    const valid = ['master', 'rekap', 'barjas', 'modal', 'tukang', 'spk', 'foto'];
     if (!valid.includes(sheetName)) sheetName = 'master';
     appState.activeMaintSheet = sheetName;
     saveState();
@@ -283,11 +285,17 @@ function renderMaintPackagesTable() {
     const q = (document.getElementById('maint-search-input')?.value || '').trim().toLowerCase();
     const sf = document.getElementById('maint-status-filter')?.value || 'all';
     const cur = getActiveMaintPkg();
-    const list = getMaintPackages().filter(p => {
+    const allPkgs = getMaintPackages();
+    let list = allPkgs.filter(p => {
         if (sf !== 'all' && p.status !== sf) return false;
         if (!q) return true;
         return `${p.kodePaket} ${p.namaPaket} ${p.lokasi}`.toLowerCase().includes(q);
     });
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('pemeliharaan') : null;
+    if (focus) {
+        const matched = list.filter(p => getMaintPkgNoBnu(p).toUpperCase().includes(focus.noBukti) || String(p.noBnu || '').toUpperCase().includes(focus.noBukti));
+        if (matched.length > 0) list = matched;
+    }
     if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="9" class="py-5 text-center text-slate-400 italic">Tidak ada paket pemeliharaan yang cocok.</td></tr>';
         return;
@@ -310,6 +318,9 @@ function renderMaintPackagesTable() {
             <td class="py-2 px-2.5 text-right ${selCls}">${tot.paguRab > 0 ? fmtRp(tot.selisihRab, false) : '-'}</td>
         </tr>`;
     }).join('');
+    if (focus && typeof buildFocusedBnuTableFooterRow === 'function') {
+        tbody.innerHTML += buildFocusedBnuTableFooterRow(9, list.length, allPkgs.length, focus.noBukti, 'paket');
+    }
 }
 
 function renderMaintEditorTables() {
@@ -1019,37 +1030,6 @@ async function exportMaintPackageToExcel() {
     });
     const endT = Math.max(4, (pkg.tukangItems || []).length + 3);
     setRangeBorder(wsT, 3, endT, 1, totColsT, 'thin');
-
-    // Sheet 5: Daftar Hadir Tukang (Sesuai format lampiran ceklis harian)
-    const wsH = wb.addWorksheet('Daftar Hadir Tukang');
-    wsH.pageSetup = { paperSize: getExcelPaperCode(), orientation: 'landscape' };
-    const hCols = activeDates.length ? activeDates : Array.from({ length: 31 }, (_, i) => i + 1);
-    const hEndCol = 4 + hCols.length;
-    wsH.mergeCells(1, 1, 1, hEndCol); wsH.getCell(1, 1).value = 'DAFTAR HADIR TUKANG DAN PEKERJA'; wsH.getCell(1, 1).font = { bold: true, size: 13 }; wsH.getCell(1, 1).alignment = { horizontal: 'center' };
-    wsH.mergeCells(2, 1, 2, hEndCol); wsH.getCell(2, 1).value = `${pkg.kodePaket} — ${pkg.namaPaket} (No. BNU: ${noBnuPkg})`; wsH.getCell(2, 1).font = { bold: true, size: 10 }; wsH.getCell(2, 1).alignment = { horizontal: 'center' };
-    const dtM = parseIsoDateLocal(pkg.tglMulai);
-    const blnH = dtM ? `${NAMA_BULAN[dtM.getMonth()]} ${dtM.getFullYear()}` : (pkg.tahun || sc.tahun || '2026');
-    wsH.mergeCells(3, 1, 3, hEndCol); wsH.getCell(3, 1).value = `Bulan : ${blnH}`; wsH.getCell(3, 1).alignment = { horizontal: 'center' };
-    wsH.addRow([]);
-    const rH5 = wsH.addRow(['No.', 'Nama', 'Jabatan', 'Tanggal', ...Array(Math.max(0, hCols.length - 1)).fill(''), 'Jml Hadir']);
-    const rH6 = wsH.addRow(['', '', '', ...hCols, '']);
-    wsH.mergeCells(5, 1, 6, 1); wsH.mergeCells(5, 2, 6, 2); wsH.mergeCells(5, 3, 6, 3);
-    wsH.mergeCells(5, 4, 5, 3 + hCols.length);
-    wsH.mergeCells(5, hEndCol, 6, hEndCol);
-    [rH5, rH6].forEach(r => { r.font = { bold: true }; r.alignment = { horizontal: 'center', vertical: 'middle' }; });
-    (pkg.tukangItems || []).forEach((it, i) => {
-        const rn = i + 7;
-        const dSet = new Set(getMaintTukangEffectiveDates(it, pkg));
-        const row = wsH.addRow([
-            i + 1, it.nama, it.keahlian || 'Tukang',
-            ...hCols.map(d => (dSet.has(d) ? '✓' : '')),
-            { formula: `COUNTIF(D${rn}:${colLetter(3 + hCols.length)}${rn},"✓")`, result: dSet.size }
-        ]);
-        for (let c = 4; c <= hEndCol; c++) row.getCell(c).alignment = { horizontal: 'center' };
-        row.getCell(1).alignment = { horizontal: 'center' };
-    });
-    setRangeBorder(wsH, 5, Math.max(7, (pkg.tukangItems || []).length + 6), 1, hEndCol, 'thin');
-    wsH.columns = [{ width: 5 }, { width: 24 }, { width: 18 }, ...hCols.map(() => ({ width: 5 })), { width: 10 }];
 
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a');

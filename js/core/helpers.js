@@ -38,7 +38,7 @@ function esc(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function toast(msg, type = 'info') {
+function toast(msg, type = 'info', opts = null) {
     const c = document.getElementById('toast-container');
     if (!c) return;
     const cfg = type === 'success'
@@ -47,15 +47,33 @@ function toast(msg, type = 'info') {
             ? { cls: 'bg-rose-950/95 border-rose-400/40 text-white', icon: 'fa-circle-exclamation text-rose-400' }
             : { cls: 'bg-slate-900/95 border-sky-400/35 text-white', icon: 'fa-circle-info text-sky-400' });
     const el = document.createElement('div');
-    el.className = `spj-toast-item pointer-events-auto px-3.5 py-2.5 rounded-2xl border backdrop-blur-md text-xs font-semibold shadow-xl flex items-center gap-2.5 ${cfg.cls}`;
-    el.innerHTML = `<i class="fa-solid ${cfg.icon} text-sm shrink-0"></i><span class="leading-snug">${esc(msg)}</span>`;
-    c.appendChild(el);
-    setTimeout(() => {
+    el.className = `spj-toast-item pointer-events-auto px-3.5 py-2.5 rounded-2xl border backdrop-blur-md text-xs font-semibold shadow-xl flex flex-wrap items-center gap-2.5 max-w-[460px] ${cfg.cls}`;
+    el.innerHTML = `<i class="fa-solid ${cfg.icon} text-sm shrink-0"></i><span class="leading-snug flex-1 min-w-[160px]">${esc(msg)}</span>`;
+    let removed = false;
+    const dismiss = () => {
+        if (removed) return;
+        removed = true;
         el.style.opacity = '0';
         el.style.transform = 'translateX(12px)';
         el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
         setTimeout(() => el.remove(), 220);
-    }, 3400);
+    };
+    if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-[11px] font-extrabold cursor-pointer transition shrink-0';
+        btn.textContent = String(opts.actionLabel);
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            try { opts.onAction(); } finally { dismiss(); }
+        });
+        el.appendChild(btn);
+    }
+    c.appendChild(el);
+    const delayMs = (opts && Number(opts.durationMs) > 0)
+        ? Number(opts.durationMs)
+        : (opts && opts.actionLabel ? 6800 : 3400);
+    setTimeout(dismiss, delayMs);
 }
 
 function fmtRp(n, prefix = true) {
@@ -157,51 +175,92 @@ function getNotulisForPrint(mtg) {
 }
 
 // --- SMART PERHITUNGAN KONSUMSI (AUTO-LINK BKU TAHUNAN + RKAS TAHUNAN + GURU & TAMU) ---
+const KONSUMSI_TAMU_REKENING_CODES = ['5.1.02.01.01.0052', '5.1.02.01.01.0053'];
+
+function isKonsumsiTamuEntry(rekening = '', agenda = '') {
+    const cleanRek = String(rekening || '').replace(/\s+/g, '').trim();
+    const u = String(agenda || '').toLowerCase();
+    if (/^5\.1\.02\.01\.01\.005[23]$/.test(cleanRek)) return true;
+    if (/\b(jamuan\s+tamu|konsumsi\s+tamu|makan(an)?\s+dan\s+minuman\s+rapat\s*-\s*jamuan|jamuan\s+(makan|snack)\s+box)\b/i.test(u)) return true;
+    return false;
+}
+
 function getContextualGuestRole(agenda, program = '', rekening = '') {
     const u = String(agenda || '').toLowerCase();
     const p = String(program || '').trim();
-    const r = String(rekening || '').trim();
-    if (r.includes('0053') || u.includes('jamuan tamu')) {
-        return { jabatan: 'Pengawas / Tim Monitoring TKA', keterangan: 'Tamu Dinas / Monitoring', mode: 'tamu_only' };
+    const cleanRek = String(rekening || '').replace(/\s+/g, '').trim();
+    if (isKonsumsiTamuEntry(cleanRek, agenda)) {
+        if (p.startsWith('08.04') || /\b(tka|anbk|ujian|asesmen|monitoring)\b/i.test(u)) {
+            return { jabatan: 'Pengawas / Tim Monitoring TKA', keterangan: 'Tamu Dinas / Monitoring', mode: 'tamu_only', isKonsumsiTamu: true };
+        }
+        if (p.startsWith('04.06') || /\b(kombel|komunitas|kompetensi|kurikulum|literasi|numerasi|supervisi|pembina)\b/i.test(u)) {
+            return { jabatan: 'Pengawas Pembina / Narasumber', keterangan: 'Tamu Narasumber / Pembina', mode: 'tamu_only', isKonsumsiTamu: true };
+        }
+        if (p.startsWith('03.01') || /\b(mpls|spmb|ppdb)\b/i.test(u)) {
+            return { jabatan: 'Komite Sekolah / Tamu Undangan', keterangan: 'Tamu Undangan MPLS/SPMB', mode: 'tamu_only', isKonsumsiTamu: true };
+        }
+        if (p.startsWith('03.03') || /\b(pramuka|phbn|phbi|lomba|ekskul)\b/i.test(u)) {
+            return { jabatan: 'Tamu Undangan / Pembina Tamu', keterangan: 'Tamu Undangan Kegiatan', mode: 'tamu_only', isKonsumsiTamu: true };
+        }
+        if (cleanRek === '5.1.02.01.01.0052' || /makan(an)?\s+dan\s+minuman\s+rapat\s*-\s*jamuan/i.test(u)) {
+            return { jabatan: 'Tamu Rapat / Undangan Dinas', keterangan: 'Konsumsi Tamu Rapat (0052)', mode: 'tamu_only', isKonsumsiTamu: true };
+        }
+        return { jabatan: 'Tamu Dinas / Tamu Undangan', keterangan: 'Konsumsi Jamuan Tamu (0053)', mode: 'tamu_only', isKonsumsiTamu: true };
     }
     if (u.includes('pemeliharaan') || u.includes('tukang') || p.startsWith('05.08')) {
-        return { jabatan: 'Pekerja / Tukang Pemeliharaan', keterangan: 'Tim Pemeliharaan Sarpras', mode: 'tukang' };
+        return { jabatan: 'Pekerja / Tukang Pemeliharaan', keterangan: 'Tim Pemeliharaan Sarpras', mode: 'tukang', isKonsumsiTamu: false };
     }
     if (u.includes('pramuka') || u.includes('perkemahan')) {
-        return { jabatan: 'Pembina Pendamping / Tamu Kwarran', keterangan: 'Tamu (Pembina / Pendamping)', mode: 'guru_plus_tamu' };
+        return { jabatan: 'Pembina Pendamping / Tamu Kwarran', keterangan: 'Tamu (Pembina / Pendamping)', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
     }
     if (u.includes('mpls') || u.includes('orientasi')) {
-        return { jabatan: 'Komite Sekolah / Narasumber MPLS', keterangan: 'Tamu (Komite / Narasumber)', mode: 'guru_plus_tamu' };
+        return { jabatan: 'Komite Sekolah / Narasumber MPLS', keterangan: 'Tamu (Komite / Narasumber)', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
     }
     if (u.includes('phbn') || u.includes('hari besar')) {
-        return { jabatan: 'Komite Sekolah / Tamu Undangan', keterangan: 'Tamu (Unsur Komite / Tokoh)', mode: 'guru_plus_tamu' };
+        return { jabatan: 'Komite Sekolah / Tamu Undangan', keterangan: 'Tamu (Unsur Komite / Tokoh)', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
     }
     if (u.includes('tka') || p.startsWith('08.04')) {
-        return { jabatan: 'Pengawas Ruang / Tim Monitoring', keterangan: 'Tamu (Pengawas / Pemantau)', mode: 'guru_plus_tamu' };
+        return { jabatan: 'Pengawas Ruang / Tim Monitoring', keterangan: 'Tamu (Pengawas / Pemantau)', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
     }
     if (u.includes('komunitas belajar') || u.includes('kombel') || p.startsWith('04.06') || u.includes('kompetensi') || u.includes('kurikulum') || u.includes('literasi') || u.includes('numerasi') || u.includes('refleksi') || u.includes('perundungan')) {
-        return { jabatan: 'Narasumber / Pengawas Pembina', keterangan: 'Tamu (Narasumber / Pengawas)', mode: 'guru_plus_tamu' };
+        return { jabatan: 'Narasumber / Pengawas Pembina', keterangan: 'Tamu (Narasumber / Pengawas)', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
     }
-    return { jabatan: 'Narasumber / Komite Sekolah', keterangan: 'Tamu Undangan / Narasumber', mode: 'guru_plus_tamu' };
+    return { jabatan: 'Narasumber / Komite Sekolah', keterangan: 'Tamu Undangan / Narasumber', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
 }
 
 function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', empCount = 10, program = '') {
     const nom = Math.max(0, Math.round(Number(nominal) || 0));
     const u = String(agenda || '').toLowerCase();
-    const rek = String(kodeRekening || '').trim();
+    const rek = String(kodeRekening || '').replace(/\s+/g, '').trim();
     const isSnack = /\b(snack|kudapan|kue|ringan)\b/i.test(u);
-    const isJamuanTamu = rek.includes('0053') || u.includes('jamuan tamu');
+    const isKonsumsiTamu = isKonsumsiTamuEntry(rek, agenda);
     const roleInfo = getContextualGuestRole(agenda, program, rek);
     const gCount = Math.max(1, Number(empCount) || 10);
+    const yrNum = parseInt(String((typeof appState !== 'undefined' && appState?.school?.tahun) || '2026'), 10) || 2026;
 
-    let hargaSatuan = isJamuanTamu ? (isSnack ? 20000 : 50000) : (isSnack ? 20000 : 30000);
-    if (nom > 0 && (nom % hargaSatuan !== 0)) {
-        const candidates = isSnack ? [20000, 15000, 25000, 10000] : [30000, 50000, 25000, 35000, 40000];
-        const found = candidates.find(c => nom % c === 0);
-        if (found) hargaSatuan = found;
+    let hargaSatuan;
+    if (isKonsumsiTamu) {
+        if (isSnack) {
+            // SSH 2027 (BARJAS.ods) = Rp 21.000 untuk 0052 & 0053; BKU 2026 = Rp 20.000
+            const snackOrder = yrNum >= 2027
+                ? [21000, 20000, 25000, 15000, 10000]
+                : [20000, 21000, 25000, 15000, 10000];
+            hargaSatuan = nom > 0 ? (snackOrder.find(c => nom % c === 0) || snackOrder[0]) : snackOrder[0];
+        } else {
+            // SSH 2026 & 2027 (BARJAS.ods) = Rp 50.000 untuk 0052 & 0053
+            const makanOrder = [50000, 45000, 40000, 35000, 30000, 25000];
+            hargaSatuan = nom > 0 ? (makanOrder.find(c => nom % c === 0) || 50000) : 50000;
+        }
+    } else {
+        hargaSatuan = isSnack ? 20000 : 30000;
+        if (nom > 0 && (nom % hargaSatuan !== 0)) {
+            const candidates = isSnack ? [20000, 21000, 15000, 25000, 10000] : [30000, 50000, 25000, 35000, 40000];
+            const found = candidates.find(c => nom % c === 0);
+            if (found) hargaSatuan = found;
+        }
     }
 
-    const totalPorsi = nom > 0 ? Math.max(1, Math.round(nom / hargaSatuan)) : gCount;
+    const totalPorsi = nom > 0 ? Math.max(1, Math.round(nom / hargaSatuan)) : (roleInfo.mode === 'tamu_only' ? 2 : gCount);
     let jumlahPeserta = gCount;
     let volumePerOrang = 1;
 
@@ -251,6 +310,7 @@ function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', 
 
     return {
         isSnack,
+        isKonsumsiTamu,
         jenisLabel: isSnack ? 'Snack' : 'Makan',
         hargaSatuan,
         totalPorsi,
@@ -301,23 +361,75 @@ function ensurePajakState() {
     if (!appState.pajakConfig || typeof appState.pajakConfig !== 'object') {
         appState.pajakConfig = {
             periodeFilter: 'all',
-            modeRincian: 'per_item',
-            tampilBulanKosong: true,
+            modeRincian: 'per_bnu',
+            tampilBulanKosong: false,
+            _emptyDefaultV2: true,
             kotaTtd: 'BANDUNG BARAT',
             tanggalTtd: ''
         };
     }
-    if (!appState.pajakConfig.modeRincian) appState.pajakConfig.modeRincian = 'per_item';
-    if (typeof appState.pajakConfig.tampilBulanKosong !== 'boolean') appState.pajakConfig.tampilBulanKosong = true;
+    if (!appState.pajakConfig.modeRincian) appState.pajakConfig.modeRincian = 'per_bnu';
+    if (!appState.pajakConfig._emptyDefaultV2) {
+        appState.pajakConfig.tampilBulanKosong = false;
+        appState.pajakConfig._emptyDefaultV2 = true;
+    }
+    if (typeof appState.pajakConfig.tampilBulanKosong !== 'boolean') appState.pajakConfig.tampilBulanKosong = false;
     if (!appState.pajakConfig.kotaTtd) appState.pajakConfig.kotaTtd = (appState.school?.kota || 'BANDUNG BARAT').toUpperCase();
     return appState.pajakConfig;
 }
 
+function detectDefaultBosSumberPajak(rawText = '') {
+    const combined = `${rawText || ''} ${appState.school?.sumberDana || ''}`;
+    if (/\bbos[p]?\s*kinerja\b|\bkinerja\b/i.test(String(rawText || ''))) return 'BOS Kinerja';
+    if (/\bbos[p]?\s*kinerja\b/i.test(combined)) return 'BOS Kinerja';
+    return 'BOS Reguler';
+}
+
+function extractTaxIdentifiersFromText(rawText, rawNoBukti = '') {
+    const txt = String(rawText || '');
+    const buktiClean = String(rawNoBukti || '').replace(/[\s-]+/g, '').toUpperCase();
+    let ntpn = '';
+    let kodeBilling = '';
+
+    // 1. Cek pola berlabel eksplisit NTPN (16 karakter alfanumerik)
+    const labeledNtpn = txt.match(/(?:NO\.?\s*NTPN|KODE\s*NTPN|NOMOR\s*NTPN|NTPN)\s*[:=\-#]?\s*([A-Z0-9]{16})\b/i);
+    if (labeledNtpn && /\d/.test(labeledNtpn[1])) {
+        ntpn = labeledNtpn[1].toUpperCase();
+    }
+    // 2. Cek kolom No. Bukti jika berisi 16 karakter NTPN (bukan BNU/BPU/BBU/KKP/STS)
+    if (!ntpn && /^[A-Z0-9]{16}$/.test(buktiClean) && /\d/.test(buktiClean) && !/^(BNU|BPU|BBU|KKP|STS)/.test(buktiClean)) {
+        ntpn = buktiClean;
+    }
+    // 3. Cek token terpisah 16 karakter alfanumerik (mengandung huruf & angka, pola standar MPN-G2/G3)
+    if (!ntpn) {
+        const tokens = txt.toUpperCase().match(/(?:^|[\s(,;:/-])([A-Z0-9]{16})(?=$|[\s),;:/.-])/g) || [];
+        for (const rawTok of tokens) {
+            const tok = rawTok.replace(/[^A-Z0-9]/g, '');
+            if (tok.length === 16 && /[A-Z]/.test(tok) && /\d/.test(tok) && !/^(BNU|BPU|BBU|KKP|STS)/.test(tok)) {
+                ntpn = tok;
+                break;
+            }
+        }
+    }
+
+    // 4. Cek Kode Billing / ID Billing (15 digit angka)
+    const labeledBill = txt.match(/(?:KODE\s*BILLING|ID\s*BILLING|NO\.?\s*BILLING|BILLING)\s*[:=\-#]?\s*(\d{15})\b/i);
+    if (labeledBill) {
+        kodeBilling = labeledBill[1];
+    } else {
+        const billMatch = txt.match(/(?:^|[^\d])(\d{15})(?=[^\d]|$)/);
+        if (billMatch) kodeBilling = billMatch[1];
+    }
+
+    return { ntpn, kodeBilling };
+}
+
 function detectTaxTypeFromUraian(uraian) {
     const u = String(uraian || '').toLowerCase();
-    if (/pph\s*(pasal\s*)?21\b/.test(u)) return 'pph21';
-    if (/pph\s*(pasal\s*)?22\b/.test(u)) return 'pph22';
-    if (/\bppn\b/.test(u)) return 'ppn';
+    if (/411121\b|pph\s*(pasal\s*)?21\b/.test(u)) return 'pph21';
+    if (/411122\b|pph\s*(pasal\s*)?22\b/.test(u)) return 'pph22';
+    if (/41121[12]\b|\bppn\b/.test(u)) return 'ppn';
+    if (/411124\b|pph\s*(pasal\s*)?23\b/.test(u)) return 'pph23';
     return 'pph23';
 }
 
@@ -348,14 +460,38 @@ function extractBkuTaxSourceRows() {
     );
 }
 
+function _buildPajakNormKeys(bulanKey, noBukti, jenisPajak = '') {
+    const mk = String(bulanKey || '').trim();
+    const bnu = String(noBukti || '').replace(/\s+/g, '').trim().toUpperCase();
+    const jp = String(jenisPajak || '').trim().toLowerCase();
+    const keys = [];
+    if (mk && bnu && bnu !== '-') {
+        if (jp) keys.push(`norm::${mk}::${bnu}::${jp}`);
+        keys.push(`norm::${mk}::${bnu}`);
+    }
+    return keys;
+}
+
 function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
     ensurePajakState();
-    const modeRincian = appState.pajakConfig.modeRincian || 'per_item';
+    const modeRincian = appState.pajakConfig.modeRincian || 'per_bnu';
     const taxRows = extractBkuTaxSourceRows();
     const drafts = Array.isArray(appState.drafts) ? appState.drafts : [];
 
     const prevByKey = new Map();
-    const prevByIdx = [];
+    const mergeMeta = (existing, incoming) => {
+        if (!existing) return { ...incoming };
+        return {
+            tanggalBayar: existing.tanggalBayar || incoming.tanggalBayar || '',
+            ntpn: existing.ntpn || incoming.ntpn || '',
+            kodeBilling: existing.kodeBilling || incoming.kodeBilling || '',
+            keterangan: existing.keterangan || incoming.keterangan || ''
+        };
+    };
+    const savePrevMeta = (k, meta) => {
+        if (!k) return;
+        prevByKey.set(k, mergeMeta(prevByKey.get(k), meta));
+    };
     (appState.pajakItems || []).forEach(it => {
         if (it.isManual && !forceRebuild) return;
         const userMeta = {
@@ -364,11 +500,20 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
             kodeBilling: it.kodeBilling || '',
             keterangan: it.keterangan || ''
         };
-        if (it.syncKey) prevByKey.set(it.syncKey, userMeta);
-        if (it.bnuKey) prevByKey.set(it.bnuKey, userMeta);
-        prevByIdx.push(userMeta);
+        if (it.syncKey) savePrevMeta(it.syncKey, userMeta);
+        if (it.bnuKey) savePrevMeta(it.bnuKey, userMeta);
+        _buildPajakNormKeys(it.bulanKey, it.noBukti, it.jenisPajak).forEach(nk => savePrevMeta(nk, userMeta));
     });
     const manualItems = forceRebuild ? [] : (appState.pajakItems || []).filter(it => it.isManual);
+
+    const lookupPrevMeta = (syncKey, bnuKey, mk, noBukti, jenisPajak) => {
+        const candidates = [syncKey, bnuKey, ..._buildPajakNormKeys(mk, noBukti, jenisPajak)];
+        let merged = null;
+        candidates.forEach(k => {
+            if (k && prevByKey.has(k)) merged = mergeMeta(merged, prevByKey.get(k));
+        });
+        return merged || {};
+    };
 
     const usedDraftIds = new Set();
     const built = [];
@@ -411,6 +556,11 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
             matchedDrafts.forEach(d => usedDraftIds.add(d.id));
         }
 
+        const extractedCodes = extractTaxIdentifiersFromText(tr.uraian, tr.noBukti);
+        const autoNtpn = String(tr.ntpn || extractedCodes.ntpn || '').trim().toUpperCase();
+        const autoBilling = String(tr.kodeBilling || extractedCodes.kodeBilling || '').trim();
+        const autoTanggalBayar = /^\d{4}-\d{2}-\d{2}$/.test(String(tr.tanggal || '').trim()) ? String(tr.tanggal).trim() : '';
+
         const cleanFallbackUraian = String(tr.uraian || '')
             .replace(/^(setor|terima|pungut|potong)\s+(pph\s*(pasal\s*)?\d+|ppn)\s*(\d+([.,]\d+)?%\s*)?/i, '')
             .trim() || tr.uraian || 'Pembayaran Pajak BOSP';
@@ -425,9 +575,10 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
                     ? Math.max(0, taxAmt - allocatedTax)
                     : (sumBelanja > 0 ? Math.round((taxAmt * nilaiBel) / sumBelanja) : Math.round(taxAmt / matchedDrafts.length));
                 allocatedTax += itemTax;
-                const syncKey = `item-${mk}-${d.noBukti || tIdx}-${dIdx}-${d.uraian}`;
-                const bnuKey = `bnu-${mk}-${d.noBukti || tIdx}`;
-                const prev = prevByKey.get(syncKey) || prevByKey.get(bnuKey) || prevByIdx[built.length] || {};
+                const bnuClean = String(d.noBukti || tr.noBukti || tIdx).replace(/\s+/g, '').trim().toUpperCase();
+                const syncKey = `item-${mk}-${bnuClean}-${dIdx}-${d.uraian}`;
+                const bnuKey = `bnu-${mk}-${bnuClean}`;
+                const prev = lookupPrevMeta(syncKey, bnuKey, mk, d.noBukti || tr.noBukti, jenisPajak);
                 built.push({
                     id: `pjk-${mk}-${tIdx}-${dIdx}`,
                     syncKey,
@@ -441,10 +592,10 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
                     nilaiBelanja: nilaiBel,
                     jenisPajak,
                     nominalPajak: itemTax,
-                    tanggalBayar: prev.tanggalBayar || '',
-                    ntpn: prev.ntpn || '',
-                    kodeBilling: prev.kodeBilling || '',
-                    keterangan: prev.keterangan || '',
+                    tanggalBayar: prev.tanggalBayar || autoTanggalBayar || '',
+                    ntpn: prev.ntpn || autoNtpn || '',
+                    kodeBilling: prev.kodeBilling || autoBilling || '',
+                    keterangan: prev.keterangan || detectDefaultBosSumberPajak(`${d.uraian || ''} ${tr.uraian || ''}`),
                     isManual: false
                 });
             });
@@ -463,11 +614,13 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
                     combinedUraian = matchedDrafts.map(d => d.uraian).join(' + ');
                 }
             }
-            const bnuKey = `bnu-${mk}-${bnu}-${tIdx}`;
-            const prev = prevByKey.get(bnuKey) || prevByIdx[built.length] || {};
+            const bnuClean = String(bnu || tIdx).replace(/\s+/g, '').trim().toUpperCase();
+            const bnuKey = `bnu-${mk}-${bnuClean}`;
+            const syncKey = `bnu-${mk}-${bnuClean}-${jenisPajak}`;
+            const prev = lookupPrevMeta(syncKey, bnuKey, mk, bnu, jenisPajak);
             built.push({
                 id: `pjk-${mk}-${tIdx}`,
-                syncKey: bnuKey,
+                syncKey,
                 bnuKey,
                 bulanKey: mk,
                 tanggalBku: matchedDrafts[0]?.tanggal || tr.tanggal,
@@ -478,10 +631,10 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
                 nilaiBelanja: sumBelanja,
                 jenisPajak,
                 nominalPajak: taxAmt,
-                tanggalBayar: prev.tanggalBayar || '',
-                ntpn: prev.ntpn || '',
-                kodeBilling: prev.kodeBilling || '',
-                keterangan: prev.keterangan || '',
+                tanggalBayar: prev.tanggalBayar || autoTanggalBayar || '',
+                ntpn: prev.ntpn || autoNtpn || '',
+                kodeBilling: prev.kodeBilling || autoBilling || '',
+                keterangan: prev.keterangan || detectDefaultBosSumberPajak(`${combinedUraian} ${tr.uraian || ''}`),
                 isManual: false
             });
         }
@@ -589,10 +742,11 @@ function applyBulkTanggalBayarPajak() {
     toast(`Tanggal bayar ${fmtDateId(dt)} diterapkan ke ${filtered.length} baris pajak & Kwitansi Model A2!`, 'success');
 }
 
-function addManualPajakRow() {
+function addManualPajakRow(defaultKeterangan = 'BOS Reguler') {
     ensurePajakState();
     const yr = typeof getBkuAnnualYear === 'function' ? getBkuAnnualYear() : (appState.school?.tahun || '2026');
     const mk = (appState.activeMonth && appState.activeMonth !== 'all') ? appState.activeMonth : `${yr}-01`;
+    const isKinerja = /kinerja/i.test(String(defaultKeterangan || ''));
     appState.pajakItems.push({
         id: 'pjk-man-' + Date.now(),
         syncKey: '',
@@ -602,19 +756,53 @@ function addManualPajakRow() {
         noBukti: 'BNU-',
         program: '',
         rekening: '',
-        uraianPajak: 'Uraian objek pajak...',
+        uraianPajak: isKinerja ? 'Kegiatan BOS Kinerja (Isi uraian belanja)...' : 'Uraian objek pajak...',
         nilaiBelanja: 500000,
         jenisPajak: 'pph23',
         nominalPajak: 10000,
         tanggalBayar: '',
         ntpn: '',
         kodeBilling: '',
-        keterangan: '',
+        keterangan: defaultKeterangan || 'BOS Reguler',
         isManual: true
     });
     saveState();
     renderPendukungPajakView();
-    toast('Baris pajak manual ditambahkan.', 'success');
+    toast(isKinerja ? 'Baris pajak BOS Kinerja ditambahkan ke rincian pajak.' : 'Baris pajak manual ditambahkan.', 'success');
+}
+
+function handlePajakKeteranganSelect(id, val) {
+    if (val === '__custom__') {
+        const cur = (appState.pajakItems || []).find(x => x.id === id)?.keterangan || '';
+        const custom = prompt('Masukkan keterangan sumber dana / catatan pajak:', cur);
+        if (custom === null) {
+            renderPendukungPajakView();
+            return;
+        }
+        updatePajakItemField(id, 'keterangan', custom.trim());
+        renderPendukungPajakView();
+        return;
+    }
+    updatePajakItemField(id, 'keterangan', val);
+    renderPendukungPajakView();
+}
+
+function applyBulkKeteranganPajak(targetLabel, onlyEmpty = false) {
+    const filtered = getFilteredPajakItems();
+    let count = 0;
+    filtered.forEach(it => {
+        if (onlyEmpty && String(it.keterangan || '').trim()) return;
+        it.keterangan = targetLabel;
+        count++;
+    });
+    if (count === 0) {
+        toast('Semua baris pajak sudah memiliki keterangan sumber BOS.', 'info');
+        return;
+    }
+    if (typeof saveCurrentToFiscalWorkspace === 'function') saveCurrentToFiscalWorkspace();
+    saveState();
+    renderPendukungPajakView();
+    toast(`Keterangan "${targetLabel}" diterapkan ke ${count} baris pajak.`, 'success');
 }
 
 function deletePajakRow(id) {
@@ -646,12 +834,17 @@ function updatePajakHeaderSummary() {
     if (sbBadge) sbBadge.textContent = String((appState.pajakItems || []).length);
     const fxEl = document.getElementById('pajak-formula-summary');
     if (fxEl) {
+        const kinerjaTotal = filtered.filter(it => /kinerja/i.test(String(it.keterangan || ''))).reduce((s, it) => s + Math.round(Number(it.nominalPajak) || 0), 0);
+        const regulerTotal = Math.max(0, tot.totalPajak - kinerjaTotal);
+        const bosSplitHtml = kinerjaTotal > 0
+            ? ` &bull; <span class="px-2 py-0.5 rounded-full bg-blue-100 text-[#0d5da6] font-bold">BOS Reguler: ${fmtRp(regulerTotal)}</span> <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 font-bold">BOS Kinerja: ${fmtRp(kinerjaTotal)}</span>`
+            : '';
         fxEl.innerHTML = `<span class="font-bold text-[#107c41]">[REKAP PAJAK BKU]</span> ` +
             `<span>Total Nilai Belanja Objek Pajak: <strong>${fmtRp(tot.belanja)}</strong></span> &bull; ` +
             `<span>PPh 21: <strong>${fmtRp(tot.pph21)}</strong></span> &bull; ` +
             `<span>PPh 22: <strong>${fmtRp(tot.pph22)}</strong></span> &bull; ` +
             `<span>PPh 23: <strong class="text-emerald-700">${fmtRp(tot.pph23)}</strong></span> &bull; ` +
-            `<span>PPN: <strong>${fmtRp(tot.ppn)}</strong></span> &bull; ` +
+            `<span>PPN: <strong>${fmtRp(tot.ppn)}</strong></span>${bosSplitHtml} &bull; ` +
             `<span class="px-2 py-0.5 rounded-full ${filledNtpn === filtered.length && filtered.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'} font-bold">NTPN Terisi: ${filledNtpn}/${filtered.length}</span>`;
     }
     const tfoot = document.getElementById('pajak-master-tfoot');
@@ -667,17 +860,313 @@ function updatePajakHeaderSummary() {
     }
 }
 
+function backfillEmptyPajakMetaFromBku() {
+    const items = Array.isArray(appState.pajakItems) ? appState.pajakItems : [];
+    if (items.length === 0) return false;
+    const taxRows = extractBkuTaxSourceRows();
+    let changed = false;
+
+    items.forEach(it => {
+        if (it.isManual) return;
+        const matchedTaxRow = taxRows.find(tr => {
+            const trMk = tr.bulanKey || getMonthKeyFromIso(tr.tanggal);
+            if (trMk !== it.bulanKey) return false;
+            if (it.program && tr.program && it.program !== tr.program) return false;
+            if (it.rekening && tr.rekening && it.rekening !== tr.rekening) return false;
+            return true;
+        });
+        if (!it.tanggalBayar) {
+            const candidateDate = (matchedTaxRow && /^\d{4}-\d{2}-\d{2}$/.test(String(matchedTaxRow.tanggal || '')))
+                ? String(matchedTaxRow.tanggal)
+                : (/^\d{4}-\d{2}-\d{2}$/.test(String(it.tanggalBku || '')) ? String(it.tanggalBku) : '');
+            if (candidateDate) {
+                it.tanggalBayar = candidateDate;
+                changed = true;
+            }
+        }
+        if (matchedTaxRow) {
+            const codes = extractTaxIdentifiersFromText(matchedTaxRow.uraian, matchedTaxRow.noBukti);
+            const autoNtpn = String(matchedTaxRow.ntpn || codes.ntpn || '').trim().toUpperCase();
+            const autoBill = String(matchedTaxRow.kodeBilling || codes.kodeBilling || '').trim();
+            if (!it.ntpn && autoNtpn) {
+                it.ntpn = autoNtpn;
+                changed = true;
+            }
+            if (!it.kodeBilling && autoBill) {
+                it.kodeBilling = autoBill;
+                changed = true;
+            }
+        }
+    });
+
+    if (changed) {
+        if (typeof syncPajakRekapToTransactions === 'function') syncPajakRekapToTransactions();
+        if (typeof saveCurrentToFiscalWorkspace === 'function') saveCurrentToFiscalWorkspace();
+        saveState();
+    }
+    return changed;
+}
+
+function parseIndonesianFlexibleDateToIso(text) {
+    const s = String(text || '').trim();
+    if (!s) return '';
+    const isoM = s.match(/\b(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})\b/);
+    if (isoM) return `${isoM[1]}-${isoM[2].padStart(2, '0')}-${isoM[3].padStart(2, '0')}`;
+    const dmyM = s.match(/\b(\d{1,2})[-\/](\d{1,2})[-\/](20\d{2})\b/);
+    if (dmyM) {
+        const dd = parseInt(dmyM[1], 10);
+        const mm = parseInt(dmyM[2], 10);
+        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+            return `${dmyM[3]}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+    }
+    const blnMap = {
+        januari: '01', jan: '01', februari: '02', feb: '02', maret: '03', mar: '03',
+        april: '04', apr: '04', mei: '05', may: '05', juni: '06', jun: '06',
+        juli: '07', jul: '07', agustus: '08', agu: '08', agt: '08', aug: '08',
+        september: '09', sep: '09', sept: '09', oktober: '10', okt: '10', oct: '10',
+        november: '11', nov: '11', nop: '11', desember: '12', des: '12', dec: '12'
+    };
+    const txtM = s.toLowerCase().match(/\b(\d{1,2})\s+(januari|jan|februari|feb|maret|mar|april|apr|mei|may|juni|jun|juli|jul|agustus|agu|agt|aug|september|sept|sep|oktober|okt|oct|november|nov|nop|desember|des|dec)\.?\s+(20\d{2})\b/);
+    if (txtM && blnMap[txtM[2]]) {
+        return `${txtM[3]}-${blnMap[txtM[2]]}-${txtM[1].padStart(2, '0')}`;
+    }
+    return '';
+}
+
+function parseBpnTaxReceiptText(rawText, fileName = '') {
+    const txt = String(rawText || '').replace(/\s+/g, ' ').trim();
+    if (!txt) return null;
+    const codes = extractTaxIdentifiersFromText(txt);
+    let tanggalBayar = '';
+    const labeledDate = txt.match(/(?:TANGGAL\s*(?:BAYAR|SETOR|TRANSAKSI|BUKU|PEMBAYARAN)|TGL\.?\s*(?:BAYAR|SETOR|TRANSAKSI|BUKU)|WAKTU\s*(?:BAYAR|TRANSAKSI))\s*[:=\-]?\s*([0-9A-Za-z\/\-., ]{6,28})/i);
+    if (labeledDate) tanggalBayar = parseIndonesianFlexibleDateToIso(labeledDate[1]);
+    if (!tanggalBayar) tanggalBayar = parseIndonesianFlexibleDateToIso(txt);
+
+    let nominalPajak = 0;
+    const labeledAmt = txt.match(/(?:JUMLAH\s*(?:SETOR|SETORAN|BAYAR|PEMBAYARAN|PAJAK)?|TOTAL\s*(?:BAYAR|SETOR|PEMBAYARAN)|NOMINAL(?:\s*SETOR)?|NILAI\s*SETORAN)\s*[:=\-]?\s*(?:RP\.?\s*|IDR\s*)?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+)/i);
+    if (labeledAmt && typeof parseIdNumber === 'function') {
+        nominalPajak = parseIdNumber(labeledAmt[1]);
+    } else {
+        const rpM = txt.match(/(?:RP\.?|IDR)\s*(\d{1,3}(?:\.\d{3})+(?:,\d{2})?)/i);
+        if (rpM && typeof parseIdNumber === 'function') nominalPajak = parseIdNumber(rpM[1]);
+    }
+
+    const jenisPajak = /(411121|411122|411124|41121[12]|pph|ppn)/i.test(txt) ? detectTaxTypeFromUraian(txt) : '';
+    const bnuM = (txt + ' ' + fileName).match(/\b((?:BNU|BPU)[-\s]?\d+[A-Z0-9]*)\b/i);
+    const noBukti = bnuM ? bnuM[1].replace(/\s+/g, '').toUpperCase() : '';
+
+    if (!codes.ntpn && !codes.kodeBilling && !tanggalBayar) return null;
+    return {
+        ntpn: codes.ntpn,
+        kodeBilling: codes.kodeBilling,
+        tanggalBayar,
+        nominalPajak,
+        jenisPajak,
+        noBukti,
+        sourceName: fileName
+    };
+}
+
+function matchAndApplyTaxRecordsToPajakItems(records) {
+    ensurePajakState();
+    const items = Array.isArray(appState.pajakItems) ? appState.pajakItems : [];
+    if (items.length === 0 || !Array.isArray(records) || records.length === 0) {
+        return { matchedGroups: 0, updatedRows: 0, unmatched: (records || []).length };
+    }
+
+    // Kelompokkan pajakItems per BNU/Setoran agar 1 BPN untuk BNU yg dipecah per_item (Makan+Snack) langsung mengisi semua itemnya
+    const groupMap = new Map();
+    items.forEach(it => {
+        const key = (it.noBukti && it.noBukti !== '-')
+            ? `${it.bulanKey || ''}::${String(it.noBukti).toUpperCase()}::${it.jenisPajak || 'pph23'}`
+            : `row::${it.id}`;
+        if (!groupMap.has(key)) {
+            groupMap.set(key, {
+                key,
+                bulanKey: it.bulanKey || '',
+                noBukti: String(it.noBukti || '').toUpperCase(),
+                jenisPajak: it.jenisPajak || 'pph23',
+                tanggalRef: it.tanggalBayar || it.tanggalBku || '',
+                totalPajak: 0,
+                items: []
+            });
+        }
+        const g = groupMap.get(key);
+        g.totalPajak += Math.round(Number(it.nominalPajak) || 0);
+        g.items.push(it);
+    });
+    const groups = Array.from(groupMap.values());
+    const usedGroups = new Set();
+    let matchedGroups = 0;
+    let updatedRows = 0;
+    let unmatched = 0;
+
+    const dayDiff = (isoA, isoB) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(isoA) || !/^\d{4}-\d{2}-\d{2}$/.test(isoB)) return 9999;
+        return Math.abs((new Date(isoA).getTime() - new Date(isoB).getTime()) / 86400000);
+    };
+
+    records.forEach(rec => {
+        if (!rec || (!rec.ntpn && !rec.kodeBilling && !rec.tanggalBayar)) return;
+        let bestGroup = null;
+        let bestScore = -1;
+
+        groups.forEach(g => {
+            if (usedGroups.has(g.key)) return;
+            let score = 0;
+            if (rec.noBukti && g.noBukti && rec.noBukti === g.noBukti) {
+                score += 1000;
+            }
+            if (rec.nominalPajak > 0) {
+                if (Math.abs(g.totalPajak - rec.nominalPajak) <= 5) {
+                    score += 500;
+                } else if (!rec.noBukti) {
+                    return; // Jika tanpa No. Bukti dan nominal berbeda, jangan paksakan cocok
+                }
+            }
+            if (rec.jenisPajak && g.jenisPajak === rec.jenisPajak) {
+                score += 120;
+            } else if (rec.jenisPajak && g.jenisPajak !== rec.jenisPajak && !rec.noBukti) {
+                score -= 200;
+            }
+            if (rec.tanggalBayar) {
+                const recMk = rec.tanggalBayar.slice(0, 7);
+                if (g.bulanKey && recMk === g.bulanKey) score += 200;
+                const dd = dayDiff(rec.tanggalBayar, g.tanggalRef);
+                if (dd <= 3) score += 150;
+                else if (dd <= 15) score += 100;
+                else if (dd <= 45) score += 50;
+            }
+            const hasEmptyNtpn = g.items.some(x => !String(x.ntpn || '').trim());
+            if (hasEmptyNtpn) score += 40;
+
+            if (score > bestScore && score >= 450) {
+                bestScore = score;
+                bestGroup = g;
+            }
+        });
+
+        if (bestGroup) {
+            usedGroups.add(bestGroup.key);
+            matchedGroups++;
+            bestGroup.items.forEach(it => {
+                if (rec.ntpn) it.ntpn = rec.ntpn;
+                if (rec.kodeBilling) it.kodeBilling = rec.kodeBilling;
+                if (rec.tanggalBayar) it.tanggalBayar = rec.tanggalBayar;
+                updatedRows++;
+            });
+        } else {
+            unmatched++;
+        }
+    });
+
+    return { matchedGroups, updatedRows, unmatched };
+}
+
+async function handleImportPajakNtpnFiles(inputEl) {
+    const files = Array.from(inputEl?.files || []);
+    if (files.length === 0) return;
+    try {
+        toast(`Memindai ${files.length} file bukti setor pajak (BPN / Excel)...`, 'info');
+        const records = [];
+
+        for (const f of files) {
+            const lower = f.name.toLowerCase();
+            if (lower.endsWith('.pdf')) {
+                if (typeof pdfjsLib === 'undefined') throw new Error('Library PDF.js belum termuat.');
+                pdfjsLib.GlobalWorkerOptions.workerSrc = window.__OFFLINE_VENDOR_READY ? 'vendor/pdf.worker.min.js' : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                const buf = await f.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+                for (let p = 1; p <= pdf.numPages; p++) {
+                    const page = await pdf.getPage(p);
+                    const tc = await page.getTextContent();
+                    const pageText = tc.items.map(it => it.str || '').join(' ');
+                    const parsed = parseBpnTaxReceiptText(pageText, f.name);
+                    if (parsed) records.push(parsed);
+                }
+            } else if (/\.(xlsx|xls|csv)$/.test(lower)) {
+                if (typeof XLSX === 'undefined') throw new Error('Library SheetJS belum termuat.');
+                const buf = await f.arrayBuffer();
+                const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+                wb.SheetNames.forEach(sn => {
+                    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
+                    let colMap = null;
+                    for (const row of aoa) {
+                        if (!Array.isArray(row) || row.every(c => !String(c || '').trim())) continue;
+                        const low = row.map(c => String(c || '').toLowerCase().trim());
+                        if (!colMap && (low.some(c => c.includes('ntpn')) || low.some(c => c.includes('billing')))) {
+                            colMap = {
+                                bukti: low.findIndex(c => c.includes('bukti') || c.includes('bnu') || c.includes('bpu')),
+                                tgl: low.findIndex(c => c.includes('tgl') || c.includes('tanggal')),
+                                ntpn: low.findIndex(c => c.includes('ntpn')),
+                                billing: low.findIndex(c => c.includes('billing')),
+                                nominal: low.findIndex(c => c.includes('setoran') || c.includes('nominal') || c.includes('pajak') || c.includes('jumlah')),
+                                jenis: low.findIndex(c => c.includes('jenis'))
+                            };
+                            continue;
+                        }
+                        if (colMap) {
+                            const rawNtpn = colMap.ntpn >= 0 ? String(row[colMap.ntpn] || '').trim() : '';
+                            const rawBill = colMap.billing >= 0 ? String(row[colMap.billing] || '').trim() : '';
+                            const codes = extractTaxIdentifiersFromText(`${rawNtpn} ${rawBill} ${row.join(' ')}`, rawNtpn);
+                            const rawTgl = colMap.tgl >= 0 ? row[colMap.tgl] : '';
+                            const tanggalBayar = (typeof normDateIso === 'function' && rawTgl)
+                                ? (typeof rawTgl === 'number' ? normDateIso(rawTgl) : parseIndonesianFlexibleDateToIso(rawTgl))
+                                : parseIndonesianFlexibleDateToIso(rawTgl);
+                            const nominalPajak = (colMap.nominal >= 0 && typeof parseIdNumber === 'function') ? parseIdNumber(row[colMap.nominal]) : 0;
+                            const noBukti = colMap.bukti >= 0 ? String(row[colMap.bukti] || '').replace(/\s+/g, '').toUpperCase() : '';
+                            const jenisRaw = colMap.jenis >= 0 ? String(row[colMap.jenis] || '') : row.join(' ');
+                            const jenisPajak = /(pph|ppn|411)/i.test(jenisRaw) ? detectTaxTypeFromUraian(jenisRaw) : '';
+                            if (codes.ntpn || codes.kodeBilling || tanggalBayar) {
+                                records.push({ ntpn: codes.ntpn, kodeBilling: codes.kodeBilling, tanggalBayar, nominalPajak, jenisPajak, noBukti, sourceName: f.name });
+                            }
+                        } else {
+                            const parsed = parseBpnTaxReceiptText(row.join(' '), f.name);
+                            if (parsed) records.push(parsed);
+                        }
+                    }
+                });
+            }
+        }
+
+        if (records.length === 0) {
+            toast('Tidak ditemukan nomor NTPN / Kode Billing / Tanggal Bayar pada file yang dipilih. Pastikan PDF berisi teks (bukan scan gambar).', 'error');
+            return;
+        }
+
+        const res = matchAndApplyTaxRecordsToPajakItems(records);
+        if (res.updatedRows > 0) {
+            if (typeof syncPajakRekapToTransactions === 'function') syncPajakRekapToTransactions();
+            if (typeof saveCurrentToFiscalWorkspace === 'function') saveCurrentToFiscalWorkspace();
+            saveState();
+            renderPendukungPajakView();
+            if (typeof renderSpjActivePrintSheets === 'function') renderSpjActivePrintSheets();
+            if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
+            const unmNote = res.unmatched > 0 ? ` (${res.unmatched} bukti belum cocok nominal/bulannya)` : '';
+            toast(`Berhasil mengisi otomatis ${res.updatedRows} baris pajak (${res.matchedGroups} setoran) dari ${files.length} file BPN/Excel!${unmNote}`, 'success');
+        } else {
+            toast(`Ditemukan ${records.length} bukti pajak, tetapi nominal/bulannya belum cocok dengan baris pajak BKU saat ini.`, 'info');
+        }
+    } catch (err) {
+        toast('Gagal memindai bukti setor pajak: ' + (err?.message || err), 'error');
+    } finally {
+        if (inputEl) inputEl.value = '';
+    }
+}
+
 function renderPendukungPajakView() {
     const cfg = ensurePajakState();
+    backfillEmptyPajakMetaFromBku();
     const list = getFilteredPajakItems();
     const yr = typeof getBkuAnnualYear === 'function' ? getBkuAnnualYear() : (appState.school?.tahun || '2026');
 
     const selPer = document.getElementById('pajak-periode-select');
     if (selPer) selPer.value = cfg.periodeFilter || 'all';
     const selMode = document.getElementById('pajak-mode-rincian');
-    if (selMode) selMode.value = cfg.modeRincian || 'per_item';
+    if (selMode) selMode.value = cfg.modeRincian || 'per_bnu';
     const chkEmpty = document.getElementById('pajak-show-empty-months');
-    if (chkEmpty) chkEmpty.checked = cfg.tampilBulanKosong !== false;
+    if (chkEmpty) chkEmpty.checked = cfg.tampilBulanKosong === true;
     const inpKota = document.getElementById('pajak-kota-ttd');
     if (inpKota && document.activeElement !== inpKota) inpKota.value = cfg.kotaTtd || 'BANDUNG BARAT';
     const inpTglTtd = document.getElementById('pajak-tgl-ttd');
@@ -715,7 +1204,20 @@ function renderPendukungPajakView() {
                     <td class="p-0 bg-amber-50/60"><input type="date" value="${esc(it.tanggalBayar || '')}" onchange="updatePajakItemField('${esc(it.id)}', 'tanggalBayar', this.value)" class="excel-cell-input font-bold text-slate-900"></td>
                     <td class="p-0 bg-emerald-50/60"><input type="text" maxlength="20" placeholder="Isi 16 digit NTPN..." value="${esc(it.ntpn || '')}" oninput="updatePajakItemField('${esc(it.id)}', 'ntpn', this.value)" class="excel-cell-input font-mono font-extrabold text-emerald-950 uppercase"></td>
                     <td class="p-0 bg-sky-50/60"><input type="text" maxlength="20" placeholder="Kode Billing (15 digit)..." value="${esc(it.kodeBilling || '')}" oninput="updatePajakItemField('${esc(it.id)}', 'kodeBilling', this.value)" class="excel-cell-input font-mono font-semibold text-sky-950"></td>
-                    <td class="p-0"><input type="text" placeholder="Ket..." value="${esc(it.keterangan || '')}" oninput="updatePajakItemField('${esc(it.id)}', 'keterangan', this.value)" class="excel-cell-input text-slate-700"></td>
+                    <td class="p-0 ${/kinerja/i.test(String(it.keterangan || '')) ? 'bg-violet-50/80' : (it.keterangan === 'BOS Reguler' ? 'bg-blue-50/50' : '')}">
+                        ${(() => {
+                            const kv = String(it.keterangan || '').trim();
+                            const isStd = kv === '' || kv === 'BOS Reguler' || kv === 'BOS Kinerja';
+                            const cls = /kinerja/i.test(kv) ? 'text-violet-800 font-bold' : (kv === 'BOS Reguler' ? 'text-[#0d5da6] font-bold' : 'text-slate-600');
+                            return `<select onchange="handlePajakKeteranganSelect('${esc(it.id)}', this.value)" class="excel-cell-input cursor-pointer ${cls}">
+                                <option value="" ${kv === '' ? 'selected' : ''}>— Pilih Sumber BOS —</option>
+                                <option value="BOS Reguler" ${kv === 'BOS Reguler' ? 'selected' : ''}>BOS Reguler</option>
+                                <option value="BOS Kinerja" ${kv === 'BOS Kinerja' ? 'selected' : ''}>BOS Kinerja</option>
+                                ${!isStd ? `<option value="${esc(kv)}" selected>${esc(kv)}</option>` : ''}
+                                <option value="__custom__">Tulis Manual...</option>
+                            </select>`;
+                        })()}
+                    </td>
                     <td class="py-1 px-1 text-center">
                         <button type="button" onclick="deletePajakRow('${esc(it.id)}')" class="text-slate-400 hover:text-rose-600 cursor-pointer" title="Hapus baris"><i class="fa-solid fa-trash-can text-[11px]"></i></button>
                     </td>

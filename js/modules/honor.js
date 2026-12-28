@@ -183,9 +183,14 @@ function syncActiveByPayMode(mode) {
 function getFilteredPeriodsByMode(mode = null) {
     const cfg = getPayModeConfig(mode);
     const mk = appState.activeMonth || 'all';
-    const list = appState[cfg.periodKey] || [];
-    if (mk === 'all') return list;
-    return list.filter(p => getHonorPeriodMonthKey(p) === mk);
+    const rawList = appState[cfg.periodKey] || [];
+    const list = mk === 'all' ? rawList : rawList.filter(p => getHonorPeriodMonthKey(p) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus(cfg.mode) : null;
+    if (focus && typeof periodHasBnuToken === 'function') {
+        const matched = list.filter(p => periodHasBnuToken(p.nomorBnu, focus.noBukti));
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function getActivePeriodByMode(mode = null) {
@@ -246,8 +251,11 @@ function applyHonorModeUI() {
     const secEkskul = document.getElementById('master-ekskul-section');
     const secKuota = document.getElementById('master-kuota-section');
     const tabDaftarLbl = document.getElementById('honor-tab-daftar-label');
+    const tabSkHonor = document.getElementById('honor-tab-sk_honor');
+    const tabSk = document.getElementById('honor-tab-sk');
     const tabJadwal = document.getElementById('honor-tab-jadwal');
     const tabFoto = document.getElementById('honor-tab-foto');
+    const tabSertifikat = document.getElementById('honor-tab-sertifikat');
     const ribbonTitle = document.getElementById('honor-ribbon-title');
 
     const guruPer = getActiveHonorPeriod();
@@ -361,8 +369,11 @@ function applyHonorModeUI() {
     if (ddCaret) ddCaret.className = activeMeta.caretCls;
     if (hintEl) hintEl.textContent = activeMeta.hint;
 
+    tabSkHonor?.classList.toggle('hidden', !isGuru);
+    tabSk?.classList.toggle('hidden', !isEkskul);
     tabJadwal?.classList.toggle('hidden', !isEkskul);
     tabFoto?.classList.toggle('hidden', !isEkskul);
+    tabSertifikat?.classList.toggle('hidden', !isEkskul);
 
     if (tabDaftarLbl) {
         tabDaftarLbl.textContent = isTukang ? 'Daftar Upah Tukang' : (isEkskul ? 'Daftar Honor Ekskul' : (isKuota ? 'Bukti Penerima Kuota' : 'Daftar Penerimaan Honor'));
@@ -375,7 +386,10 @@ function applyHonorModeUI() {
 function switchHonorMode(mode) {
     appState.activeHonorMode = ['guru', 'tukang', 'ekskul', 'kuota'].includes(mode) ? mode : 'guru';
     closeHonorModeDropdown();
-    if (appState.activeHonorMode !== 'ekskul' && (appState.activeHonorSheet === 'jadwal' || appState.activeHonorSheet === 'foto')) {
+    if (appState.activeHonorMode !== 'ekskul' && ['sk', 'jadwal', 'foto', 'sertifikat'].includes(appState.activeHonorSheet)) {
+        appState.activeHonorSheet = 'master';
+    }
+    if (appState.activeHonorMode !== 'guru' && appState.activeHonorSheet === 'sk_honor') {
         appState.activeHonorSheet = 'master';
     }
     saveState();
@@ -390,9 +404,13 @@ function switchHonorMode(mode) {
 }
 
 function switchHonorSheet(sheetName) {
-    const valid = ['master', 'daftar', 'jadwal', 'foto', 'rekap'];
+    const valid = ['master', 'daftar', 'sk_honor', 'sk', 'jadwal', 'foto', 'sertifikat'];
     if (!valid.includes(sheetName)) sheetName = 'master';
-    if ((sheetName === 'jadwal' || sheetName === 'foto') && appState.activeHonorMode !== 'ekskul') {
+    if (sheetName === 'sk_honor' && appState.activeHonorMode !== 'guru') {
+        appState.activeHonorMode = 'guru';
+        applyHonorModeUI();
+    }
+    if (['sk', 'jadwal', 'foto', 'sertifikat'].includes(sheetName) && appState.activeHonorMode !== 'ekskul') {
         appState.activeHonorMode = 'ekskul';
         applyHonorModeUI();
     }
@@ -527,6 +545,13 @@ function renderPeriodsTableByMode(mode) {
             <td class="p-1.5 text-center"><button type="button" onclick="${delFn}('${esc(p.id)}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
         </tr>`;
     }).join('');
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus(cfg.mode) : null;
+    if (focus && typeof buildFocusedBnuTableFooterRow === 'function') {
+        const mk = appState.activeMonth || 'all';
+        const rawList = appState[cfg.periodKey] || [];
+        const fullInMonth = mk === 'all' ? rawList.length : rawList.filter(p => getHonorPeriodMonthKey(p) === mk).length;
+        tbody.innerHTML += buildFocusedBnuTableFooterRow(9, filtered.length, fullInMonth, focus.noBukti, 'periode');
+    }
 }
 
 function renderHonorPeriodsTable() { renderPeriodsTableByMode('guru'); }
@@ -559,6 +584,7 @@ function updateEkskulPeriod(id, field, val) { updatePeriodByMode('ekskul', id, f
 function updateKuotaPeriod(id, field, val) { updatePeriodByMode('kuota', id, field, val); }
 
 function addPeriodByMode(mode) {
+    if (typeof clearActiveBnuFocus === 'function') clearActiveBnuFocus(false);
     const cfg = getPayModeConfig(mode);
     syncStateByPayMode(cfg.mode);
     const list = appState[cfg.periodKey] || (appState[cfg.periodKey] = []);
@@ -590,6 +616,9 @@ function addPeriodByMode(mode) {
         newPer.schedules = [];
         newPer.photoLayout = '2';
         newPer.photos = [];
+        newPer.certificates = [];
+        newPer.certLayout = '1';
+        newPer.sk = null;
     }
     list.push(newPer);
     appState[cfg.activeIdxKey] = list.length - 1;

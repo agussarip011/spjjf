@@ -58,44 +58,79 @@ function getFilteredDrafts() {
 
 function getFilteredTransactions() {
     const mk = appState.activeMonth || 'all';
-    if (mk === 'all') return appState.transactions || [];
-    return (appState.transactions || []).filter(t => getTxMonthKey(t) === mk);
+    const list = mk === 'all' ? (appState.transactions || []) : (appState.transactions || []).filter(t => getTxMonthKey(t) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('spj') : null;
+    if (focus) {
+        const matched = list.filter(t => String(t.noBukti || '').trim().toUpperCase() === focus.noBukti);
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function getFilteredMeetings() {
     const mk = appState.activeMonth || 'all';
-    if (mk === 'all') return appState.meetings || [];
-    return (appState.meetings || []).filter(m => getMeetingMonthKey(m) === mk);
+    const list = mk === 'all' ? (appState.meetings || []) : (appState.meetings || []).filter(m => getMeetingMonthKey(m) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('konsumsi') : null;
+    if (focus) {
+        const matched = list.filter(m => String(m.nomorBnu || '').trim().toUpperCase() === focus.noBukti);
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function getFilteredHonorPeriods() {
     const mk = appState.activeMonth || 'all';
-    if (mk === 'all') return appState.honorPeriods || [];
-    return (appState.honorPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const list = mk === 'all' ? (appState.honorPeriods || []) : (appState.honorPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('guru') : null;
+    if (focus && typeof periodHasBnuToken === 'function') {
+        const matched = list.filter(p => periodHasBnuToken(p.nomorBnu, focus.noBukti));
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function getFilteredTukangPeriods() {
     const mk = appState.activeMonth || 'all';
-    if (mk === 'all') return appState.tukangPeriods || [];
-    return (appState.tukangPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const list = mk === 'all' ? (appState.tukangPeriods || []) : (appState.tukangPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('tukang') : null;
+    if (focus && typeof periodHasBnuToken === 'function') {
+        const matched = list.filter(p => periodHasBnuToken(p.nomorBnu, focus.noBukti));
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function getFilteredEkskulPeriods() {
     const mk = appState.activeMonth || 'all';
-    if (mk === 'all') return appState.ekskulPeriods || [];
-    return (appState.ekskulPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const list = mk === 'all' ? (appState.ekskulPeriods || []) : (appState.ekskulPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('ekskul') : null;
+    if (focus && typeof periodHasBnuToken === 'function') {
+        const matched = list.filter(p => periodHasBnuToken(p.nomorBnu, focus.noBukti));
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function getFilteredKuotaPeriods() {
     const mk = appState.activeMonth || 'all';
-    if (mk === 'all') return appState.kuotaPeriods || [];
-    return (appState.kuotaPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const list = mk === 'all' ? (appState.kuotaPeriods || []) : (appState.kuotaPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('kuota') : null;
+    if (focus && typeof periodHasBnuToken === 'function') {
+        const matched = list.filter(p => periodHasBnuToken(p.nomorBnu, focus.noBukti));
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function getFilteredTransporItems() {
     const mk = appState.activeMonth || 'all';
-    if (mk === 'all') return appState.transporItems || [];
-    return (appState.transporItems || []).filter(tr => getTransporMonthKey(tr) === mk);
+    const list = mk === 'all' ? (appState.transporItems || []) : (appState.transporItems || []).filter(tr => getTransporMonthKey(tr) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('transpor') : null;
+    if (focus) {
+        const matched = list.filter(tr => String(tr.nomorBnu || '').trim().toUpperCase() === focus.noBukti);
+        if (matched.length > 0) return matched;
+    }
+    return list;
 }
 
 function syncStateRecipientsToActivePeriod() {
@@ -240,6 +275,9 @@ function renderAllMonthBars() {
 }
 
 function setActiveMonth(monthKey, silent = false) {
+    if (!window._isJumpingToBnu && typeof clearActiveBnuFocus === 'function') {
+        clearActiveBnuFocus(false);
+    }
     syncStateRecipientsToActivePeriod();
     syncStateTukangRecipientsToActivePeriod();
     syncStateEkskulRecipientsToActivePeriod();
@@ -269,6 +307,7 @@ function setActiveMonth(monthKey, silent = false) {
     saveState();
 
     renderAllMonthBars();
+    if (typeof syncImportReferensiBannerMonth === 'function') syncImportReferensiBannerMonth(appState.activeMonth);
     renderDraftsTable();
     renderTransactionsTable();
     renderActiveTxToMainSheet();

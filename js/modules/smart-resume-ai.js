@@ -50,7 +50,7 @@ function getAcademicMonthContext(isoDate) {
     return map[m] || 'peningkatan mutu layanan pendidikan di satuan pendidikan';
 }
 
-function detectActivityBlueprintKey(cleanAcara, progCode, progOfficialName) {
+function detectActivityBlueprintKey(cleanAcara, progCode, progOfficialName, rekening = '') {
     const text = `${cleanAcara} ${progOfficialName}`.toLowerCase();
     const code = String(progCode || '').trim();
     if (code.startsWith('04.06.13') || /\bnumerasi\b/.test(text)) return 'numerasi';
@@ -61,12 +61,13 @@ function detectActivityBlueprintKey(cleanAcara, progCode, progOfficialName) {
     if (code.startsWith('04.06.41') || /perundungan|kekerasan|bullying|tppk|ramah\s+anak/.test(text)) return 'anti_perundungan';
     if (code.startsWith('04.06.23') || /\bkurikulum\b|cara\s+mengajarkannya/.test(text)) return 'kurikulum';
     if (code.startsWith('04.06.01') || code.startsWith('04.06.02') || /komunitas\s+belajar|\bkombel\b|\bkkg\b/.test(text)) return 'kombel';
-    if (code.startsWith('08.04.') || /\btka\b|kemampuan\s+akademik|\banbk\b|asesmen\s+nasional|sumatif|ujian|jamuan\s+tamu/.test(text)) return 'tka_ujian';
+    if (code.startsWith('08.04.') || /\btka\b|kemampuan\s+akademik|\banbk\b|asesmen\s+nasional|sumatif|ujian/.test(text)) return 'tka_ujian';
     if (code.startsWith('03.01.') || /\bmpls\b|\bppdb\b|\bspmb\b|peserta\s+didik\s+baru|orientasi\s+siswa/.test(text)) return 'mpls';
     if (code.startsWith('03.03.06') || /\bpramuka\b|perkemahan|ekstrakurikuler|\bekskul\b/.test(text)) return 'pramuka';
     if (code.startsWith('03.03.21') || code.startsWith('03.03.14') || code.startsWith('03.03.19') || /\bphbn\b|\bphbi\b|ramadhan|pesantren|lomba/.test(text)) return 'phbn_lomba';
     if (code.startsWith('05.08.') || code.startsWith('05.05.02') || /pemeliharaan|perbaikan\s+ruang|renovasi|sarana\s+dan\s+prasarana/.test(text)) return 'pemeliharaan';
     if (code.startsWith('06.05.01') || /\brkas\b|\brkt\b|\bbosp?\b|perencanaan\s+program|rapor\s+pendidikan/.test(text)) return 'rkas_bos';
+    if ((typeof isKonsumsiTamuEntry === 'function' && isKonsumsiTamuEntry(rekening, cleanAcara)) || /\bjamuan\s+tamu\b|\bkonsumsi\s+tamu\b/.test(text)) return 'jamuan_tamu';
     return 'spesifik_umum';
 }
 
@@ -85,7 +86,7 @@ function analyzeMeetingContext(mtg) {
     const tempat = mtg?.tempat || `Ruang Guru ${appState.school?.sekolah || 'Sekolah'}`;
     const waktu = mtg?.waktu || '13.00 WIB s/d Selesai';
     const monthCtx = getAcademicMonthContext(mtg?.tanggal);
-    const blueprintKey = detectActivityBlueprintKey(cleanAcara, progCode, progOfficialName);
+    const blueprintKey = detectActivityBlueprintKey(cleanAcara, progCode, progOfficialName, mtg?.kodeKegiatan || '');
     return {
         cleanAcara, progCode, progOfficialName, ks, notulis,
         pesertaCount: peserta.length, compSummary, hariTgl, tglShort,
@@ -293,6 +294,18 @@ function buildDynamicContextualResume(mtg, customHint = '', variantIdx = 0, forc
                 `2. Evaluasi kesesuaian rencana jadwal eksekusi anggaran per tahap/bulan dengan kebutuhan riil operasional pembelajaran di ${c.sekolah}.`,
                 `3. Verifikasi bersama antara Kepala Sekolah, Bendahara, Operator, dan perwakilan guru/komite agar tidak ada kegiatan prioritas yang terlewat atau mengendap.`,
                 `4. Seluruh peserta rapat menyetujui draf rincian program anggaran untuk ditetapkan dan dilaksanakan secara transparan serta akuntabel.`
+            ]
+        ],
+        jamuan_tamu: [
+            [
+                `2. Penerimaan dan koordinasi bersama tamu undangan / tim dinas terkait (${c.compSummary}) di ${c.sekolah} dalam rangka pembinaan, pemantauan, serta penyelarasan program pendidikan.`,
+                `3. Pemaparan kondisi layanan pembelajaran, kelengkapan administrasi satuan pendidikan, dan tanya jawab masukan teknis guna penguatan mutu sekolah.`,
+                `4. Disepakati catatan rekomendasi pembinaan dan langkah tindak lanjut sekolah yang didokumentasikan secara tertib sebagai bahan evaluasi bersama.`
+            ],
+            [
+                `2. Pelaksanaan rapat koordinasi bersama unsur tamu undangan (${c.compSummary}) mengenai dukungan program kerja sekolah dan sinergi peningkatan mutu layanan peserta didik.`,
+                `3. Diskusi terbuka terhadap kendala operasional di lapangan, verifikasi data kegiatan, serta penyelarasan jadwal tindak lanjut antar-pihak terkait.`,
+                `4. Seluruh peserta pertemuan menyepakati berita acara koordinasi dan rekomendasi tindak lanjut untuk dilaksanakan di ${c.sekolah}.`
             ]
         ],
         spesifik_umum: [

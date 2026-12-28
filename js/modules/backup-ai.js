@@ -241,16 +241,19 @@ function computeBnuCompletenessAudit() {
             groups.set(gk, {
                 gk, bulanKey: mk, noBukti: bnu, tanggal: d.tanggal,
                 rekening: d.rekening || '', kategori: kat,
+                jalurPengadaan: d.jalurPengadaan || (kat === 'non_siplah' ? 'non_siplah' : 'siplah'),
                 uraianList: [], nominalBku: 0
             });
         }
         const g = groups.get(gk);
+        if (d.jalurPengadaan === 'non_siplah' || kat === 'non_siplah') g.jalurPengadaan = 'non_siplah';
         g.nominalBku += Math.round(Number(d.jumlah) || 0);
         if (d.uraian && !g.uraianList.includes(d.uraian)) g.uraianList.push(d.uraian);
     });
 
     const catMeta = {
-        spj: { label: 'SPJ Barang/Jasa', badgeCls: 'bg-blue-100 text-blue-800' },
+        spj: { label: 'SIPLah (Workplan)', badgeCls: 'bg-blue-100 text-blue-800' },
+        non_siplah: { label: 'Non-SIPLah (7 Sheet)', badgeCls: 'bg-violet-100 text-violet-800' },
         konsumsi: { label: 'Konsumsi & Rapat', badgeCls: 'bg-emerald-100 text-emerald-800' },
         honor: { label: 'Honor Guru/Tendik', badgeCls: 'bg-violet-100 text-violet-800' },
         tukang: { label: 'Upah Tukang', badgeCls: 'bg-amber-100 text-amber-800' },
@@ -268,13 +271,14 @@ function computeBnuCompletenessAudit() {
         let hasPhoto = true;
         const notes = [];
 
-        if (kat === 'spj') {
+        if (kat === 'spj' || kat === 'non_siplah') {
             const tx = (appState.transactions || []).find(t => getTxMonthKey(t) === mk && String(t.noBukti || '').trim().toUpperCase() === bnu);
             if (tx) {
                 inModule = true;
                 nominalModul = calcTxTotals(tx).bruto;
-                hasPhoto = Array.isArray(tx.photos) && tx.photos.length > 0;
-                if (!hasPhoto) notes.push('Belum foto');
+                const isNon = kat === 'non_siplah' || tx.jalurPengadaan === 'non_siplah';
+                hasPhoto = isNon ? (Array.isArray(tx.photos) && tx.photos.length > 0) : true;
+                if (isNon && !hasPhoto) notes.push('Belum foto');
                 if (!tx.vendorId) notes.push('Belum pilih toko');
             }
         } else if (kat === 'konsumsi') {
@@ -327,10 +331,16 @@ function computeBnuCompletenessAudit() {
             statusLabel = 'Kurang NTPN Pajak';
         }
 
+        const resolvedCatMeta = kat === 'konsumsi'
+            ? (g.jalurPengadaan === 'non_siplah'
+                ? { label: 'Konsumsi • Non-SIPLah', badgeCls: 'bg-rose-100 text-rose-900' }
+                : { label: 'Konsumsi • SIPLah', badgeCls: 'bg-amber-100 text-amber-900' })
+            : (catMeta[kat] || catMeta.spj);
+
         return {
             ...g, uraian,
-            catLabel: (catMeta[kat] || catMeta.spj).label,
-            catBadgeCls: (catMeta[kat] || catMeta.spj).badgeCls,
+            catLabel: resolvedCatMeta.label,
+            catBadgeCls: resolvedCatMeta.badgeCls,
             inModule, nominalModul, hasPhoto, notes,
             hasTax, totalPajak, allNtpnFilled, ntpnSample,
             status, statusLabel
@@ -349,37 +359,771 @@ function computeBnuCompletenessAudit() {
     return { yr, items };
 }
 
-function jumpToBnuModuleItem(bulanKey, noBukti, kategori) {
-    const bnu = String(noBukti || '').trim().toUpperCase();
-    appState.activeMonth = bulanKey || 'all';
-    renderAllMonthBars();
+window._spjNavStack = Array.isArray(window._spjNavStack) ? window._spjNavStack : [];
+window._spjReturnContext = null;
+window._isJumpingToBnu = false;
+window._spjVisitedBnuKeys = window._spjVisitedBnuKeys || new Set();
+window._lastAuditBnuQueue = [];
 
-    if (kategori === 'spj') {
-        switchMainModule('spj');
-        switchSpjTab('transaksi');
-        const idx = (appState.transactions || []).findIndex(t => getTxMonthKey(t) === bulanKey && String(t.noBukti || '').trim().toUpperCase() === bnu);
-        if (idx >= 0) selectTransactionRow(idx);
-    } else if (kategori === 'konsumsi') {
-        switchMainModule('konsumsi');
-        const idx = (appState.meetings || []).findIndex(m => (m.bulanKey || getMonthKeyFromIso(m.tanggal)) === bulanKey && String(m.nomorBnu || '').trim().toUpperCase() === bnu);
-        if (idx >= 0 && typeof selectMeetingRow === 'function') selectMeetingRow(idx);
-    } else if (kategori === 'honor' || kategori === 'tukang' || kategori === 'ekskul' || kategori === 'kuota') {
-        const modeKey = kategori === 'honor' ? 'guru' : kategori;
-        appState.activeHonorMode = modeKey;
-        const cfgM = typeof getPayModeConfig === 'function' ? getPayModeConfig(modeKey) : null;
-        if (cfgM) {
-            const pool = appState[cfgM.periodKey] || [];
-            let idx = pool.findIndex(p => getHonorPeriodMonthKey(p) === bulanKey && periodHasBnuToken(p.nomorBnu, bnu));
-            if (idx < 0) idx = pool.findIndex(p => getHonorPeriodMonthKey(p) === bulanKey);
-            if (idx >= 0) appState[cfgM.activeIdxKey] = idx;
+const SPJ_JUMP_CAT_LABEL = {
+    spj: 'SIPLah (Workplan)',
+    non_siplah: 'Non-SIPLah (7 Sheet)',
+    konsumsi: 'Konsumsi & Rapat',
+    honor: 'Honor Guru & Tendik',
+    tukang: 'Upah Tukang',
+    ekskul: 'Honor Pembina Ekskul',
+    kuota: 'Pulsa & Kuota Internet',
+    transpor: 'Transpor & SPPD',
+    pemeliharaan: 'Paket Pemeliharaan',
+    pajak: 'Rekap Pajak & NTPN'
+};
+
+function _syncReturnContextFromStack() {
+    const stack = Array.isArray(window._spjNavStack) ? window._spjNavStack : [];
+    window._spjReturnContext = stack.length > 0 ? stack[stack.length - 1] : null;
+    return window._spjReturnContext;
+}
+
+function getTopSpjNavFrame() {
+    return _syncReturnContextFromStack();
+}
+
+function pushSpjNavFrame(frame, opts = null) {
+    if (!frame || typeof frame !== 'object') return null;
+    const stack = Array.isArray(window._spjNavStack) ? window._spjNavStack : (window._spjNavStack = []);
+    const replaceSame = Boolean(opts && opts.replaceTopIfSameKind);
+    const normalized = { active: true, ...frame };
+
+    if (replaceSame && stack.length > 0) {
+        const top = stack[stack.length - 1];
+        if (top.kind === normalized.kind && top.source === normalized.source) {
+            stack[stack.length - 1] = {
+                ...normalized,
+                originMod: top.originMod || normalized.originMod,
+                originSub: top.originSub !== undefined ? top.originSub : normalized.originSub,
+                originLabel: top.originLabel || normalized.originLabel,
+                prevMonth: top.prevMonth !== undefined ? top.prevMonth : normalized.prevMonth,
+                prevSearch: top.prevSearch !== undefined ? top.prevSearch : normalized.prevSearch,
+                prevLedgerTab: top.prevLedgerTab !== undefined ? top.prevLedgerTab : normalized.prevLedgerTab,
+                prevScrollY: top.prevScrollY !== undefined ? top.prevScrollY : normalized.prevScrollY
+            };
+            return _syncReturnContextFromStack();
         }
-        switchMainModule('honor');
-    } else if (kategori === 'transpor') {
-        switchMainModule('transpor');
-        const idx = (appState.transporItems || []).findIndex(t => (t.bulanKey || getMonthKeyFromIso(t.tanggal)) === bulanKey && String(t.nomorBnu || '').trim().toUpperCase() === bnu);
-        if (idx >= 0 && typeof selectTransporRow === 'function') selectTransporRow(idx);
     }
-    toast(`Membuka ${bnu} pada modul terkait!`, 'info');
+
+    // Cegah loop melingkar: jika tujuan yang dituju adalah asal frame lama di stack, potong di atasnya
+    const dupOriginIdx = stack.findIndex(f =>
+        f.originMod === normalized.targetMod &&
+        String(f.originSub || '') === String(normalized.targetSub || '')
+    );
+    if (dupOriginIdx >= 0) {
+        stack.splice(dupOriginIdx);
+    }
+
+    stack.push(normalized);
+    if (stack.length > 10) stack.shift();
+    return _syncReturnContextFromStack();
+}
+
+function clearSpjNavStack() {
+    window._spjNavStack = [];
+    window._spjReturnContext = null;
+}
+
+function _mapSpjKategoriToFocusKey(kat) {
+    if (kat === 'spj' || kat === 'non_siplah') return 'spj';
+    if (kat === 'honor') return 'guru';
+    return String(kat || '');
+}
+
+function _resolveTargetModSubForKategori(kat) {
+    if (kat === 'pajak') return { mod: 'pendukung', sub: 'pajak' };
+    if (kat === 'spj' || kat === 'non_siplah') return { mod: 'spj', sub: 'transaksi' };
+    if (kat === 'konsumsi') return { mod: 'konsumsi', sub: '' };
+    if (kat === 'honor' || kat === 'tukang' || kat === 'ekskul' || kat === 'kuota') return { mod: 'honor', sub: '' };
+    if (kat === 'transpor') return { mod: 'transpor', sub: '' };
+    if (kat === 'pemeliharaan') return { mod: 'pemeliharaan', sub: '' };
+    return { mod: 'spj', sub: 'transaksi' };
+}
+
+function getActiveBnuFocus(moduleOrKat) {
+    const ctx = getTopSpjNavFrame();
+    if (!ctx || !ctx.active || !ctx.focusOnly) return null;
+    const bnu = String(ctx.noBukti || '').trim().toUpperCase();
+    if (!bnu || bnu === '-' || bnu === 'PAJAK') return null;
+    if (_mapSpjKategoriToFocusKey(ctx.kategori) !== String(moduleOrKat || '')) return null;
+    return {
+        noBukti: bnu,
+        bulanKey: ctx.bulanKey || 'all',
+        kategori: ctx.kategori || 'spj'
+    };
+}
+
+function buildFocusedBnuTableFooterRow(colspan, shownCount, totalInMonthCount, focusNoBukti, unitLabel = 'baris') {
+    const hiddenCount = Math.max(0, Number(totalInMonthCount || 0) - Number(shownCount || 0));
+    if (hiddenCount <= 0) return '';
+    const monthLbl = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(appState.activeMonth || 'all') : (appState.activeMonth || '');
+    return `
+        <tr class="bg-blue-50/75 border-t border-blue-200">
+            <td colspan="${colspan}" class="py-2 px-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                    <div class="flex items-center gap-2 text-slate-700">
+                        <span class="px-2 py-0.5 rounded-md bg-[#0d5da6] text-white font-mono text-[10.5px] font-bold">Fokus ${esc(focusNoBukti)}</span>
+                        <span>Menampilkan khusus <strong>${esc(focusNoBukti)}</strong> (${shownCount} ${esc(unitLabel)}) agar tidak menumpuk &mdash; ${hiddenCount} ${esc(unitLabel)} lain pada <strong>${esc(monthLbl)}</strong> disembunyikan sementara.</span>
+                    </div>
+                    <button type="button" onclick="clearActiveBnuFocus(true)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100 border border-blue-300 text-[#0d5da6] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0">
+                        <i class="fa-solid fa-layer-group text-[10px]"></i>
+                        <span>Tampilkan Semua (${totalInMonthCount})</span>
+                    </button>
+                </div>
+            </td>
+        </tr>`;
+}
+
+function refreshActiveModuleAfterFocusChange(kategoriHint = '') {
+    const k = kategoriHint || getTopSpjNavFrame()?.kategori || '';
+    const fk = _mapSpjKategoriToFocusKey(k);
+    if (fk === 'konsumsi' || !fk) {
+        if (typeof renderKonsumsiTable === 'function') renderKonsumsiTable();
+        if (typeof renderKonsumsiActivePrintSheets === 'function') renderKonsumsiActivePrintSheets();
+    }
+    if (fk === 'spj' || !fk) {
+        if (typeof renderTransactionsTable === 'function') renderTransactionsTable();
+        if (typeof renderActiveTxToMainSheet === 'function') renderActiveTxToMainSheet();
+        if (typeof renderSpjActivePrintSheets === 'function') renderSpjActivePrintSheets();
+    }
+    if (fk === 'transpor' || !fk) {
+        if (typeof renderTransporTable === 'function') renderTransporTable();
+        if (typeof renderActiveTransporToMaster === 'function') renderActiveTransporToMaster();
+        if (typeof renderTransporActivePrintSheets === 'function') renderTransporActivePrintSheets();
+    }
+    if (['guru', 'tukang', 'ekskul', 'kuota'].includes(fk) || !fk) {
+        if (typeof renderHonorPeriodsTable === 'function') renderHonorPeriodsTable();
+        if (typeof renderTukangPeriodsTable === 'function') renderTukangPeriodsTable();
+        if (typeof renderEkskulPeriodsTable === 'function') renderEkskulPeriodsTable();
+        if (typeof renderKuotaPeriodsTable === 'function') renderKuotaPeriodsTable();
+        if (typeof renderHonorActivePrintSheets === 'function') renderHonorActivePrintSheets();
+    }
+    if (fk === 'pemeliharaan' || !fk) {
+        if (typeof renderMaintenanceModule === 'function') renderMaintenanceModule();
+    }
+    renderSpjReturnBanner();
+}
+
+function clearActiveBnuFocus(reRender = true) {
+    const ctx = getTopSpjNavFrame();
+    if (!ctx || !ctx.focusOnly) return;
+    ctx.focusOnly = false;
+    if (reRender) refreshActiveModuleAfterFocusChange(ctx.kategori);
+    else renderSpjReturnBanner();
+}
+
+function toggleActiveBnuFocus() {
+    const ctx = getTopSpjNavFrame();
+    if (!ctx || !ctx.active || !ctx.noBukti || ctx.noBukti === '-' || ctx.kategori === 'pajak') return;
+    ctx.focusOnly = !ctx.focusOnly;
+    refreshActiveModuleAfterFocusChange(ctx.kategori);
+    toast(ctx.focusOnly
+        ? `Menampilkan khusus ${ctx.noBukti} agar tabel tetap ringkas.`
+        : `Menampilkan seluruh data bulan ${formatMonthKeyLabel(appState.activeMonth || 'all')}.`, 'info');
+}
+
+function _buildNavBreadcrumbHtml() {
+    const stack = Array.isArray(window._spjNavStack) ? window._spjNavStack : [];
+    if (stack.length < 2) return '';
+    const labels = stack.map(f => f.originLabel || (f.source === 'import' ? 'Smart Import BKU' : (f.source === 'audit' ? 'Audit BNU' : 'Referensi BKU')));
+    return `<span class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 border border-slate-200 text-[10px] font-semibold text-slate-500 shrink-0" title="Riwayat navigasi kembali berjenjang">${labels.map(l => `<span>${esc(l)}</span>`).join('<i class="fa-solid fa-angle-right text-[8px] opacity-60"></i>')}</span>`;
+}
+
+function openReferensiBkuMonthFromImport(monthKey) {
+    const mk = String(monthKey || 'all').trim() || 'all';
+    const prevMonth = (typeof appState !== 'undefined' && appState?.activeMonth) ? appState.activeMonth : 'all';
+    const prevSearch = document.getElementById('draft-search-input')?.value || '';
+    const prevLedgerTab = typeof bkuActiveLedgerTab !== 'undefined' ? bkuActiveLedgerTab : 'belanja';
+    const prevScrollY = typeof window !== 'undefined' ? (window.scrollY || 0) : 0;
+
+    window._lastVisitedImportMonth = mk;
+    pushSpjNavFrame({
+        kind: 'import_to_referensi',
+        source: 'import',
+        originMod: 'spj',
+        originSub: 'import',
+        originLabel: 'Smart Import BKU',
+        targetMod: 'spj',
+        targetSub: 'referensi',
+        prevMonth,
+        prevSearch,
+        prevLedgerTab,
+        prevScrollY,
+        bulanKey: mk,
+        noBukti: '',
+        kategori: '',
+        uraian: '',
+        focusOnly: false,
+        queue: [],
+        queueIndex: -1
+    }, { replaceTopIfSameKind: true });
+
+    window._isJumpingToBnu = true;
+    try {
+        if (typeof setActiveMonth === 'function') {
+            setActiveMonth(mk, true);
+        } else if (typeof appState !== 'undefined') {
+            appState.activeMonth = mk;
+        }
+        const spjSec = document.getElementById('mod-spj');
+        if (!spjSec || spjSec.classList.contains('hidden')) {
+            switchMainModule('spj', { preserveFocus: true });
+        }
+        switchSpjTab('referensi');
+    } finally {
+        window._isJumpingToBnu = false;
+    }
+
+    renderSpjReturnBanner();
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    const mLbl = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(mk) : mk;
+    toast(`Membuka Referensi BKU bulan ${mLbl}.`, 'info');
+}
+
+function stepImportReferensiMonth(delta) {
+    const ctx = getTopSpjNavFrame();
+    if (!ctx || ctx.kind !== 'import_to_referensi') return;
+    const breakdown = typeof getBku12MonthsBreakdown === 'function' ? getBku12MonthsBreakdown() : [];
+    if (!breakdown.length) return;
+    const curMk = appState.activeMonth || ctx.bulanKey || 'all';
+    const curIdx = breakdown.findIndex(m => m.monthKey === curMk);
+    const nextIdx = curIdx < 0 ? 0 : (curIdx + delta);
+    if (nextIdx < 0 || nextIdx >= breakdown.length) return;
+    const nextMk = breakdown[nextIdx].monthKey;
+    ctx.bulanKey = nextMk;
+    window._lastVisitedImportMonth = nextMk;
+    window._isJumpingToBnu = true;
+    try {
+        if (typeof setActiveMonth === 'function') setActiveMonth(nextMk, true);
+    } finally {
+        window._isJumpingToBnu = false;
+    }
+    renderSpjReturnBanner();
+}
+
+function syncImportReferensiBannerMonth(monthKey) {
+    const ctx = getTopSpjNavFrame();
+    if (!ctx || ctx.kind !== 'import_to_referensi') return;
+    ctx.bulanKey = monthKey || 'all';
+    renderSpjReturnBanner();
+}
+
+function renderSpjReturnBanner() {
+    const el = document.getElementById('spj-return-banner');
+    if (!el) return;
+    const ctx = getTopSpjNavFrame();
+    if (!ctx || !ctx.active) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+    }
+
+    const breadcrumbHtml = _buildNavBreadcrumbHtml();
+
+    // MODE A: Datang dari klik kartu bulan Smart Import BKU -> Referensi BKU
+    if (ctx.kind === 'import_to_referensi') {
+        const curMk = (typeof appState !== 'undefined' && appState?.activeMonth) ? appState.activeMonth : (ctx.bulanKey || 'all');
+        const monthLbl = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(curMk) : curMk;
+        const breakdown = typeof getBku12MonthsBreakdown === 'function' ? getBku12MonthsBreakdown() : [];
+        const curIdx = breakdown.findIndex(m => m.monthKey === curMk);
+        const curInfo = curIdx >= 0 ? breakdown[curIdx] : null;
+        const prevMonthInfo = curIdx > 0 ? breakdown[curIdx - 1] : null;
+        const nextMonthInfo = (curIdx >= 0 && curIdx < breakdown.length - 1) ? breakdown[curIdx + 1] : null;
+        let statusPill = '';
+        if (curInfo) {
+            if (curInfo.status === 'done') {
+                statusPill = `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10.5px] shrink-0">${curInfo.bnuCount} BNU &bull; ${curInfo.belanjaCount} rincian</span>`;
+            } else if (curInfo.status === 'nihil') {
+                statusPill = `<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold text-[10.5px] shrink-0">Bulan Nihil Belanja</span>`;
+            } else {
+                statusPill = `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10.5px] shrink-0">Belum Dikerjakan</span>`;
+            }
+        }
+        el.classList.remove('hidden');
+        el.innerHTML = `
+            <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <button type="button" onclick="returnFromBnuJump()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition shrink-0">
+                        <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                        <span>Kembali ke ${esc(ctx.originLabel || 'Smart Import BKU')}</span>
+                    </button>
+                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold shrink-0"><i class="fa-regular fa-calendar mr-1 text-[10px]"></i>${esc(monthLbl)}</span>
+                        ${statusPill}
+                        <span class="hidden md:inline text-[11px] text-slate-600 font-medium">Menampilkan rincian Referensi BKU bulan terpilih</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    ${prevMonthInfo ? `
+                        <button type="button" onclick="stepImportReferensiMonth(-1)" title="Pindah ke bulan ${esc(prevMonthInfo.namaBulan)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                            <span>${esc(prevMonthInfo.shortBulan)}</span>
+                        </button>` : ''}
+                    ${nextMonthInfo ? `
+                        <button type="button" onclick="stepImportReferensiMonth(1)" title="Pindah ke bulan ${esc(nextMonthInfo.namaBulan)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
+                            <span>${esc(nextMonthInfo.shortBulan)}</span>
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </button>` : ''}
+                    <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+            </div>`;
+        return;
+    }
+
+    // MODE B: Datang dari SK Honor -> Lengkapi di Profil & Pegawai
+    if (ctx.kind === 'sk_to_profil') {
+        el.classList.remove('hidden');
+        el.innerHTML = `
+            <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <button type="button" onclick="returnFromBnuJump()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition shrink-0">
+                        <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                        <span>Kembali ke ${esc(ctx.originLabel || 'SK Honor (1 Tahun)')}</span>
+                    </button>
+                    <span class="text-[11px] text-slate-700 font-medium">Lengkapi <strong>Status</strong>, <strong>Tugas / Mengajar Kelas</strong>, <strong>TTL</strong>, <strong>Pendidikan</strong> &amp; <strong>Alamat</strong>${ctx.uraian ? ` untuk <strong>${esc(ctx.uraian)}</strong>` : ''}, lalu klik Kembali.</span>
+                </div>
+                <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>`;
+        return;
+    }
+
+    // MODE C: Lompatan BNU (Referensi BKU / Audit BNU / Konsumsi -> PBJ)
+    const backLabel = ctx.originLabel
+        ? `Kembali ke ${ctx.originLabel}`
+        : (ctx.source === 'audit' ? 'Kembali ke Audit BNU' : (ctx.source === 'konsumsi' ? 'Kembali ke Konsumsi & Rapat' : 'Kembali ke Referensi BKU'));
+    const queue = Array.isArray(ctx.queue) ? ctx.queue : [];
+    const idx = typeof ctx.queueIndex === 'number' ? ctx.queueIndex : -1;
+    const hasPrev = idx > 0;
+    const hasNext = idx >= 0 && idx < queue.length - 1;
+    const posBadge = (idx >= 0 && queue.length > 1)
+        ? `<span class="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-[10.5px] font-bold text-[#0d5da6] tabular-nums shrink-0">${idx + 1} / ${queue.length} BNU</span>`
+        : '';
+    const catLbl = SPJ_JUMP_CAT_LABEL[ctx.kategori] || String(ctx.kategori || 'SPJ').toUpperCase();
+    const monthLbl = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(ctx.bulanKey || 'all') : (ctx.bulanKey || '');
+    const canFocus = Boolean(ctx.noBukti && ctx.noBukti !== '-' && ctx.kategori !== 'pajak');
+    let konsumsiPbjBtnHtml = '';
+    if (ctx.kategori === 'konsumsi' && ctx.noBukti && ctx.noBukti !== '-') {
+        const bnuUp = String(ctx.noBukti).trim().toUpperCase();
+        const kDraft = (appState.drafts || []).find(d => d.kategori === 'konsumsi' && getDraftMonthKey(d) === ctx.bulanKey && String(d.noBukti || '').trim().toUpperCase() === bnuUp);
+        const kMtg = (appState.meetings || []).find(m => getMeetingMonthKey(m) === ctx.bulanKey && String(m.nomorBnu || '').trim().toUpperCase() === bnuUp);
+        const isKonsNon = kDraft?.jalurPengadaan === 'non_siplah' || kMtg?.jalurPengadaan === 'non_siplah';
+        konsumsiPbjBtnHtml = `<button type="button" onclick="openKonsumsiPbjDoc('${esc(ctx.bulanKey || 'all')}', '${esc(bnuUp)}')" class="px-2.5 py-1.5 rounded-lg ${isKonsNon ? 'bg-violet-700 hover:bg-violet-800 text-white' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'} font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition" title="${isKonsNon ? 'Buka 7 Sheet PBJ Lengkap (Non-SIPLah)' : 'Buka Workplan (SIPLah)'} untuk ${esc(bnuUp)}"><i class="fa-solid ${isKonsNon ? 'fa-folder-open' : 'fa-file-invoice-dollar'} text-[10px]"></i><span>${isKonsNon ? 'Buka 7 Sheet (Non-SIPLah)' : 'Buka Workplan (SIPLah)'}</span></button>`;
+    }
+    const focusBtnHtml = canFocus
+        ? (ctx.focusOnly
+            ? `<button type="button" onclick="toggleActiveBnuFocus()" title="Sedang menampilkan khusus ${esc(ctx.noBukti)}. Klik untuk melihat seluruh BNU di bulan ini." class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold cursor-pointer inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-layer-group text-[10px]"></i><span class="hidden md:inline">Tampilkan Semua</span></button>`
+            : `<button type="button" onclick="toggleActiveBnuFocus()" title="Saring kembali agar hanya menampilkan ${esc(ctx.noBukti)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 border border-blue-300 text-[#0d5da6] font-bold cursor-pointer inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-crosshairs text-[10px]"></i><span class="hidden md:inline">Fokus ${esc(ctx.noBukti)}</span></button>`)
+        : '';
+
+    el.classList.remove('hidden');
+    el.innerHTML = `
+        <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <button type="button" onclick="returnFromBnuJump()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition shrink-0">
+                    <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                    <span>${esc(backLabel)}</span>
+                </button>
+                ${breadcrumbHtml}
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-mono text-[11px] font-bold shrink-0">${esc(ctx.noBukti || 'PAJAK')}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-blue-100 text-[#0b4f90] font-bold text-[10.5px] shrink-0">${esc(catLbl)}</span>
+                    ${monthLbl ? `<span class="hidden sm:inline text-[11px] font-semibold text-slate-500 shrink-0">&bull; ${esc(monthLbl)}</span>` : ''}
+                    ${ctx.uraian ? `<span class="hidden md:inline text-[11px] text-slate-700 font-medium truncate max-w-sm" title="${esc(ctx.uraian)}">&mdash; ${esc(ctx.uraian)}</span>` : ''}
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                ${konsumsiPbjBtnHtml}
+                ${focusBtnHtml}
+                ${posBadge}
+                ${queue.length > 1 ? `
+                    <button type="button" onclick="stepBnuJumpQueue(-1)" ${hasPrev ? '' : 'disabled'} title="Kerjakan BNU Sebelumnya" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        <span class="hidden sm:inline">BNU Seb.</span>
+                    </button>
+                    <button type="button" onclick="stepBnuJumpQueue(1)" ${hasNext ? '' : 'disabled'} title="Lanjut ke BNU Berikutnya" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
+                        <span class="hidden sm:inline">BNU Berik.</span>
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </button>
+                ` : ''}
+                <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali & tampilkan semua data" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+        </div>`;
+}
+
+function dismissSpjReturnBanner() {
+    const prevKat = getTopSpjNavFrame()?.kategori || '';
+    clearSpjNavStack();
+    renderSpjReturnBanner();
+    refreshActiveModuleAfterFocusChange(prevKat);
+}
+
+function _isRouteMatching(mod, sub, expectedMod, expectedSub) {
+    if (mod !== expectedMod) return false;
+    if (expectedSub && sub && sub !== expectedSub) return false;
+    if (expectedSub && !sub) return false;
+    return true;
+}
+
+function syncSpjReturnBannerVisibility(currentMod, currentSub = '') {
+    if (window._isJumpingToBnu) return;
+    const stack = Array.isArray(window._spjNavStack) ? window._spjNavStack : [];
+    if (stack.length === 0) {
+        const el = document.getElementById('spj-return-banner');
+        if (el) el.classList.add('hidden');
+        return;
+    }
+
+    const top = stack[stack.length - 1];
+    // 1. Masih berada di layar tujuan frame paling atas -> tampilkan banner
+    if (_isRouteMatching(currentMod, currentSub, top.targetMod, top.targetSub)) {
+        renderSpjReturnBanner();
+        return;
+    }
+
+    // 2. Pengguna berpindah manual kembali ke salah satu layar asal di dalam riwayat stack -> pangkas frame di atasnya
+    for (let i = stack.length - 1; i >= 0; i--) {
+        const f = stack[i];
+        if (_isRouteMatching(currentMod, currentSub, f.originMod, f.originSub)) {
+            stack.splice(i);
+            _syncReturnContextFromStack();
+            if (stack.length > 0 && _isRouteMatching(currentMod, currentSub, stack[stack.length - 1].targetMod, stack[stack.length - 1].targetSub)) {
+                renderSpjReturnBanner();
+            } else {
+                const el = document.getElementById('spj-return-banner');
+                if (el) el.classList.add('hidden');
+            }
+            return;
+        }
+    }
+
+    // 3. Pengguna berpindah manual ke modul lain yang tidak terkait lewat sidebar/pencarian -> bersihkan stack agar tombol kembali tidak salah arah
+    clearSpjNavStack();
+    const el = document.getElementById('spj-return-banner');
+    if (el) el.classList.add('hidden');
+}
+
+function returnFromBnuJump() {
+    const stack = Array.isArray(window._spjNavStack) ? window._spjNavStack : [];
+    if (stack.length === 0) {
+        if (typeof openSpjSubmenu === 'function') openSpjSubmenu('referensi');
+        return;
+    }
+
+    const frame = stack.pop();
+    _syncReturnContextFromStack();
+
+    window._isJumpingToBnu = true;
+    try {
+        // Kembali ke Smart Import BKU dari Referensi BKU
+        if (frame.kind === 'import_to_referensi' || frame.source === 'import') {
+            const restoreMonth = frame.prevMonth || 'all';
+            const visitedMk = frame.bulanKey || window._lastVisitedImportMonth || '';
+            if (typeof setActiveMonth === 'function') {
+                setActiveMonth(restoreMonth, true);
+            } else if (typeof appState !== 'undefined') {
+                appState.activeMonth = restoreMonth;
+            }
+            if (typeof openSpjSubmenu === 'function') openSpjSubmenu('import');
+            else { switchMainModule('spj', { preserveFocus: true }); switchSpjTab('import'); }
+            if (typeof renderDraftsTable === 'function') renderDraftsTable();
+
+            setTimeout(() => {
+                const panel = document.getElementById('bku-12months-panel');
+                if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (visitedMk) {
+                    const card = document.querySelector(`#bku-12months-grid button[data-import-month="${CSS.escape(visitedMk)}"]`);
+                    if (card) {
+                        card.classList.add('ring-2', 'ring-[#0d5da6]', 'ring-offset-1');
+                        setTimeout(() => card.classList.remove('ring-2', 'ring-[#0d5da6]', 'ring-offset-1'), 2200);
+                    }
+                }
+            }, 120);
+            return;
+        }
+
+        // Kembali ke SK Honor (1 Tahun) dari Profil & Pegawai
+        if (frame.kind === 'sk_to_profil') {
+            if (typeof appState !== 'undefined') appState.activeHonorMode = 'guru';
+            switchMainModule('honor', { preserveFocus: true });
+            if (typeof switchHonorSheet === 'function') switchHonorSheet('sk_honor');
+            if (typeof renderHonorSkSheet === 'function') renderHonorSkSheet();
+            return;
+        }
+
+        // Kembali ke Konsumsi & Rapat dari Workplan / 7 Sheet PBJ Konsumsi
+        if (frame.kind === 'konsumsi_to_pbj' || frame.source === 'konsumsi') {
+            const targetMonth = frame.prevMonth || frame.bulanKey || 'all';
+            if (typeof appState !== 'undefined') {
+                appState.activeMonth = targetMonth;
+                if (typeof renderAllMonthBars === 'function') renderAllMonthBars();
+                if (typeof syncHeaderMonthPillUI === 'function') syncHeaderMonthPillUI();
+            }
+            switchMainModule('konsumsi', { preserveFocus: true });
+            if (frame.originMeetingId && typeof selectMeetingById === 'function') {
+                selectMeetingById(frame.originMeetingId);
+            }
+            return;
+        }
+
+        // Kembali ke Audit BNU atau Referensi BKU
+        const targetKey = `${frame.bulanKey || ''}::${String(frame.noBukti || '').trim().toUpperCase()}`;
+        const prevMonth = frame.prevMonth || 'all';
+        const prevSearch = frame.prevSearch || '';
+        const prevLedgerTab = frame.prevLedgerTab || 'belanja';
+        const src = frame.source || 'referensi';
+
+        if (typeof appState !== 'undefined') {
+            appState.activeMonth = prevMonth;
+            if (typeof renderAllMonthBars === 'function') renderAllMonthBars();
+            if (typeof syncHeaderMonthPillUI === 'function') syncHeaderMonthPillUI();
+        }
+
+        if (src === 'audit') {
+            switchMainModule('pendukung', { preserveFocus: true });
+            if (typeof switchPendukungSheet === 'function') switchPendukungSheet('audit');
+            setTimeout(() => {
+                const row = document.querySelector(`#audit-bnu-tbody tr[data-bnu-row-key="${CSS.escape(targetKey)}"]`);
+                if (row) {
+                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    row.classList.add('bg-emerald-50');
+                    setTimeout(() => row.classList.remove('bg-emerald-50'), 2200);
+                }
+            }, 120);
+        } else {
+            if (typeof setBkuLedgerTab === 'function' && typeof bkuActiveLedgerTab !== 'undefined' && bkuActiveLedgerTab !== prevLedgerTab) {
+                setBkuLedgerTab(prevLedgerTab);
+            }
+            const searchEl = document.getElementById('draft-search-input');
+            if (searchEl && searchEl.value !== prevSearch) searchEl.value = prevSearch;
+            if (typeof openSpjSubmenu === 'function') openSpjSubmenu('referensi');
+            else { switchMainModule('spj', { preserveFocus: true }); switchSpjTab('referensi'); }
+            if (typeof renderDraftsTable === 'function') renderDraftsTable();
+
+            setTimeout(() => {
+                const row = document.querySelector(`#draft-arkas-tbody tr[data-bnu-row-key="${CSS.escape(targetKey)}"]`);
+                if (row) {
+                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    row.classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-50');
+                    setTimeout(() => row.classList.remove('ring-2', 'ring-emerald-400', 'bg-emerald-50'), 2400);
+                }
+            }, 140);
+        }
+    } finally {
+        window._isJumpingToBnu = false;
+        renderSpjReturnBanner();
+    }
+}
+
+function stepBnuJumpQueue(delta) {
+    const ctx = getTopSpjNavFrame();
+    if (!ctx || !Array.isArray(ctx.queue) || ctx.queue.length === 0) return;
+    const nextIdx = (typeof ctx.queueIndex === 'number' ? ctx.queueIndex : 0) + delta;
+    if (nextIdx < 0 || nextIdx >= ctx.queue.length) return;
+    const item = ctx.queue[nextIdx];
+    if (!item) return;
+    jumpToBnuModuleItem(item.bulanKey, item.noBukti, item.kategori, {
+        source: ctx.source,
+        originMod: ctx.originMod,
+        originSub: ctx.originSub,
+        originLabel: ctx.originLabel,
+        prevMonth: ctx.prevMonth,
+        prevSearch: ctx.prevSearch,
+        prevLedgerTab: ctx.prevLedgerTab,
+        uraian: item.uraian || '',
+        queue: ctx.queue,
+        queueIndex: nextIdx,
+        replaceTop: true
+    });
+}
+
+function jumpToBnuModuleItem(bulanKey, noBukti, kategori, originOpts = null) {
+    const bnu = String(noBukti || '').trim().toUpperCase();
+    const prevMonthBeforeJump = (originOpts && originOpts.prevMonth !== undefined)
+        ? originOpts.prevMonth
+        : (appState.activeMonth || 'all');
+    const prevSearchBeforeJump = (originOpts && originOpts.prevSearch !== undefined)
+        ? originOpts.prevSearch
+        : (document.getElementById('draft-search-input')?.value || '');
+    const prevLedgerTabBeforeJump = (originOpts && originOpts.prevLedgerTab !== undefined)
+        ? originOpts.prevLedgerTab
+        : (typeof bkuActiveLedgerTab !== 'undefined' ? bkuActiveLedgerTab : 'belanja');
+
+    if (bnu && bulanKey) {
+        window._spjVisitedBnuKeys.add(`${bulanKey}::${bnu}`);
+    }
+
+    const src = originOpts?.source || 'audit';
+    const originMod = originOpts?.originMod || (src === 'audit' ? 'pendukung' : 'spj');
+    const originSub = originOpts?.originSub !== undefined ? originOpts.originSub : (src === 'audit' ? 'audit' : 'referensi');
+    const originLabel = originOpts?.originLabel || (src === 'audit' ? 'Audit BNU' : 'Referensi BKU');
+    const targetRoute = _resolveTargetModSubForKategori(kategori || 'spj');
+    const queue = Array.isArray(originOpts?.queue) ? originOpts.queue : [];
+    let qIdx = typeof originOpts?.queueIndex === 'number' ? originOpts.queueIndex : -1;
+    if (qIdx < 0 && queue.length > 0) {
+        qIdx = queue.findIndex(q => q.bulanKey === bulanKey && String(q.noBukti || '').trim().toUpperCase() === bnu && q.kategori === kategori);
+        if (qIdx < 0) qIdx = queue.findIndex(q => q.bulanKey === bulanKey && String(q.noBukti || '').trim().toUpperCase() === bnu);
+    }
+
+    pushSpjNavFrame({
+        kind: 'bnu_jump',
+        focusOnly: Boolean(bnu && kategori !== 'pajak'),
+        source: src,
+        originMod,
+        originSub,
+        originLabel,
+        targetMod: targetRoute.mod,
+        targetSub: targetRoute.sub,
+        prevMonth: prevMonthBeforeJump,
+        prevSearch: prevSearchBeforeJump,
+        prevLedgerTab: prevLedgerTabBeforeJump,
+        bulanKey: bulanKey || 'all',
+        noBukti: bnu || (kategori === 'pajak' ? 'PAJAK' : '-'),
+        kategori: kategori || 'spj',
+        uraian: originOpts?.uraian || '',
+        queue,
+        queueIndex: qIdx
+    }, { replaceTopIfSameKind: Boolean(originOpts?.replaceTop) });
+
+    if (bulanKey && bulanKey !== 'all') {
+        appState.activeMonth = bulanKey;
+        if (typeof renderAllMonthBars === 'function') renderAllMonthBars();
+        if (typeof syncHeaderMonthPillUI === 'function') syncHeaderMonthPillUI();
+    }
+
+    let foundTarget = true;
+    const jumpNavOpts = { preserveFocus: true };
+    window._isJumpingToBnu = true;
+    try {
+        if (kategori === 'pajak') {
+            switchMainModule('pendukung', jumpNavOpts);
+            if (typeof switchPendukungSheet === 'function') switchPendukungSheet('pajak');
+        } else if (kategori === 'spj' || kategori === 'non_siplah') {
+            const tx = (appState.transactions || []).find(t => getTxMonthKey(t) === bulanKey && String(t.noBukti || '').trim().toUpperCase() === bnu)
+                || (appState.transactions || []).find(t => String(t.noBukti || '').trim().toUpperCase() === bnu);
+            if (tx) {
+                const txIdx = (appState.transactions || []).findIndex(t => t.id === tx.id);
+                if (txIdx >= 0) appState.activeTxIndex = txIdx;
+            }
+            switchMainModule('spj', jumpNavOpts);
+            switchSpjTab('transaksi');
+            if (tx && typeof selectTransactionById === 'function') {
+                selectTransactionById(tx.id);
+            } else {
+                foundTarget = false;
+            }
+        } else if (kategori === 'konsumsi') {
+            const mtg = (appState.meetings || []).find(m => (m.bulanKey || getMonthKeyFromIso(m.tanggal)) === bulanKey && String(m.nomorBnu || '').trim().toUpperCase() === bnu)
+                || (appState.meetings || []).find(m => String(m.nomorBnu || '').trim().toUpperCase() === bnu);
+            if (mtg) {
+                const mIdx = (appState.meetings || []).findIndex(m => m.id === mtg.id);
+                if (mIdx >= 0) appState.activeMeetingIndex = mIdx;
+            }
+            switchMainModule('konsumsi', jumpNavOpts);
+            if (mtg && typeof selectMeetingById === 'function') {
+                selectMeetingById(mtg.id);
+            } else {
+                foundTarget = false;
+            }
+        } else if (kategori === 'honor' || kategori === 'tukang' || kategori === 'ekskul' || kategori === 'kuota') {
+            const modeKey = kategori === 'honor' ? 'guru' : kategori;
+            appState.activeHonorMode = modeKey;
+            const cfgM = typeof getPayModeConfig === 'function' ? getPayModeConfig(modeKey) : null;
+            let matchedPer = null;
+            if (cfgM) {
+                const pool = appState[cfgM.periodKey] || [];
+                matchedPer = pool.find(p => getHonorPeriodMonthKey(p) === bulanKey && periodHasBnuToken(p.nomorBnu, bnu))
+                    || pool.find(p => getHonorPeriodMonthKey(p) === bulanKey)
+                    || pool.find(p => periodHasBnuToken(p.nomorBnu, bnu));
+                if (matchedPer) {
+                    const idx = pool.findIndex(p => p.id === matchedPer.id);
+                    if (idx >= 0) appState[cfgM.activeIdxKey] = idx;
+                } else {
+                    foundTarget = false;
+                }
+            }
+            switchMainModule('honor', jumpNavOpts);
+            if (matchedPer && typeof selectPeriodByIdByMode === 'function') {
+                selectPeriodByIdByMode(modeKey, matchedPer.id);
+            }
+        } else if (kategori === 'transpor') {
+            const tr = (appState.transporItems || []).find(t => (t.bulanKey || getMonthKeyFromIso(t.tanggal)) === bulanKey && String(t.nomorBnu || '').trim().toUpperCase() === bnu)
+                || (appState.transporItems || []).find(t => String(t.nomorBnu || '').trim().toUpperCase() === bnu);
+            if (tr) {
+                const trIdx = (appState.transporItems || []).findIndex(t => t.id === tr.id);
+                if (trIdx >= 0) appState.activeTransporIndex = trIdx;
+            }
+            switchMainModule('transpor', jumpNavOpts);
+            if (tr && typeof selectTransporById === 'function') {
+                selectTransporById(tr.id);
+            } else {
+                foundTarget = false;
+            }
+        } else if (kategori === 'pemeliharaan') {
+            const pkg = (appState.maintenancePackages || []).find(p => {
+                const pBnu = typeof getMaintPkgNoBnu === 'function' ? getMaintPkgNoBnu(p) : (p.noBukti || p.noBnu || '');
+                return String(pBnu || '').toUpperCase().includes(bnu) || String(p.noBnu || '').toUpperCase().includes(bnu);
+            }) || (appState.maintenancePackages || []).find(p => String(p.tglMulai || '').slice(0, 7) === bulanKey);
+            if (pkg) {
+                const pIdx = (appState.maintenancePackages || []).findIndex(p => p.id === pkg.id);
+                if (pIdx >= 0) appState.activeMaintPkgIndex = pIdx;
+            }
+            switchMainModule('pemeliharaan', jumpNavOpts);
+            if (pkg && typeof selectMaintPkgById === 'function') {
+                selectMaintPkgById(pkg.id);
+            } else {
+                foundTarget = false;
+            }
+        }
+    } finally {
+        window._isJumpingToBnu = false;
+    }
+
+    renderSpjReturnBanner();
+    if (foundTarget) {
+        toast(`Membuka ${bnu || 'Pajak'} pada modul ${SPJ_JUMP_CAT_LABEL[kategori] || kategori}.`, 'info');
+    } else {
+        toast(`${bnu || 'Baris ini'} belum terdistribusi ke modul ${SPJ_JUMP_CAT_LABEL[kategori] || kategori}. Klik "Kirim ke Semua Modul" di Smart Import BKU terlebih dahulu.`, 'info');
+    }
+}
+
+function openSpjFromAuditBnu(index) {
+    const q = Array.isArray(window._lastAuditBnuQueue) ? window._lastAuditBnuQueue : [];
+    const item = q[index];
+    if (!item) return;
+    jumpToBnuModuleItem(item.bulanKey, item.noBukti, item.kategori, {
+        source: 'audit',
+        uraian: item.uraian || '',
+        queue: q,
+        queueIndex: index
+    });
+}
+
+function openSpjFromReferensiBku(bulanKey, noBukti, kategori) {
+    const bnuUp = String(noBukti || '').trim().toUpperCase();
+    const q = Array.isArray(window._lastReferensiBkuQueue) ? window._lastReferensiBkuQueue : [];
+    let qIdx = q.findIndex(it => it.bulanKey === bulanKey && it.noBukti === bnuUp && it.kategori === kategori);
+    if (qIdx < 0) qIdx = q.findIndex(it => it.bulanKey === bulanKey && it.noBukti === bnuUp);
+    const matched = qIdx >= 0 ? q[qIdx] : null;
+    jumpToBnuModuleItem(bulanKey, bnuUp, kategori, {
+        source: 'referensi',
+        uraian: matched?.uraian || '',
+        queue: q,
+        queueIndex: qIdx
+    });
 }
 
 function renderAuditKelengkapanBnuView() {
@@ -441,6 +1185,13 @@ function renderAuditKelengkapanBnuView() {
         return;
     }
 
+    window._lastAuditBnuQueue = filtered.map(it => ({
+        bulanKey: it.bulanKey,
+        noBukti: it.noBukti,
+        kategori: it.kategori,
+        uraian: it.uraian
+    }));
+
     tbody.innerHTML = filtered.map((it, idx) => {
         const taxHtml = !it.hasTax
             ? '<span class="text-[11px] text-slate-400">Non-Pajak</span>'
@@ -455,11 +1206,13 @@ function renderAuditKelengkapanBnuView() {
                 : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-extrabold text-[10px]"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(it.statusLabel)}</span>`);
 
         const photoNote = !it.hasPhoto ? `<div class="text-[10px] text-sky-700 mt-0.5"><i class="fa-regular fa-image mr-0.5"></i>Belum foto</div>` : '';
+        const rowKey = `${it.bulanKey}::${String(it.noBukti || '').trim().toUpperCase()}`;
+        const wasVisited = window._spjVisitedBnuKeys && window._spjVisitedBnuKeys.has(rowKey);
 
         return `
-        <tr class="hover:bg-slate-50 transition">
+        <tr data-bnu-row-key="${esc(rowKey)}" class="hover:bg-slate-50 transition">
             <td class="py-2 px-2.5 text-center font-mono text-slate-400">${idx + 1}</td>
-            <td class="py-2 px-2.5 text-center font-mono font-extrabold text-slate-900">${esc(it.noBukti)}</td>
+            <td class="py-2 px-2.5 text-center font-mono font-extrabold text-slate-900">${esc(it.noBukti)}${wasVisited ? ' <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Sudah dibuka pada sesi ini"></i>' : ''}</td>
             <td class="py-2 px-2.5 text-center whitespace-nowrap text-slate-600">${esc(fmtTanggalDash(it.tanggal))}</td>
             <td class="py-2 px-3">
                 <div class="font-semibold text-slate-900 leading-snug">${esc(it.uraian)}</div>
@@ -470,7 +1223,7 @@ function renderAuditKelengkapanBnuView() {
             <td class="py-2 px-2.5 text-center">${taxHtml}</td>
             <td class="py-2 px-2.5 text-center">${stBadge}${photoNote}</td>
             <td class="py-2 px-2.5 text-center">
-                <button type="button" onclick="jumpToBnuModuleItem('${esc(it.bulanKey)}', '${esc(it.noBukti)}', '${esc(it.kategori)}')" class="px-2.5 py-1 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                <button type="button" onclick="openSpjFromAuditBnu(${idx})" class="px-2.5 py-1 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
                     <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i><span>Buka SPJ</span>
                 </button>
             </td>

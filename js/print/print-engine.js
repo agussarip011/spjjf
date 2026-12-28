@@ -198,7 +198,7 @@ const ARKAS_12_SUBPROGRAM_COLS = [
 
 function switchPendukungSheet(sheetName) {
     ensurePajakState();
-    const valid = ['pajak', 'realisasi', 'buku', 'audit'];
+    const valid = ['pajak', 'realisasi', 'buku', 'audit', 'komponen'];
     const s = valid.includes(sheetName) ? sheetName : 'pajak';
     appState.pajakConfig.activeSheet = s;
     valid.forEach(k => {
@@ -209,7 +209,9 @@ function switchPendukungSheet(sheetName) {
     if (s === 'realisasi') renderRealisasiBosView();
     else if (s === 'buku' && typeof renderBukuPembantuView === 'function') renderBukuPembantuView();
     else if (s === 'audit' && typeof renderAuditKelengkapanBnuView === 'function') renderAuditKelengkapanBnuView();
+    else if (s === 'komponen' && typeof renderRkas12View === 'function') renderRkas12View();
     else renderPendukungPajakView();
+    if (typeof syncSpjReturnBannerVisibility === 'function') syncSpjReturnBannerVisibility('pendukung', s);
 }
 
 function syncCurrentPendukungFromBku() {
@@ -225,8 +227,11 @@ function syncCurrentPendukungFromBku() {
         if (typeof syncPajakRekapToTransactions === 'function') syncPajakRekapToTransactions();
         renderAuditKelengkapanBnuView();
         toast('Audit Kelengkapan BNU lintas 7 modul berhasil diperbarui!', 'success');
+    } else if (s === 'komponen' && typeof renderRkas12View === 'function') {
+        renderRkas12View();
+        toast('Daya Serap 12 Komponen Juknis BOSP disinkronkan dengan data BKU!', 'success');
     } else {
-        autoSyncPajakFromBku(false, true);
+        autoSyncPajakFromBku(false, false);
     }
 }
 
@@ -236,6 +241,7 @@ function printCurrentPendukungSheet() {
     if (s === 'realisasi') printRealisasiBosDoc();
     else if (s === 'buku' && typeof printBukuPembantuDoc === 'function') printBukuPembantuDoc();
     else if (s === 'audit' && typeof printAuditKelengkapanBnuDoc === 'function') printAuditKelengkapanBnuDoc();
+    else if (s === 'komponen' && typeof printRkas12Doc === 'function') printRkas12Doc();
     else printRekapPajakDoc();
 }
 
@@ -245,6 +251,7 @@ function exportCurrentPendukungToExcel() {
     if (s === 'realisasi') exportRealisasiBosToExcel();
     else if (s === 'buku' && typeof exportBukuPembantuToExcel === 'function') exportBukuPembantuToExcel();
     else if (s === 'audit' && typeof exportAuditKelengkapanBnuToExcel === 'function') exportAuditKelengkapanBnuToExcel();
+    else if (s === 'komponen' && typeof exportRkas12ToExcel === 'function') exportRkas12ToExcel();
     else exportRekapPajakToExcel();
 }
 

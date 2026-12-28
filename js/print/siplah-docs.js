@@ -3,6 +3,7 @@
 
 const SIPLAH_KATEGORI_LIST = [
     'Pengadaan Barang/Jasa di Sekolah melalui SIPLah',
+    'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)',
     'Pengadaan Buku Teks Siswa melalui SIPLah',
     'Pengadaan Buku Teks Pendamping melalui SIPLah',
     'Pengadaan Buku Non Teks melalui SIPLah',
@@ -116,7 +117,9 @@ function getSiplahTxMeta(tx) {
     const dtPes = parseIsoDateLocal(tglPesanan);
     const bulanLabel = dtPes ? `${NAMA_BULAN[dtPes.getMonth()]} ${dtPes.getFullYear()}` : (sc.tahun || '2026');
     const kotaTtd = (sc.kota || sc.alamatSurat || sc.kecamatan || '').replace(/^Kab\.\s*/i, '').trim() || 'Bandung Barat';
-    const kategoriSiplah = String(tx?.kategoriSiplah || '').trim() || SIPLAH_KATEGORI_LIST[0];
+    const isNonSiplah = tx?.jalurPengadaan === 'non_siplah';
+    const defaultKat = isNonSiplah ? 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)' : SIPLAH_KATEGORI_LIST[0];
+    const kategoriSiplah = String(tx?.kategoriSiplah || '').trim() || defaultKat;
     const spesifikasi = String(tx?.spesifikasiSiplah || '').trim() || String(tx?.uraian || '-').trim();
     const noPesanan = tx?.noPesanan || '-';
     const noPemeriksaan = tx?.noPemeriksaan || tx?.noShp || (tx?.noBast ? tx.noBast.replace(/BAST/i, 'SHP') : '-');
@@ -746,6 +749,8 @@ async function exportSiplahWorkbookExcel() {
     wsWp.addRow(['', '', ks.nama]); wsWp.addRow(['', '', fmtNip(ks.nip)]);
     wsWp.columns = [{ width: 6 }, { width: 32 }, { width: 52 }];
 
+    const isNonSiplah = activeTx?.jalurPengadaan === 'non_siplah';
+    if (isNonSiplah) {
     // 3. Sheet: Pembandingan
     const wsPb = wb.addWorksheet('Pembandingan');
     wsPb.mergeCells('A1:C1'); wsPb.getCell('A1').value = 'DOKUMEN HASIL PEMBANDINGAN'; wsPb.getCell('A1').font = { bold: true, size: 13 }; wsPb.getCell('A1').alignment = { horizontal: 'center' };
@@ -843,6 +848,7 @@ async function exportSiplahWorkbookExcel() {
         r.eachCell((c, cn) => { c.border = thinBorder; c.alignment = { horizontal: cn === 2 ? 'left' : 'center' }; });
     });
     wsBa.columns = [{ width: 6 }, { width: 34 }, { width: 15 }, { width: 22 }, { width: 22 }];
+    }
 
     const buf = await wb.xlsx.writeBuffer();
     const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -851,10 +857,14 @@ async function exportSiplahWorkbookExcel() {
     const bnuSlug = String(activeTx.noBukti || 'SIPLah').replace(/[^a-zA-Z0-9]+/g, '_');
     const scSlug = String(sc.sekolah || 'Sekolah').replace(/[^a-zA-Z0-9]+/g, '_');
     a.href = url;
-    a.download = `Data_Pendukung_SIPLah_${bnuSlug}_${scSlug}.xlsx`;
+    a.download = isNonSiplah
+        ? `Data_Pendukung_NonSIPLah_${bnuSlug}_${scSlug}.xlsx`
+        : `Workplan_SIPLah_${bnuSlug}_${scSlug}.xlsx`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast('File Excel Data Pendukung SIPLah (7 sheet lengkap) berhasil diunduh!', 'success');
+    toast(isNonSiplah
+        ? 'File Excel Non-SIPLah (7 sheet lengkap) berhasil diunduh!'
+        : 'File Excel SIPLah (data + Workplan) berhasil diunduh!', 'success');
 }

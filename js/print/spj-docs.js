@@ -519,16 +519,22 @@ function openPrintSelectModal(docType) {
     const filteredTxs = getFilteredTransactions();
     const tbody = document.getElementById('print-select-tbody');
     tbody.innerHTML = filteredTxs.length === 0
-        ? '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada transaksi SIPLah pada bulan yang dipilih.</td></tr>'
-        : filteredTxs.map(tx => `
+        ? '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada transaksi SIPLah / Non-SIPLah pada bulan yang dipilih.</td></tr>'
+        : filteredTxs.map(tx => {
+            const isNon = tx.jalurPengadaan === 'non_siplah';
+            const jBadge = isNon
+                ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[9px] font-bold">Non-SIPLah</span>'
+                : '<span class="ml-1 px-1.5 py-0.5 rounded bg-blue-100 text-[#0d5da6] text-[9px] font-bold">SIPLah</span>';
+            return `
             <tr class="hover:bg-blue-50/40">
                 <td class="py-2 px-2 text-center"><input type="checkbox" checked class="print-tx-cb w-4 h-4 accent-blue-600 cursor-pointer" value="${esc(tx.id)}"></td>
-                <td class="py-2 px-2 font-bold">${esc(tx.noBukti)}</td>
+                <td class="py-2 px-2 font-bold whitespace-nowrap">${esc(tx.noBukti)}${jBadge}</td>
                 <td class="py-2 px-2 text-center">${esc(tx.tanggal)}</td>
                 <td class="py-2 px-2">${esc(getVendor(tx.vendorId).nama)}</td>
                 <td class="py-2 px-2">${esc(tx.uraian)}</td>
                 <td class="py-2 px-2 text-right font-bold">${fmtRp(calcTxTotals(tx).bruto)}</td>
-            </tr>`).join('');
+            </tr>`;
+        }).join('');
     modal.classList.remove('hidden');
 }
 
@@ -540,12 +546,16 @@ function openSpjPreviewFromSelected() {
     let html = '';
     selected.forEach(tx => {
         if (activePrintDocType === 'paket_siplah' || activePrintDocType === 'paket_lengkap') {
-            html += buildSiplahWorkplanDoc(tx) +
-                buildSiplahPembandinganDoc(tx) +
-                buildSiplahNegosiasiDoc(tx) +
-                buildSiplahSuratPesananDoc(tx) +
-                buildSiplahPemeriksaanDoc(tx) +
-                buildSiplahBastDoc(tx);
+            if (tx.jalurPengadaan === 'non_siplah') {
+                html += buildSiplahWorkplanDoc(tx) +
+                    buildSiplahPembandinganDoc(tx) +
+                    buildSiplahNegosiasiDoc(tx) +
+                    buildSiplahSuratPesananDoc(tx) +
+                    buildSiplahPemeriksaanDoc(tx) +
+                    buildSiplahBastDoc(tx);
+            } else {
+                html += buildSiplahWorkplanDoc(tx);
+            }
         } else {
             const map = {
                 workplan: buildSiplahWorkplanDoc,

@@ -39,16 +39,138 @@ function nextTransaction() {
     selectTransactionById(filtered[(relIdx + 1) % filtered.length].id);
 }
 
+function isTxNonSiplah(tx) {
+    return Boolean(tx && tx.jalurPengadaan === 'non_siplah');
+}
+
+function applySpjJalurVisibility(tx) {
+    const isNon = isTxNonSiplah(tx);
+    const nonOnlyTabs = ['pembandingan', 'negosiasi', 'sp', 'pemeriksaan', 'bast'];
+    nonOnlyTabs.forEach(t => {
+        document.getElementById('spj-sheet-tab-' + t)?.classList.toggle('hidden', !isNon);
+    });
+    document.getElementById('du-card-pembandingan')?.classList.toggle('hidden', !isNon);
+    document.getElementById('du-block-negosiasi-notes')?.classList.toggle('hidden', !isNon);
+    document.querySelectorAll('#du-form-container .du-nonsiplah-only').forEach(el => {
+        el.classList.toggle('hidden', !isNon);
+    });
+
+    const guideHint = document.getElementById('du-jalur-guide-hint');
+    if (guideHint) {
+        guideHint.textContent = isNon
+            ? 'Mode Non-SIPLah: seluruh 7 sheet (Pembandingan, Negosiasi, SP, Pemeriksaan & BAST) aktif.'
+            : 'Mode SIPLah: cukup lengkapi Workplan & Penyedia (kolom Non-SIPLah disembunyikan agar ringkas).';
+        guideHint.className = isNon
+            ? 'text-[11px] font-semibold text-violet-700'
+            : 'text-[11px] font-semibold text-[#0d5da6]';
+    }
+    const blok3Title = document.getElementById('du-blok3-title');
+    if (blok3Title) blok3Title.textContent = isNon ? 'Tanggal, Waktu Serah & Nomor Surat' : 'Tanggal & Waktu Serah (Workplan)';
+    const itemsTitle = document.getElementById('du-card-items-title');
+    if (itemsTitle) itemsTitle.textContent = isNon ? 'Rincian Barang, Negosiasi & Pemeriksaan' : 'Rincian Barang & Harga (Workplan)';
+
+    const btnSip = document.getElementById('btn-tx-jalur-siplah');
+    const btnNon = document.getElementById('btn-tx-jalur-nonsiplah');
+    if (btnSip && btnNon) {
+        btnSip.className = !isNon
+            ? 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition bg-[#0d5da6] text-white shadow-2xs'
+            : 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition text-slate-600 hover:text-slate-900';
+        btnNon.className = isNon
+            ? 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition bg-violet-700 text-white shadow-2xs'
+            : 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition text-slate-600 hover:text-slate-900';
+    }
+    const titleEl = document.getElementById('spj-ribbon-mode-title');
+    if (titleEl) titleEl.textContent = isNon ? 'Data Pendukung Non-SIPLah (7 Sheet)' : 'Data Pendukung SIPLah (Workplan)';
+    const pktLbl = document.getElementById('lbl-spj-print-paket');
+    if (pktLbl) pktLbl.textContent = isNon ? 'Cetak Paket (6 Dok)' : 'Cetak Workplan';
+    const xlsLbl = document.getElementById('lbl-spj-export-excel');
+    if (xlsLbl) xlsLbl.textContent = isNon ? 'Excel (7 Sheet)' : 'Excel (Workplan)';
+
+    if (!isNon && nonOnlyTabs.includes(appState.activeSpjSheet)) {
+        appState.activeSpjSheet = 'workplan';
+        ['utama', 'workplan', ...nonOnlyTabs].forEach(s => {
+            document.getElementById('spj-sheet-' + s)?.classList.toggle('hidden', s !== 'workplan');
+            document.getElementById('spj-sheet-tab-' + s)?.classList.toggle('active', s === 'workplan');
+        });
+    }
+}
+
+function setActiveTxJalurPengadaan(jalur, txIdOverride = null) {
+    const tx = txIdOverride
+        ? (appState.transactions || []).find(t => t.id === txIdOverride)
+        : getActiveTransaction();
+    if (!tx) return;
+    const nextJalur = jalur === 'non_siplah' ? 'non_siplah' : 'siplah';
+    tx.jalurPengadaan = nextJalur;
+    if (nextJalur === 'non_siplah' && (!tx.kategoriSiplah || /melalui\s+SIPLah/i.test(tx.kategoriSiplah))) {
+        tx.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)';
+    } else if (nextJalur === 'siplah' && tx.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
+        tx.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
+    }
+
+    // Sinkronkan dua arah ke drafts, bkuLedger & meetings pada No. Bukti & bulan yang sama (per-BNU override)
+    const bnuUp = String(tx.noBukti || '').trim().toUpperCase();
+    const mk = getTxMonthKey(tx);
+    const nextKat = nextJalur === 'non_siplah' ? 'non_siplah' : 'spj';
+    if (bnuUp) {
+        (appState.drafts || []).forEach(d => {
+            if (getDraftMonthKey(d) === mk && String(d.noBukti || '').trim().toUpperCase() === bnuUp) {
+                if (d.kategori === 'spj' || d.kategori === 'non_siplah') {
+                    d.kategori = nextKat;
+                    d.jalurPengadaan = nextJalur;
+                    d.jalurManualOverride = true;
+                } else if (d.kategori === 'konsumsi') {
+                    d.jalurPengadaan = nextJalur;
+                    d.jalurManualOverride = true;
+                }
+            }
+        });
+        (appState.bkuLedger || []).forEach(r => {
+            if (r.rowType === 'belanja' && (r.bulanKey || getMonthKeyFromIso(r.tanggal)) === mk && String(r.noBukti || '').trim().toUpperCase() === bnuUp) {
+                if (r.kategori === 'spj' || r.kategori === 'non_siplah') {
+                    r.kategori = nextKat;
+                    r.jalurPengadaan = nextJalur;
+                    r.jalurManualOverride = true;
+                } else if (r.kategori === 'konsumsi') {
+                    r.jalurPengadaan = nextJalur;
+                    r.jalurManualOverride = true;
+                }
+            }
+        });
+        (appState.meetings || []).forEach(m => {
+            if ((m.bulanKey || getMonthKeyFromIso(m.tanggal || m.tanggalLunas)) === mk && String(m.nomorBnu || '').trim().toUpperCase() === bnuUp) {
+                m.jalurPengadaan = nextJalur;
+                m.jalurManualOverride = true;
+            }
+        });
+    }
+
+    saveState();
+    applySpjJalurVisibility(getActiveTransaction());
+    renderTransactionsTable();
+    renderActiveTxToMainSheet();
+    renderSpjActivePrintSheets();
+    if (typeof renderDraftsTable === 'function') renderDraftsTable();
+    toast(nextJalur === 'non_siplah'
+        ? `${tx.noBukti || 'Transaksi'} diubah ke Non-SIPLah — seluruh 7 sheet aktif!`
+        : `${tx.noBukti || 'Transaksi'} diubah ke SIPLah — hanya data & Workplan yang dipakai.`, 'info');
+}
+
 function switchSpjSheet(sheetName) {
-    const valid = ['utama', 'workplan', 'pembandingan', 'negosiasi', 'sp', 'pemeriksaan', 'bast'];
-    if (!valid.includes(sheetName)) sheetName = 'utama';
+    const tx = getActiveTransaction();
+    const isNon = isTxNonSiplah(tx);
+    const valid = isNon
+        ? ['utama', 'workplan', 'pembandingan', 'negosiasi', 'sp', 'pemeriksaan', 'bast']
+        : ['utama', 'workplan'];
+    if (!valid.includes(sheetName)) sheetName = isNon ? 'utama' : 'workplan';
     appState.activeSpjSheet = sheetName;
     saveState();
 
-    valid.forEach(s => {
+    ['utama', 'workplan', 'pembandingan', 'negosiasi', 'sp', 'pemeriksaan', 'bast'].forEach(s => {
         document.getElementById('spj-sheet-' + s)?.classList.toggle('hidden', s !== sheetName);
         document.getElementById('spj-sheet-tab-' + s)?.classList.toggle('active', s === sheetName);
     });
+    applySpjJalurVisibility(tx);
     if (sheetName !== 'utama') renderSpjActivePrintSheets();
 }
 
@@ -82,19 +204,21 @@ function updateSpjHeaderAndFormula() {
 
 function renderTransactionsTable() {
     const q = (document.getElementById('tx-search-input')?.value || '').toLowerCase();
+    const mk = appState.activeMonth || 'all';
+    const fullMonthTxs = mk === 'all' ? (appState.transactions || []) : (appState.transactions || []).filter(t => getTxMonthKey(t) === mk);
     const monthTxs = getFilteredTransactions();
     const list = monthTxs.filter(tx => {
         const v = getVendor(tx.vendorId);
         return !q || (tx.uraian || '').toLowerCase().includes(q) || (tx.spesifikasiSiplah || '').toLowerCase().includes(q) || (tx.noBukti || '').toLowerCase().includes(q) || (v.nama || '').toLowerCase().includes(q) || (tx.rekening || '').toLowerCase().includes(q);
     });
     const badgeEl = document.getElementById('badge-tx-count');
-    if (badgeEl) badgeEl.textContent = String(monthTxs.length);
+    if (badgeEl) badgeEl.textContent = String(fullMonthTxs.length);
     updateSpjHeaderAndFormula();
 
     const tbody = document.getElementById('spj-tx-tbody');
     if (!tbody) return;
     if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-slate-400 italic">Belum ada data pengadaan SIPLah pada bulan ini. Klik "+ Transaksi Baru" atau Import BKU ARKAS lalu kirim ke modul ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" class="py-6 text-center text-slate-400 italic">Belum ada data pengadaan SIPLah / Non-SIPLah pada bulan ini. Klik "+ Transaksi Baru" atau Import BKU ARKAS lalu kirim ke modul ini.</td></tr>';
         return;
     }
     const cur = getActiveTransaction();
@@ -103,6 +227,11 @@ function renderTransactionsTable() {
         const v = sm ? sm.v : getVendor(tx.vendorId);
         const total = sm ? sm.totalPembayaran : calcTxTotals(tx).bruto;
         const isSel = Boolean(cur && cur.id === tx.id);
+        const isNon = isTxNonSiplah(tx);
+        const nextJalur = isNon ? 'siplah' : 'non_siplah';
+        const jalurBadge = isNon
+            ? `<button type="button" onclick="event.stopPropagation(); setActiveTxJalurPengadaan('${nextJalur}', '${esc(tx.id)}')" title="Klik untuk ubah ke SIPLah (Workplan)" class="px-2 py-0.5 rounded-full bg-violet-100 hover:bg-violet-200 text-violet-800 border border-violet-200 text-[10px] font-extrabold cursor-pointer whitespace-nowrap">Non-SIPLah</button>`
+            : `<button type="button" onclick="event.stopPropagation(); setActiveTxJalurPengadaan('${nextJalur}', '${esc(tx.id)}')" title="Klik untuk ubah ke Non-SIPLah (7 Sheet)" class="px-2 py-0.5 rounded-full bg-blue-100 hover:bg-blue-200 text-[#0d5da6] border border-blue-200 text-[10px] font-extrabold cursor-pointer whitespace-nowrap">SIPLah</button>`;
         return `
         <tr onclick="selectTransactionById('${esc(tx.id)}')" class="cursor-pointer transition ${isSel ? 'bg-blue-50/90' : 'bg-white hover:bg-slate-50'}">
             <td class="py-1.5 px-2 text-center">
@@ -110,6 +239,7 @@ function renderTransactionsTable() {
             </td>
             <td class="py-1.5 px-2 text-center whitespace-nowrap font-semibold text-slate-600">${esc(sm ? sm.bulanOnly : formatMonthKeyLabel(getTxMonthKey(tx)))}</td>
             <td class="py-1.5 px-2 text-center font-bold text-[#0d5da6] whitespace-nowrap">${esc(tx.noBukti || '-')}</td>
+            <td class="py-1.5 px-2 text-center whitespace-nowrap">${jalurBadge}</td>
             <td class="py-1.5 px-2 text-center whitespace-nowrap">${esc(fmtDateId(tx.tglPesanan || tx.tanggal))}</td>
             <td class="py-1.5 px-2 text-center whitespace-nowrap font-semibold text-slate-700">${esc(sm ? sm.jumlahRingkas : '-')}</td>
             <td class="py-1.5 px-2">${esc(sm ? sm.spesifikasi : tx.uraian)}</td>
@@ -125,9 +255,14 @@ function renderTransactionsTable() {
             </td>
         </tr>`;
     }).join('');
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('spj') : null;
+    if (focus && typeof buildFocusedBnuTableFooterRow === 'function') {
+        tbody.innerHTML += buildFocusedBnuTableFooterRow(11, list.length, fullMonthTxs.length, focus.noBukti, 'transaksi');
+    }
 }
 
 function createBlankQuickTx() {
+    if (typeof clearActiveBnuFocus === 'function') clearActiveBnuFocus(false);
     const actMk = appState.activeMonth && appState.activeMonth !== 'all' ? appState.activeMonth : getMonthKeyFromIso(new Date().toISOString().slice(0, 10));
     const today = /^\d{4}-\d{2}$/.test(actMk) ? `${actMk}-15` : new Date().toISOString().slice(0, 10);
     const yr = today.slice(0, 4);
@@ -303,10 +438,12 @@ function renderActiveTxToMainSheet() {
     if (!tx) {
         emptyEl.classList.remove('hidden');
         contEl.classList.add('hidden');
+        applySpjJalurVisibility(null);
         return;
     }
     emptyEl.classList.add('hidden');
     contEl.classList.remove('hidden');
+    applySpjJalurVisibility(tx);
 
     populateArkasRekeningDatalist();
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
@@ -757,6 +894,7 @@ function updateActiveTxItemSummary() {
 
 function renderSpjActivePrintSheets() {
     const tx = getActiveTransaction();
+    applySpjJalurVisibility(tx);
     const map = {
         'render-spj-workplan-single': typeof buildSiplahWorkplanDoc === 'function' ? buildSiplahWorkplanDoc : null,
         'render-spj-pembandingan-single': typeof buildSiplahPembandinganDoc === 'function' ? buildSiplahPembandinganDoc : null,
@@ -799,16 +937,22 @@ function printActiveTxPaket5() {
 function previewSingleTx(txId, docType = 'paket_siplah') {
     const tx = appState.transactions.find(t => t.id === txId);
     if (!tx) return;
+    const isNon = isTxNonSiplah(tx);
     let html = '';
     let label = '';
     if (docType === 'paket_siplah' || docType === 'paket_lengkap') {
-        html = buildSiplahWorkplanDoc(tx) +
-            buildSiplahPembandinganDoc(tx) +
-            buildSiplahNegosiasiDoc(tx) +
-            buildSiplahSuratPesananDoc(tx) +
-            buildSiplahPemeriksaanDoc(tx) +
-            buildSiplahBastDoc(tx);
-        label = `Paket Lengkap Data Pendukung SIPLah (6 Dokumen) - ${tx.noBukti} (${appState.paperSize} Portrait)`;
+        if (isNon) {
+            html = buildSiplahWorkplanDoc(tx) +
+                buildSiplahPembandinganDoc(tx) +
+                buildSiplahNegosiasiDoc(tx) +
+                buildSiplahSuratPesananDoc(tx) +
+                buildSiplahPemeriksaanDoc(tx) +
+                buildSiplahBastDoc(tx);
+            label = `Paket Lengkap Non-SIPLah (6 Dokumen) - ${tx.noBukti} (${appState.paperSize} Portrait)`;
+        } else {
+            html = buildSiplahWorkplanDoc(tx);
+            label = `Workplan SIPLah (Dokumen Perencanaan) - ${tx.noBukti} (${appState.paperSize} Portrait)`;
+        }
     } else {
         const map = {
             workplan: buildSiplahWorkplanDoc,

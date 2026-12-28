@@ -292,21 +292,41 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
     const impSet = new Set(Array.isArray(importedMonths) ? importedMonths : []);
     const snap = {
         txByKey: {},
+        konsumsiPbjTxs: [],
+        draftJalurByKey: {},
         mtgByExactKey: {},
         mtgByTypeQueue: {},
         trByKey: {},
-        periodsByKey: {}
+        periodsByKey: {},
+        pajakByKey: {},
+        pajakManualItems: []
     };
     if (!impSet.size || typeof appState !== 'object' || !appState) return snap;
 
+    // 0. Pilihan manual jalur SIPLah / Non-SIPLah per BNU (termasuk Konsumsi)
+    (appState.drafts || []).forEach(d => {
+        const mk = typeof getDraftMonthKey === 'function' ? getDraftMonthKey(d) : (d.bulanKey || '');
+        if (!impSet.has(mk) || !d.jalurManualOverride) return;
+        const bnu = String(d.noBukti || '').trim().toUpperCase();
+        if (!bnu) return;
+        snap.draftJalurByKey[`${mk}||${bnu}`] = {
+            jalurPengadaan: d.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'siplah',
+            jalurManualOverride: true,
+            kategori: d.kategori
+        };
+    });
+
     const defaultVendorId = appState.vendors?.[0]?.id || '';
 
-    // 1. Transaksi SPJ Barang/Jasa/Modal
+    // 1. Transaksi SPJ Barang/Jasa/Modal (termasuk PBJ Konsumsi)
     (appState.transactions || []).forEach(tx => {
         const mk = typeof getTxMonthKey === 'function' ? getTxMonthKey(tx) : (tx.bulanKey || '');
         if (!impSet.has(mk)) return;
         const bnu = String(tx.noBukti || '').trim().toUpperCase();
         if (!bnu) return;
+        if (tx.isKonsumsiPbj) {
+            snap.konsumsiPbjTxs.push(_deepClonePlain(tx));
+        }
         const key = `${mk}||${bnu}`;
         const itemsTotal = (tx.items || []).reduce((s, it) => s + Math.round((Number(it.vol) || 0) * (Number(it.harga) || 0)), 0);
         const hasCustomItems = Array.isArray(tx.items) && tx.items.some(it =>
@@ -411,8 +431,11 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
             mataAnggaran: tr.mataAnggaran,
             participants: _deepClonePlain(tr.participants || []),
             participantsTotal: tot,
+            sppdMode: tr.sppdMode || 'single',
+            sppdTrips: Array.isArray(tr.sppdTrips) ? _deepClonePlain(tr.sppdTrips) : [],
             visumStamp: tr.visumStamp || '',
             visumStampSize: tr.visumStampSize,
+            visumStampThickness: tr.visumStampThickness,
             visumStampOffsetX: tr.visumStampOffsetX,
             visumStampOffsetY: tr.visumStampOffsetY,
             visumStampLeft: tr.visumStampLeft,
@@ -437,13 +460,114 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
         });
     });
 
+    // 5. Data Pajak (NTPN, Kode Billing, Tanggal Bayar, Keterangan BOS & Baris Manual BOS Kinerja)
+    (appState.pajakItems || []).forEach(pj => {
+        if (!pj) return;
+        if (pj.isManual) {
+            snap.pajakManualItems.push(_deepClonePlain(pj));
+            return;
+        }
+        const mk = String(pj.bulanKey || '').trim();
+        const bnu = String(pj.noBukti || '').replace(/\s+/g, '').trim().toUpperCase();
+        const jp = String(pj.jenisPajak || 'pph23').trim().toLowerCase();
+        if (!mk || !bnu || bnu === '-') return;
+        const meta = {
+            tanggalBayar: pj.tanggalBayar || '',
+            ntpn: pj.ntpn || '',
+            kodeBilling: pj.kodeBilling || '',
+            keterangan: pj.keterangan || ''
+        };
+        if (!meta.ntpn && !meta.kodeBilling && !meta.tanggalBayar && !meta.keterangan) return;
+        const mergeInto = (k) => {
+            const cur = snap.pajakByKey[k] || {};
+            snap.pajakByKey[k] = {
+                tanggalBayar: cur.tanggalBayar || meta.tanggalBayar,
+                ntpn: cur.ntpn || meta.ntpn,
+                kodeBilling: cur.kodeBilling || meta.kodeBilling,
+                keterangan: cur.keterangan || meta.keterangan
+            };
+        };
+        mergeInto(`${mk}::${bnu}::${jp}`);
+        mergeInto(`${mk}::${bnu}`);
+    });
+
     return snap;
 }
 
 function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
-    const stats = { txRestored: 0, photosRestored: 0, mtgRestored: 0, trRestored: 0, honorRestored: 0 };
+    const stats = { txRestored: 0, photosRestored: 0, mtgRestored: 0, trRestored: 0, honorRestored: 0, pajakRestored: 0 };
     if (!snap || typeof appState !== 'object' || !appState) return stats;
     const impSet = new Set(Array.isArray(importedMonths) ? importedMonths : []);
+
+    // 0. Pulihkan pilihan manual jalur SIPLah / Non-SIPLah per BNU & transaksi PBJ Konsumsi
+    if (snap.draftJalurByKey && Object.keys(snap.draftJalurByKey).length > 0) {
+        (appState.drafts || []).forEach(d => {
+            const mk = typeof getDraftMonthKey === 'function' ? getDraftMonthKey(d) : (d.bulanKey || '');
+            if (!impSet.has(mk) || d.kategori === 'kuota') return;
+            const bnu = String(d.noBukti || '').trim().toUpperCase();
+            const savedJ = snap.draftJalurByKey[`${mk}||${bnu}`];
+            if (!savedJ) return;
+            if (typeof isLockedCategoryRekening === 'function' && isLockedCategoryRekening(d.rekening, d.kategori)) return;
+            d.jalurPengadaan = savedJ.jalurPengadaan;
+            d.jalurManualOverride = true;
+            if (d.kategori === 'spj' || d.kategori === 'non_siplah') {
+                d.kategori = savedJ.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'spj';
+            }
+        });
+        (appState.bkuLedger || []).forEach(r => {
+            if (r.rowType !== 'belanja' || r.kategori === 'kuota') return;
+            const mk = r.bulanKey || (typeof getMonthKeyFromIso === 'function' ? getMonthKeyFromIso(r.tanggal) : '');
+            if (!impSet.has(mk)) return;
+            const bnu = String(r.noBukti || '').trim().toUpperCase();
+            const savedJ = snap.draftJalurByKey[`${mk}||${bnu}`];
+            if (!savedJ) return;
+            if (typeof isLockedCategoryRekening === 'function' && isLockedCategoryRekening(r.rekening, r.kategori)) return;
+            r.jalurPengadaan = savedJ.jalurPengadaan;
+            r.jalurManualOverride = true;
+            if (r.kategori === 'spj' || r.kategori === 'non_siplah') {
+                r.kategori = savedJ.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'spj';
+            }
+        });
+        (appState.meetings || []).forEach(m => {
+            const mk = typeof getMeetingMonthKey === 'function' ? getMeetingMonthKey(m) : (m.bulanKey || '');
+            if (!impSet.has(mk)) return;
+            const bnu = String(m.nomorBnu || '').trim().toUpperCase();
+            const savedJ = snap.draftJalurByKey[`${mk}||${bnu}`];
+            if (savedJ) {
+                m.jalurPengadaan = savedJ.jalurPengadaan;
+                m.jalurManualOverride = true;
+            }
+        });
+        (appState.transactions || []).forEach(t => {
+            const mk = typeof getTxMonthKey === 'function' ? getTxMonthKey(t) : (t.bulanKey || '');
+            if (!impSet.has(mk)) return;
+            const bnu = String(t.noBukti || '').trim().toUpperCase();
+            const savedJ = snap.draftJalurByKey[`${mk}||${bnu}`];
+            if (savedJ) {
+                t.jalurPengadaan = savedJ.jalurPengadaan;
+                t.kategoriSiplah = savedJ.jalurPengadaan === 'non_siplah'
+                    ? 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)'
+                    : 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
+            }
+        });
+    }
+    if (Array.isArray(snap.konsumsiPbjTxs) && snap.konsumsiPbjTxs.length > 0) {
+        snap.konsumsiPbjTxs.forEach(ktx => {
+            const mk = typeof getTxMonthKey === 'function' ? getTxMonthKey(ktx) : (ktx.bulanKey || '');
+            const bnu = String(ktx.noBukti || '').trim().toUpperCase();
+            const hasKons = (appState.drafts || []).some(d => d.kategori === 'konsumsi' && (typeof getDraftMonthKey === 'function' ? getDraftMonthKey(d) : d.bulanKey) === mk && String(d.noBukti || '').trim().toUpperCase() === bnu);
+            const already = (appState.transactions || []).some(t => (typeof getTxMonthKey === 'function' ? getTxMonthKey(t) : t.bulanKey) === mk && String(t.noBukti || '').trim().toUpperCase() === bnu);
+            if (hasKons && !already) {
+                const clone = _deepClonePlain(ktx);
+                const kDraft = (appState.drafts || []).find(d => d.kategori === 'konsumsi' && (typeof getDraftMonthKey === 'function' ? getDraftMonthKey(d) : d.bulanKey) === mk && String(d.noBukti || '').trim().toUpperCase() === bnu);
+                if (kDraft && kDraft.jalurPengadaan) {
+                    clone.jalurPengadaan = kDraft.jalurPengadaan;
+                }
+                appState.transactions.push(clone);
+                stats.txRestored++;
+            }
+        });
+    }
 
     // 1. Pulihkan editan manual & foto SPJ Barang/Jasa
     (appState.transactions || []).forEach(tx => {
@@ -563,15 +687,21 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
         if (saved.participantsTotal > 0 && saved.participantsTotal === newTot && saved.participants.length > 0) {
             tr.participants = _deepClonePlain(saved.participants);
         }
+        if (Array.isArray(saved.sppdTrips) && saved.sppdTrips.length > 0) {
+            tr.sppdTrips = _deepClonePlain(saved.sppdTrips);
+            tr.sppdMode = (saved.sppdMode === 'multi' || tr.sppdTrips.length > 1) ? 'multi' : 'single';
+            stats.photosRestored += tr.sppdTrips.filter(st => st && st.visumStamp).length;
+        }
         if (saved.visumStamp) {
             tr.visumStamp = saved.visumStamp;
             tr.visumStampSize = saved.visumStampSize;
+            tr.visumStampThickness = saved.visumStampThickness;
             tr.visumStampOffsetX = saved.visumStampOffsetX;
             tr.visumStampOffsetY = saved.visumStampOffsetY;
             tr.visumStampLeft = saved.visumStampLeft;
             tr.visumStampRight = saved.visumStampRight;
             tr.visumStampBlend = saved.visumStampBlend;
-            stats.photosRestored += 1;
+            if (!Array.isArray(saved.sppdTrips) || saved.sppdTrips.length === 0) stats.photosRestored += 1;
         }
         stats.trRestored++;
     });
@@ -616,6 +746,37 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
             stats.honorRestored++;
         });
     });
+
+    // 5. Pulihkan NTPN, Kode Billing, Tanggal Bayar, Keterangan BOS & Baris Manual Pajak
+    if (snap.pajakByKey && Object.keys(snap.pajakByKey).length > 0) {
+        (appState.pajakItems || []).forEach(pj => {
+            if (!pj || pj.isManual) return;
+            const mk = String(pj.bulanKey || '').trim();
+            const bnu = String(pj.noBukti || '').replace(/\s+/g, '').trim().toUpperCase();
+            const jp = String(pj.jenisPajak || 'pph23').trim().toLowerCase();
+            const saved = snap.pajakByKey[`${mk}::${bnu}::${jp}`] || snap.pajakByKey[`${mk}::${bnu}`];
+            if (!saved) return;
+            let touched = false;
+            if (!pj.ntpn && saved.ntpn) { pj.ntpn = saved.ntpn; touched = true; }
+            if (!pj.kodeBilling && saved.kodeBilling) { pj.kodeBilling = saved.kodeBilling; touched = true; }
+            if (!pj.tanggalBayar && saved.tanggalBayar) { pj.tanggalBayar = saved.tanggalBayar; touched = true; }
+            if (saved.keterangan && (!pj.keterangan || pj.keterangan === 'BOS Reguler')) { pj.keterangan = saved.keterangan; }
+            if (touched) stats.pajakRestored++;
+        });
+    }
+    if (Array.isArray(snap.pajakManualItems) && snap.pajakManualItems.length > 0) {
+        const existingIds = new Set((appState.pajakItems || []).map(x => x.id));
+        snap.pajakManualItems.forEach(mi => {
+            if (mi && !existingIds.has(mi.id)) {
+                appState.pajakItems.push(_deepClonePlain(mi));
+                existingIds.add(mi.id);
+                stats.pajakRestored++;
+            }
+        });
+    }
+    if (stats.pajakRestored > 0 && typeof syncPajakRekapToTransactions === 'function') {
+        syncPajakRekapToTransactions();
+    }
 
     if (typeof syncActivePeriodRecipientsToState === 'function') syncActivePeriodRecipientsToState();
     if (typeof syncActiveTukangPeriodRecipientsToState === 'function') syncActiveTukangPeriodRecipientsToState();

@@ -14,7 +14,8 @@ function cleanCombinedKonsumsiAgenda(agendaText) {
     if (!raw) return 'Kegiatan Rapat Sekolah';
     const cleaned = raw
         .replace(/^konsumsi\s*\(\s*(makan|makanan|snack|kudapan)\s*\)\s*/i, '')
-        .replace(/^beban\s+makanan\s+dan\s+minuman\s+jamuan\s+tamu\s*-\s*jamuan\s+(makan|snack)\s+box\s*/i, 'Jamuan Tamu Kegiatan Sekolah')
+        .replace(/^beban\s+makanan\s+dan\s+minuman\s+rapat\s*-\s*jamuan\s+(makan|snack)\s+box\s*/i, 'Jamuan Tamu Rapat Sekolah ')
+        .replace(/^beban\s+makanan\s+dan\s+minuman\s+jamuan\s+tamu\s*-\s*jamuan\s+(makan|snack)\s+box\s*/i, 'Jamuan Tamu Kegiatan Sekolah ')
         .trim();
     return cleaned ? (cleaned[0].toUpperCase() + cleaned.slice(1)) : raw;
 }
@@ -22,7 +23,7 @@ function cleanCombinedKonsumsiAgenda(agendaText) {
 function formatKonsumsiCompSummary(meta) {
     if (!meta) return '';
     if (meta.participantMode === 'tukang') return `${meta.tukangCount} Pekerja / Tukang Pemeliharaan`;
-    if (meta.participantMode === 'tamu_only') return `${meta.tamuCount} Tamu Dinas (${meta.ketTamu})`;
+    if (meta.participantMode === 'tamu_only') return `${meta.tamuCount} Tamu (${meta.ketTamu})`;
     return `${meta.guruCount} Guru/PTK${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu (${meta.ketTamu})` : ' Internal'}`;
 }
 

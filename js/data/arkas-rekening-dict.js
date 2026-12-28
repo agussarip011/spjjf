@@ -30,8 +30,8 @@ const ARKAS_REKENING_DICT = {
     '5.1.02.01.01.0037': 'Belanja Obat-Obat-Obatan',
     '5.1.02.01.01.0043': 'Belanja Natura dan Pakan-Natura',
     '5.1.02.01.01.0045': 'Belanja Natura dan Pakan-Natura dan Pakan Lainnya',
-    '5.1.02.01.01.0052': 'Belanja Makanan dan Minuman Rapat',
-    '5.1.02.01.01.0053': 'Belanja Makanan dan Minuman Jamuan Tamu',
+    '5.1.02.01.01.0052': 'Belanja Makanan dan Minuman Rapat / Konsumsi Tamu',
+    '5.1.02.01.01.0053': 'Belanja Makanan dan Minuman Jamuan Tamu / Konsumsi Tamu',
     '5.1.02.01.01.0055': 'Belanja Makanan dan Minuman pada Fasilitas Pelayanan Urusan Pendidikan',
     '5.1.02.01.01.0064': 'Belanja Pakaian Dinas Lapangan (PDL)',
     '5.1.02.01.01.0066': 'Belanja Pakaian Dinas Upacara (PDU)',
@@ -323,6 +323,231 @@ function getJenisForKategori(cat, rekening = '') {
     return 'Belanja Barang';
 }
 
+// ==================== KATEGORI PASTI TERKUNCI & MESIN DETEKSI UNIVERSAL 4-LAPIS (SIPLAH VS TF LANGSUNG) ====================
+const DIRECT_TF_NON_SIPLAH_REKENING = new Set([
+    '5.1.02.02.12.0001', // Belanja Kursus Singkat/Pelatihan (Pendaftaran Workshop)
+    '5.1.02.02.01.0037', // Pendaftaran Lomba / Jasa Juri Perlombaan
+    '5.1.02.02.01.0059', // Tagihan Telepon
+    '5.1.02.02.01.0060', // Tagihan Air / PDAM
+    '5.1.02.02.01.0061', // Tagihan Listrik (PLN)
+    '5.1.02.02.01.0062', // Langganan Jurnal / Surat Kabar / Majalah
+    '5.1.02.02.01.0063', // Internet / WiFi / Bandwidth Berlangganan (baris non-kuota)
+    '5.1.02.02.01.0064', // Paket / Pengiriman
+    '5.1.02.02.01.0065', // Penambahan Daya Listrik
+    '5.1.02.02.01.0066', // Registrasi / Keanggotaan
+    '5.1.02.02.01.0067'  // Pembayaran Bea & Perizinan
+]);
+
+function isLockedCategoryRekening(rekening, kategori = '') {
+    const rek = String(rekening || '').replace(/\s+/g, '').trim();
+    const kat = String(kategori || '').trim();
+    if (kat === 'honor' && (!rek || rek === '5.1.02.02.01.0013')) return true;
+    if (rek === '5.1.02.02.01.0013') return true;
+    if (kat === 'tukang' && (!rek || rek === '5.1.02.02.01.0016')) return true;
+    if (rek === '5.1.02.02.01.0016') return true;
+    if (kat === 'ekskul' && (!rek || rek === '5.1.02.02.01.0029')) return true;
+    if (rek === '5.1.02.02.01.0029' && kat === 'ekskul') return true;
+    if (kat === 'transpor' && (!rek || rek.startsWith('5.1.02.04.'))) return true;
+    if (rek.startsWith('5.1.02.04.')) return true;
+    return false;
+}
+
+function getLockedCategoryMeta(rekening, kategori = '') {
+    const rek = String(rekening || '').replace(/\s+/g, '').trim();
+    const kat = String(kategori || '').trim();
+    if (kat === 'honor' || rek === '5.1.02.02.01.0013') {
+        return {
+            key: 'honor',
+            label: 'Honor Guru/Tendik',
+            badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+            icon: 'fa-money-check-dollar',
+            tooltip: `Kategori pasti dari kode rekening ${rek || '5.1.02.02.01.0013'} (Honorarium Guru & Tendik)`
+        };
+    }
+    if (kat === 'tukang' || rek === '5.1.02.02.01.0016') {
+        return {
+            key: 'tukang',
+            label: 'Upah Tukang',
+            badgeCls: 'bg-orange-50 text-orange-800 border-orange-200',
+            icon: 'fa-hammer',
+            tooltip: `Kategori pasti dari kode rekening ${rek || '5.1.02.02.01.0016'} (Upah Kerja Tukang / Pemeliharaan)`
+        };
+    }
+    if (kat === 'ekskul' || rek === '5.1.02.02.01.0029') {
+        return {
+            key: 'ekskul',
+            label: 'Honor Ekskul',
+            badgeCls: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+            icon: 'fa-medal',
+            tooltip: `Kategori pasti dari kode rekening ${rek || '5.1.02.02.01.0029'} (Honor Pembina Ekstrakurikuler)`
+        };
+    }
+    return {
+        key: 'transpor',
+        label: 'Transpor & SPPD',
+        badgeCls: 'bg-teal-50 text-teal-800 border-teal-200',
+        icon: 'fa-route',
+        tooltip: `Kategori pasti dari kode rekening ${rek || '5.1.02.04.*'} (Perjalanan Dinas / Transpor)`
+    };
+}
+
+function isKonsumsiRekeningOrCat(rekening, kategori = '') {
+    const rek = String(rekening || '').replace(/\s+/g, '').trim();
+    return kategori === 'konsumsi' || /^5\.1\.02\.01\.01\.005[2-8]$/.test(rek);
+}
+
+function buildBkuPajakBnuSet(bkuLedger = [], pajakItems = []) {
+    const set = new Set();
+    const normKey = (mk, nb) => {
+        const b = String(nb || '').replace(/\s+/g, '').trim().toUpperCase();
+        const m = String(mk || '').trim().slice(0, 7);
+        if (!b || b === '-' || !m) return '';
+        return `${m}::${b}`;
+    };
+    (Array.isArray(pajakItems) ? pajakItems : []).forEach(p => {
+        if (!p || !(Number(p.nominalPajak) > 0)) return;
+        const k = normKey(p.bulanKey || String(p.tanggal || '').slice(0, 7), p.noBukti);
+        if (k) set.add(k);
+    });
+    (Array.isArray(bkuLedger) ? bkuLedger : []).forEach(r => {
+        if (!r) return;
+        const ur = String(r.uraian || '');
+        if (/pajak\s+bunga/i.test(ur)) return;
+        const isPajakRow = r.rowType === 'pajak' || /^(setor|terima|pungut|potong)\s+(pph|ppn|pajak\b)/i.test(ur.trim());
+        if (!isPajakRow) return;
+        const k = normKey(r.bulanKey || String(r.tanggal || '').slice(0, 7), r.noBukti);
+        if (k) set.add(k);
+    });
+    return set;
+}
+
+function detectSiplahChannelForBnu(itemsInput, pajakBnuSetOrLedger = null, pajakItems = [], schoolSiplahPrefs = null) {
+    const arr = Array.isArray(itemsInput) ? itemsInput.filter(Boolean) : (itemsInput ? [itemsInput] : []);
+    const relevant = arr.filter(it => it.kategori !== 'kuota');
+    const list = relevant.length > 0 ? relevant : arr;
+    if (list.length === 0) {
+        return { jalur: 'siplah', source: 'default_siplah', reason: 'Default pengadaan SIPLah' };
+    }
+
+    // Lapisan 1: Pilihan manual per-BNU oleh bendahara
+    const manualItem = list.find(it => it.jalurManualOverride === true && (it.jalurPengadaan === 'siplah' || it.jalurPengadaan === 'non_siplah'));
+    if (manualItem) {
+        return {
+            jalur: manualItem.jalurPengadaan,
+            source: 'manual',
+            reason: manualItem.jalurPengadaan === 'non_siplah'
+                ? 'Dipilih manual sebagai Non-SIPLah (7 Sheet) oleh bendahara'
+                : 'Dipilih manual sebagai SIPLah (Workplan) oleh bendahara'
+        };
+    }
+
+    // Lapisan 2: Fakta Hukum & Kas BKU Nasional (100% Berlaku untuk Semua Sekolah)
+    const first = list[0];
+    const bnuUp = String(first.noBukti || '').replace(/\s+/g, '').trim().toUpperCase();
+    const mk = String(first.bulanKey || String(first.tanggal || '').slice(0, 7)).trim();
+    if (/^BPU/i.test(bnuUp)) {
+        return {
+            jalur: 'non_siplah',
+            source: 'bpu_tunai',
+            reason: 'Otomatis Non-SIPLah: Transaksi Kas Tunai (BPU) tidak melalui pasar daring SIPLah'
+        };
+    }
+    const pajakSet = pajakBnuSetOrLedger instanceof Set
+        ? pajakBnuSetOrLedger
+        : buildBkuPajakBnuSet(Array.isArray(pajakBnuSetOrLedger) ? pajakBnuSetOrLedger : [], pajakItems);
+    if (bnuUp && mk && pajakSet.has(`${mk}::${bnuUp}`)) {
+        return {
+            jalur: 'non_siplah',
+            source: 'pajak_bku',
+            reason: 'Otomatis Non-SIPLah: Pajak disetor langsung oleh sekolah di BKU (PMK 58/2022)'
+        };
+    }
+
+    // Lapisan 3: Kebiasaan Khusus Sekolah Ini (schoolSiplahPrefs)
+    const prefs = (schoolSiplahPrefs && typeof schoolSiplahPrefs === 'object') ? schoolSiplahPrefs : null;
+    if (prefs) {
+        for (const it of list) {
+            const rek = String(it.rekening || '').replace(/\s+/g, '').trim();
+            if (rek && (prefs[rek] === 'siplah' || prefs[rek] === 'non_siplah')) {
+                return {
+                    jalur: prefs[rek],
+                    source: 'school_pref',
+                    reason: `Kebiasaan sekolah ini untuk kode ${rek}: ${prefs[rek] === 'non_siplah' ? 'Non-SIPLah (TF Langsung)' : 'SIPLah (Workplan)'}`
+                };
+            }
+        }
+    }
+
+    // Lapisan 4: Default Nasional ARKAS & Permendikbudristek 18/2022
+    const directTfItem = list.find(it => DIRECT_TF_NON_SIPLAH_REKENING.has(String(it.rekening || '').replace(/\s+/g, '').trim()));
+    if (directTfItem) {
+        const rek = String(directTfItem.rekening || '').replace(/\s+/g, '').trim();
+        return {
+            jalur: 'non_siplah',
+            source: 'rekening_tf',
+            reason: `Otomatis Non-SIPLah (TF Langsung): Kode ${rek} merupakan utilitas / pendaftaran non-marketplace`
+        };
+    }
+
+    return {
+        jalur: 'siplah',
+        source: 'default_siplah',
+        reason: 'Otomatis SIPLah (Workplan): BNU non-tunai barang/jasa/modal tanpa setor pajak sekolah'
+    };
+}
+
+function applyAutoSiplahDetectionToCollection(drafts = [], bkuLedger = [], pajakItems = [], schoolSiplahPrefs = null, targetMonths = null) {
+    const pajakSet = buildBkuPajakBnuSet(bkuLedger, pajakItems);
+    const monthFilter = Array.isArray(targetMonths) && targetMonths.length > 0 ? new Set(targetMonths) : null;
+    const isInScope = (mk) => !monthFilter || monthFilter.has(mk);
+
+    const bnuGroups = new Map();
+    const addToGroup = (row) => {
+        if (!row) return;
+        const mk = String(row.bulanKey || String(row.tanggal || '').slice(0, 7)).trim();
+        if (!isInScope(mk)) return;
+        const bnu = String(row.noBukti || '').replace(/\s+/g, '').trim().toUpperCase();
+        if (!bnu) return;
+        const gk = `${mk}::${bnu}`;
+        if (!bnuGroups.has(gk)) bnuGroups.set(gk, []);
+        bnuGroups.get(gk).push(row);
+    };
+
+    (Array.isArray(drafts) ? drafts : []).forEach(addToGroup);
+    (Array.isArray(bkuLedger) ? bkuLedger : []).forEach(r => {
+        if (r && r.rowType === 'belanja') addToGroup(r);
+    });
+
+    const detectedByGroup = new Map();
+    bnuGroups.forEach((rows, gk) => {
+        const nonLocked = rows.filter(r => !isLockedCategoryRekening(r.rekening, r.kategori) && r.kategori !== 'kuota');
+        if (nonLocked.length === 0) return;
+        detectedByGroup.set(gk, detectSiplahChannelForBnu(nonLocked, pajakSet, pajakItems, schoolSiplahPrefs));
+    });
+
+    const applyToRow = (row) => {
+        if (!row) return;
+        const mk = String(row.bulanKey || String(row.tanggal || '').slice(0, 7)).trim();
+        if (!isInScope(mk)) return;
+        const bnu = String(row.noBukti || '').replace(/\s+/g, '').trim().toUpperCase();
+        const kat = String(row.kategori || 'spj');
+        if (isLockedCategoryRekening(row.rekening, kat) || kat === 'kuota') return;
+        const det = bnu ? detectedByGroup.get(`${mk}::${bnu}`) : detectSiplahChannelForBnu([row], pajakSet, pajakItems, schoolSiplahPrefs);
+        if (!det) return;
+        row.jalurPengadaan = det.jalur;
+        row.jalurReason = det.reason;
+        if (kat === 'spj' || kat === 'non_siplah') {
+            row.kategori = det.jalur === 'non_siplah' ? 'non_siplah' : 'spj';
+        }
+    };
+
+    (Array.isArray(drafts) ? drafts : []).forEach(applyToRow);
+    (Array.isArray(bkuLedger) ? bkuLedger : []).forEach(r => {
+        if (r && r.rowType === 'belanja') applyToRow(r);
+    });
+    return detectedByGroup;
+}
+
 function matchCustomArkasRule(rekening, uraian, program = '') {
     const rek = String(rekening || '').replace(/\s+/g, '').trim();
     const ur = String(uraian || '').toLowerCase().trim();
@@ -369,6 +594,9 @@ function smartClassifyArkas2027(rekening, uraian, program = '') {
     const hasHonorCue = /\b(honor|honorarium|jasa|insentif|imbalan|pembina|pelatih|instruktur)\b/i.test(u);
 
     // Lapis 2: Sinyal Kode Rekening Eksak & Kata Kunci Kuat
+    if (/^5\.1\.02\.01\.01\.005[23]$/.test(rek) || /\b(jamuan\s+tamu|konsumsi\s+tamu|makan(an)?\s+dan\s+minuman\s+rapat\s*-\s*jamuan|jamuan\s+(makan|snack)\s+box)\b/i.test(u)) {
+        return { kategori: 'konsumsi', jenis: 'Belanja Barang', subKategori: 'konsumsi_tamu', customLabel: 'Konsumsi Tamu', confidence: 'high', source: 'exact' };
+    }
     if (/^5\.1\.02\.01\.01\.005\d$/.test(rek) || /\b(konsumsi|makan|makanan|snack|kudapan|mamin|nasi\s*box|nasi\s*kotak|jamuan|catering|katering)\b/i.test(u)) {
         return { kategori: 'konsumsi', jenis: 'Belanja Barang', confidence: 'high', source: 'exact' };
     }
@@ -678,6 +906,7 @@ function buildWorkspaceSnapshotFromCurrent(yearStr, existingMeta = null) {
         maintenancePackages: JSON.parse(JSON.stringify(appState.maintenancePackages || [])),
         pajakItems: JSON.parse(JSON.stringify(appState.pajakItems || [])),
         pajakConfig: JSON.parse(JSON.stringify(appState.pajakConfig || {})),
+        honorSkConfig: JSON.parse(JSON.stringify(appState.honorSkConfig || {})),
         rkas12: JSON.parse(JSON.stringify(appState.rkas12 || getDefaultRkas12State())),
         rkasRincian: JSON.parse(JSON.stringify(appState.rkasRincian || null))
     };
@@ -702,6 +931,7 @@ function createEmptyFiscalWorkspace(yearStr, customTitle = '', customStatus = 'D
         kuotaPeriods: [],
         transporItems: [],
         maintenancePackages: [],
+        honorSkConfig: typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj(yr) : { activeRecipientKey: '', tanggalIso: `${yr}-01-02`, masaBerlakuSampaiIso: `${yr}-12-31`, nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11.5, showPihakKeduaSig: false, profiles: {} },
         rkas12: {
             ...defRkas,
             tahun: yr,
@@ -753,6 +983,9 @@ function switchFiscalYearWorkspace(targetYear, silent = false) {
     appState.maintenancePackages = JSON.parse(JSON.stringify(ws.maintenancePackages || []));
     appState.pajakItems = JSON.parse(JSON.stringify(ws.pajakItems || []));
     if (ws.pajakConfig) appState.pajakConfig = JSON.parse(JSON.stringify(ws.pajakConfig));
+    appState.honorSkConfig = ws.honorSkConfig && typeof ws.honorSkConfig === 'object'
+        ? JSON.parse(JSON.stringify(ws.honorSkConfig))
+        : (typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj(yr) : { activeRecipientKey: '', tanggalIso: `${yr}-01-02`, masaBerlakuSampaiIso: `${yr}-12-31`, nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11.5, showPihakKeduaSig: false, profiles: {} });
     appState.rkas12 = JSON.parse(JSON.stringify(ws.rkas12 || createEmptyFiscalWorkspace(yr).rkas12));
     appState.rkas12.tahun = yr;
     appState.rkasRincian = ws.rkasRincian && Array.isArray(ws.rkasRincian.items) && (ws.rkasRincian.items.length > 0 || yr !== '2026')
@@ -902,7 +1135,7 @@ function renderArkasFiscalYearCards() {
                 <button type="button" onclick="deleteFiscalYearWorkspace('${esc(yr)}', event)" title="${isDisahkan && yr === '2026' ? 'Arsip 2026 Dikunci (Sudah Disahkan)' : 'Hapus Tahun Anggaran'}" class="w-8 h-8 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 ${isDisahkan && yr === '2026' ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500 hover:text-rose-600 cursor-pointer'} flex items-center justify-center transition">
                     <i class="fa-solid fa-trash-can text-xs"></i>
                 </button>
-                <button type="button" onclick="switchFiscalYearWorkspace('${esc(yr)}', true); switchSpjTab('komponen'); printRkas12Doc();" title="Cetak Daya Serap 12 Komponen TA ${esc(yr)}" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition">
+                <button type="button" onclick="switchFiscalYearWorkspace('${esc(yr)}', true); switchMainModule('pendukung'); switchPendukungSheet('komponen'); printRkas12Doc();" title="Cetak Daya Serap 12 Komponen TA ${esc(yr)}" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition">
                     <i class="fa-solid fa-print text-xs"></i>
                 </button>
             </div>

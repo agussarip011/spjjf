@@ -6,7 +6,7 @@ const MAIN_NAV_META = {
     honor: { label: 'Honor, Tukang, Ekskul & Kuota', icon: 'fa-money-check-dollar', subtitle: 'Honor Guru/Tendik, Upah Tukang, Pembina Ekskul & Pulsa/Kuota Internet' },
     transpor: { label: 'Transpor & SPPD', icon: 'fa-route', subtitle: 'Bukti Transpor, SPT & SPPD Visum Otomatis' },
     pemeliharaan: { label: 'Paket Pemeliharaan', icon: 'fa-screwdriver-wrench', subtitle: 'Rincian per paket: Upah Tukang, Tabel Barjas, Tabel Modal & Lampiran Foto' },
-    pendukung: { label: 'Data Pendukung & Penutupan Kas', icon: 'fa-file-invoice', subtitle: 'Rekap Pajak NTPN, Realisasi 8 Standar, Buku Pembantu, BA Kas & Audit BNU' },
+    pendukung: { label: 'Data Pendukung & Penutupan Kas', icon: 'fa-file-invoice', subtitle: 'Rekap Pajak NTPN, Realisasi 8 Standar, Buku Pembantu, Audit BNU & 12 Komponen BOSP' },
     profil: { label: 'Profil & Pegawai', icon: 'fa-gear', subtitle: 'Identitas Sekolah, Kop 2 Logo, Brankas AES-256 & Master PTK' }
 };
 
@@ -155,7 +155,10 @@ function initSidebarHoverPeek() {
     });
     sidebar?.addEventListener('click', (e) => {
         if (document.body.classList.contains('sidebar-collapsed') && document.body.classList.contains('sidebar-peek')) {
-            if (e.target && e.target.closest && e.target.closest('.sidebar-nav-item')) {
+            if (!e.target || !e.target.closest) return;
+            const clickedParentSpj = e.target.closest('#main-nav-spj');
+            if (clickedParentSpj) return;
+            if (e.target.closest('.sidebar-nav-item') || e.target.closest('.sidebar-subnav-item')) {
                 setTimeout(() => document.body.classList.remove('sidebar-peek'), 160);
             }
         }
@@ -208,11 +211,77 @@ document.addEventListener('click', (e) => {
     }
 });
 
-function _applySwitchMainModuleDOM(mod) {
+const SPJ_SUBMENU_META = {
+    import: { title: 'Smart Import BKU ARKAS', icon: 'fa-cloud-arrow-up', sub: 'Unggah BKU & RKAS tahunan, distribusi otomatis 1-klik & ringkasan kas per bulan' },
+    referensi: { title: 'Referensi BKU', icon: 'fa-table-list', sub: 'Pencarian transaksi, filter Belanja/Pajak, kategori modul & Smart BNU' },
+    transaksi: { title: 'Data Pendukung SIPLah', icon: 'fa-file-shield', sub: 'Workplan, Pembandingan, Negosiasi, Surat Pesanan, Pemeriksaan & BAST (7 Sheet)' },
+    penyedia: { title: 'Data Penyedia / Toko', icon: 'fa-store', sub: 'Kelola daftar penyedia SIPLah (Badan Usaha & Perorangan) untuk transaksi SPJ' },
+    rekonsiliasi: { title: 'Cek Sisa RKAS & Dana Mengendap', icon: 'fa-magnifying-glass-dollar', sub: 'Deteksi kegiatan terlewat (0%) & sisa anggaran RKAS yang belum naik ke BKU' }
+};
+
+let _activeSpjSubTab = 'import';
+
+function setSpjSidebarSubmenuOpen(open) {
+    const sub = document.getElementById('sidebar-spj-submenu');
+    const btn = document.getElementById('main-nav-spj');
+    const caret = document.getElementById('icon-spj-submenu-caret');
+    if (sub) sub.classList.toggle('hidden', !open);
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (caret) caret.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+}
+
+function toggleSpjSidebarMenu(ev = null) {
+    if (ev) ev.stopPropagation();
+    const spjSec = document.getElementById('mod-spj');
+    const sub = document.getElementById('sidebar-spj-submenu');
+    const isSpjVisible = Boolean(spjSec && !spjSec.classList.contains('hidden'));
+    const isSubOpen = Boolean(sub && !sub.classList.contains('hidden'));
+    if (!isSpjVisible) {
+        setSpjSidebarSubmenuOpen(true);
+        switchMainModule('spj');
+        switchSpjTab(_activeSpjSubTab || 'import');
+    } else {
+        setSpjSidebarSubmenuOpen(!isSubOpen);
+    }
+}
+
+function openSpjSubmenu(tab) {
+    if (!window._isJumpingToBnu && typeof clearActiveBnuFocus === 'function') {
+        clearActiveBnuFocus(false);
+    }
+    const validTabs = ['import', 'referensi', 'transaksi', 'penyedia', 'rekonsiliasi'];
+    if (validTabs.includes(tab)) _activeSpjSubTab = tab;
+    setSpjSidebarSubmenuOpen(true);
+    const spjSec = document.getElementById('mod-spj');
+    const isSpjVisible = Boolean(spjSec && !spjSec.classList.contains('hidden'));
+    if (!isSpjVisible) {
+        switchMainModule('spj');
+    }
+    switchSpjTab(tab);
+    if (window.innerWidth < 1024) toggleMainNavMenu(null, false);
+}
+
+function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
+    if (!preserveFocus && !window._isJumpingToBnu && typeof clearActiveBnuFocus === 'function') {
+        clearActiveBnuFocus(false);
+    }
     ['dashboard', 'spj', 'konsumsi', 'honor', 'transpor', 'pemeliharaan', 'pendukung', 'profil'].forEach(m => {
         document.getElementById('mod-' + m)?.classList.toggle('hidden', m !== mod);
-        document.getElementById('main-nav-' + m)?.classList.toggle('active', m === mod);
+        const navBtn = document.getElementById('main-nav-' + m);
+        if (navBtn) {
+            if (m === 'spj') {
+                navBtn.classList.remove('active');
+                navBtn.classList.toggle('spj-parent-active', mod === 'spj');
+            } else {
+                navBtn.classList.toggle('active', m === mod);
+            }
+        }
     });
+    if (mod === 'spj') {
+        setSpjSidebarSubmenuOpen(true);
+    } else {
+        setSpjSidebarSubmenuOpen(false);
+    }
     const meta = MAIN_NAV_META[mod] || MAIN_NAV_META.dashboard;
     const curLbl = document.getElementById('nav-cur-mod-label');
     const curSub = document.getElementById('nav-cur-mod-subtitle');
@@ -220,7 +289,7 @@ function _applySwitchMainModuleDOM(mod) {
     if (curLbl) curLbl.textContent = meta.label;
     if (curSub) curSub.textContent = meta.subtitle || '';
     if (curIcon) curIcon.className = `fa-solid ${meta.icon} text-sm`;
-    if (window.innerWidth < 1024) toggleMainNavMenu(null, false);
+    if (window.innerWidth < 1024 && mod !== 'spj') toggleMainNavMenu(null, false);
     renderAllMonthBars();
     syncHeaderMonthPillUI();
 
@@ -273,33 +342,58 @@ function _applySwitchMainModuleDOM(mod) {
         renderSchoolProfileFields();
         renderEmployeesTable();
     }
+    if (typeof syncSpjReturnBannerVisibility === 'function') {
+        const sub = mod === 'spj' ? (_activeSpjSubTab || 'import') : (mod === 'pendukung' ? (appState.pajakConfig?.activeSheet || 'pajak') : '');
+        syncSpjReturnBannerVisibility(mod, sub);
+    }
 }
 
-function switchMainModule(mod) {
+function switchMainModule(mod, opts = null) {
+    const preserveFocus = Boolean(opts && opts.preserveFocus);
     const targetSec = document.getElementById('mod-' + mod);
     const alreadyActive = targetSec && !targetSec.classList.contains('hidden');
     if (alreadyActive) {
-        _applySwitchMainModuleDOM(mod);
+        _applySwitchMainModuleDOM(mod, preserveFocus);
         return;
     }
-    runWithSpaViewTransition(() => _applySwitchMainModuleDOM(mod), 'nav-cur-mod-label');
+    runWithSpaViewTransition(() => _applySwitchMainModuleDOM(mod, preserveFocus), 'nav-cur-mod-label');
 }
 
 function switchSpjTab(tab) {
+    if (tab === 'komponen') {
+        switchMainModule('pendukung');
+        if (typeof switchPendukungSheet === 'function') switchPendukungSheet('komponen');
+        return;
+    }
+    const validTabs = ['import', 'referensi', 'transaksi', 'penyedia', 'rekonsiliasi'];
+    if (!validTabs.includes(tab)) tab = 'import';
+    _activeSpjSubTab = tab;
     const updateTab = () => {
-        ['import', 'transaksi', 'penyedia', 'komponen', 'rekonsiliasi'].forEach(t => {
+        validTabs.forEach(t => {
             document.getElementById('spj-pane-' + t)?.classList.toggle('hidden', t !== tab);
             document.getElementById('spj-tab-' + t)?.classList.toggle('active', t === tab);
         });
-        if (tab === 'transaksi') {
+        setSpjSidebarSubmenuOpen(true);
+        const sMeta = SPJ_SUBMENU_META[tab] || SPJ_SUBMENU_META.import;
+        const paneTitle = document.getElementById('spj-active-pane-title');
+        const paneSub = document.getElementById('spj-active-pane-sub');
+        const paneIcon = document.getElementById('spj-active-pane-icon');
+        if (paneTitle) paneTitle.textContent = sMeta.title;
+        if (paneSub) paneSub.textContent = sMeta.sub;
+        if (paneIcon) paneIcon.className = `fa-solid ${sMeta.icon}`;
+
+        if (tab === 'import' || tab === 'referensi') {
+            if (typeof renderDraftsTable === 'function') renderDraftsTable();
+        } else if (tab === 'transaksi') {
             populateArkasRekeningDatalist();
             renderTransactionsTable();
             renderActiveTxToMainSheet();
             renderSpjActivePrintSheets();
-        } else if (tab === 'komponen') {
-            if (typeof renderRkas12View === 'function') renderRkas12View();
         } else if (tab === 'rekonsiliasi') {
             if (typeof renderRkasReconcileView === 'function') renderRkasReconcileView();
+        }
+        if (typeof syncSpjReturnBannerVisibility === 'function') {
+            syncSpjReturnBannerVisibility('spj', tab);
         }
     };
     const pane = document.getElementById('spj-pane-' + tab);
@@ -367,6 +461,7 @@ function _buildSmartCommandCatalog(qLower) {
     const actions = [
         { scope: 'action', icon: 'fa-table-columns', color: 'bg-blue-50 text-[#0d5da6]', badge: 'Navigasi', title: 'Buka Dashboard Eksekutif', sub: 'Ringkasan serapan BKU, grafik bulanan & kesiapan SPJ', run: () => switchMainModule('dashboard') },
         { scope: 'action', icon: 'fa-cloud-arrow-up', color: 'bg-blue-50 text-blue-700', badge: 'Aksi Cepat', title: 'Impor & Distribusi BKU ARKAS (1-Klik)', sub: 'Unggah PDF/Excel BKU & sebar otomatis ke seluruh modul', run: () => { switchMainModule('spj'); switchSpjTab('import'); } },
+        { scope: 'action', icon: 'fa-table-list', color: 'bg-sky-50 text-[#0d5da6]', badge: 'Referensi', title: 'Referensi BKU (Daftar Belanja & Pajak)', sub: 'Cari transaksi, ubah kategori BNU & filter Belanja/Pajak BKU', run: () => { switchMainModule('spj'); switchSpjTab('referensi'); } },
         { scope: 'action', icon: 'fa-magnifying-glass-dollar', color: 'bg-amber-50 text-amber-800', badge: 'Audit RKAS', title: 'Cek Sisa Anggaran RKAS & Dana Mengendap di Bank', sub: 'Sisir kegiatan terlewat (0%) & sisa eceran RKAS yang belum naik ke BKU', run: () => { switchMainModule('spj'); switchSpjTab('rekonsiliasi'); } },
         { scope: 'action', icon: 'fa-print', color: 'bg-indigo-50 text-indigo-700', badge: 'SIPLah', title: 'Data Pendukung SIPLah (7 Sheet)', sub: 'Workplan, Pembandingan, Negosiasi, Surat Pesanan, Pemeriksaan & BAST', run: () => { switchMainModule('spj'); switchSpjTab('transaksi'); } },
         { scope: 'action', icon: 'fa-clipboard-check', color: 'bg-emerald-50 text-emerald-700', badge: 'Pre-Audit', title: 'Validator Pre-Audit SPJ (Cek Hari Minggu/Libur, Tanggal & Nomor Surat)', sub: 'Deteksi tanggal jatuh hari libur, urutan SP vs BAST terbalik, nomor ganda & NTPN', run: () => { if (typeof openSpjPreAuditModal === 'function') openSpjPreAuditModal(); } },
@@ -375,7 +470,7 @@ function _buildSmartCommandCatalog(qLower) {
         { scope: 'action', icon: 'fa-book-bookmark', color: 'bg-emerald-50 text-[#107c41]', badge: 'Penutupan Kas', title: 'Buku Pembantu (Bank/Tunai/Pajak) & BA Kas', sub: 'Cetak Berita Acara Pemeriksaan Kas Bulanan otomatis klop', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('buku'); } },
         { scope: 'action', icon: 'fa-percent', color: 'bg-rose-50 text-rose-700', badge: 'Pajak NTPN', title: 'Rekap Setoran Pajak & Sinkronisasi NTPN', sub: 'Kelola Kode Billing & NTPN terhubung ke Model A2', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('pajak'); } },
         { scope: 'action', icon: 'fa-screwdriver-wrench', color: 'bg-amber-50 text-amber-800', badge: '2027+', title: 'Paket Pemeliharaan (Upah + Barjas + Modal)', sub: 'Susun rincian pemeliharaan per paket, impor Excel Barjas & Modal, cetak F4/A4', run: () => switchMainModule('pemeliharaan') },
-        { scope: 'action', icon: 'fa-chart-pie', color: 'bg-amber-50 text-amber-800', badge: 'RKAS BOSP', title: 'Daya Serap 12 Komponen Juknis BOSP', sub: 'Analisis realisasi RKAS Tahunan per komponen belanja', run: () => { switchMainModule('spj'); switchSpjTab('komponen'); } },
+        { scope: 'action', icon: 'fa-chart-pie', color: 'bg-amber-50 text-amber-800', badge: 'RKAS BOSP', title: 'Daya Serap 12 Komponen Juknis BOSP', sub: 'Analisis realisasi RKAS Tahunan per komponen belanja', run: () => { switchMainModule('pendukung'); if (typeof switchPendukungSheet === 'function') switchPendukungSheet('komponen'); } },
         { scope: 'action', icon: 'fa-robot', color: 'bg-teal-50 text-teal-700', badge: 'AI Offline', title: 'Tanya AI Konsultan Operator BOS', sub: 'Bantuan aturan pajak BOSP, audit SPJ & panduan ARKAS', run: () => toggleAiAgentDrawer(true) },
         { scope: 'action', icon: 'fa-download', color: 'bg-slate-100 text-slate-700', badge: 'Cadangan', title: 'Unduh File Backup JSON Lengkap', sub: 'Simpan salinan cadangan eksternal seluruh data sekolah', run: () => exportAllBackupJson() }
     ];

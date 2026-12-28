@@ -128,16 +128,30 @@ function buildTransporKwitansiDoc(tr, extraClass = '') {
     </div>`;
 }
 
-function buildTransporSptDoc(tr, extraClass = '') {
+function _getTripsForPrint(tr) {
+    if (typeof getNormalizedSppdTrips === 'function') return getNormalizedSppdTrips(tr);
+    return Array.isArray(tr?.sppdTrips) && tr.sppdTrips.length > 0 ? tr.sppdTrips : [tr];
+}
+
+function _getTripParticipantsForPrint(tr, trip) {
+    if (typeof getParticipantsForSppdTrip === 'function') return getParticipantsForSppdTrip(tr, trip);
+    return Array.isArray(tr?.participants) ? tr.participants : [];
+}
+
+function buildSingleTransporSptPage(tr, trip, extraClass = '', tripIdx = 0, totalTrips = 1) {
     const sc = appState.school;
     const ks = getKepalaSekolahForPrint();
-    const pts = Array.isArray(tr.participants) && tr.participants.length
-        ? tr.participants
-        : [{ nama: ks.nama, nip: ks.nip, pangkat: '-', jabatan: 'KEPALA SEKOLAH' }];
-    const tglSurat = tr.tanggalSurat || tr.tanggal;
-    const tglMulai = fmtDateId(tr.tanggal);
-    const tglKembali = fmtDateId(tr.tanggalKembali || tr.tanggal);
-    const rentangTgl = (tr.tanggalKembali && tr.tanggalKembali !== tr.tanggal) ? `${tglMulai} s.d. ${tglKembali}` : tglMulai;
+    const rawPts = _getTripParticipantsForPrint(tr, trip);
+    const pts = rawPts.length ? rawPts : [{ nama: ks.nama, nip: ks.nip, pangkat: '-', jabatan: 'KEPALA SEKOLAH' }];
+    const tglBerangkat = trip.tanggal || tr.tanggal;
+    const tglSurat = trip.tanggalSurat || tglBerangkat;
+    const tglPulang = trip.tanggalKembali || tglBerangkat;
+    const tglMulai = fmtDateId(tglBerangkat);
+    const tglKembali = fmtDateId(tglPulang);
+    const rentangTgl = (tglPulang && tglPulang !== tglBerangkat) ? `${tglMulai} s.d. ${tglKembali}` : tglMulai;
+    const tujuan = trip.tempatTujuan ?? tr.tempatTujuan ?? '-';
+    const maksud = trip.maksud ?? tr.maksud ?? '';
+    const nomorSpt = trip.nomorSpt || tr.nomorSpt || '-';
 
     const kepadaRows = pts.map((p, idx) => `
         <tr>
@@ -149,11 +163,16 @@ function buildTransporSptDoc(tr, extraClass = '') {
         <tr><td></td><td style="padding:1px 0 8px 0;">Jabatan</td><td style="padding:1px 0 8px 0;">:</td><td style="padding:1px 0 8px 0;">${esc(p.jabatan || '-')}</td></tr>
     `).join('');
 
-    return `
+    const isPreview = String(extraClass).includes('paper-sheet');
+    const dividerHtml = (isPreview && totalTrips > 1)
+        ? `<div class="no-print max-w-[210mm] mx-auto ${tripIdx > 0 ? 'mt-5' : ''} mb-2 px-3 py-1.5 rounded-lg bg-[#0d5da6] text-white text-xs font-bold flex items-center justify-between"><span><i class="fa-solid fa-file-signature mr-1.5"></i>SPT #${tripIdx + 1} dari ${totalTrips} &mdash; ${esc(tujuan || '(Tujuan belum diisi)')}</span><span class="font-mono text-[11px] opacity-90">${esc(rentangTgl)}</span></div>`
+        : '';
+
+    return `${dividerHtml}
     <div class="doc-page is-portrait ${extraClass}" style="font-size:10pt;">
         ${buildKopHtml()}
         <div class="doc-title" style="letter-spacing:1.5px; text-decoration:underline; margin-bottom:2px;">SURAT PERINTAH TUGAS</div>
-        <div class="doc-subtitle" style="margin-bottom:14px;">NOMOR : ${esc(tr.nomorSpt || '-')}</div>
+        <div class="doc-subtitle" style="margin-bottom:14px;">NOMOR : ${esc(nomorSpt)}</div>
 
         <div class="text-center bold" style="margin-bottom:12px; letter-spacing:1px;">MEMERINTAHKAN :</div>
 
@@ -170,7 +189,7 @@ function buildTransporSptDoc(tr, extraClass = '') {
                 <td style="vertical-align:top; padding:4px 0;" class="bold">II.</td>
                 <td style="vertical-align:top; padding:4px 0;" class="bold">Untuk</td>
                 <td style="vertical-align:top; padding:4px 0;">:</td>
-                <td style="padding:4px 0;" class="bold">${esc(tr.tempatTujuan || '-')} ${tr.maksud ? `<span style="font-weight:normal;">(${esc(tr.maksud)})</span>` : ''}</td>
+                <td style="padding:4px 0;" class="bold">${esc(tujuan || '-')} ${maksud ? `<span style="font-weight:normal;">(${esc(maksud)})</span>` : ''}</td>
             </tr>
             <tr>
                 <td style="vertical-align:top; padding:5px 0;" class="bold">III.</td>
@@ -178,11 +197,11 @@ function buildTransporSptDoc(tr, extraClass = '') {
             </tr>
             <tr>
                 <td style="vertical-align:top; padding:5px 0;" class="bold">IV.</td>
-                <td colspan="3" style="padding:5px 0; text-align:justify;">Kepada para pihak yang terkait dengan pelaksanaan tugas ini diharapkan bantuannya.</td>
+                <td colspan="3" style="padding:5px 0; text-align:left;">Kepada para pihak yang terkait dengan pelaksanaan tugas ini diharapkan bantuannya.</td>
             </tr>
             <tr>
                 <td style="vertical-align:top; padding:5px 0;" class="bold">V.</td>
-                <td colspan="3" style="padding:5px 0; text-align:justify;">Selesai melaksanakan tugas tersebut agar segera melaporkan hasil pelaksanaan tugasnya. Demikian untuk dilaksanakan sebagaimana mestinya.</td>
+                <td colspan="3" style="padding:5px 0; text-align:left;">Selesai melaksanakan tugas tersebut agar segera melaporkan hasil pelaksanaan tugasnya. Demikian untuk dilaksanakan sebagaimana mestinya.</td>
             </tr>
         </table>
 
@@ -204,24 +223,42 @@ function buildTransporSptDoc(tr, extraClass = '') {
     </div>`;
 }
 
-function buildTransporSppdDoc(tr, extraClass = '') {
+function buildTransporSptDoc(tr, extraClass = '') {
+    const trips = _getTripsForPrint(tr);
+    return trips.map((trip, idx) => {
+        const cls = idx < trips.length - 1 ? `${extraClass} print-page-break`.trim() : extraClass;
+        return buildSingleTransporSptPage(tr, trip, cls, idx, trips.length);
+    }).join('');
+}
+
+function buildSingleTransporSppdPage(tr, trip, extraClass = '', tripIdx = 0, totalTrips = 1) {
     const sc = appState.school;
     const ks = getKepalaSekolahForPrint();
-    const pts = Array.isArray(tr.participants) && tr.participants.length
-        ? tr.participants
-        : [{ nama: ks.nama, nip: ks.nip, pangkat: '-', jabatan: 'KEPALA SEKOLAH' }];
+    const rawPts = _getTripParticipantsForPrint(tr, trip);
+    const pts = rawPts.length ? rawPts : [{ nama: ks.nama, nip: ks.nip, pangkat: '-', jabatan: 'KEPALA SEKOLAH' }];
     const utama = pts[0];
     const pengikut = pts.slice(1);
     const pengikutHtml = pengikut.length
         ? pengikut.map((p, i) => `<div>${i + 1}. ${esc(p.nama)} <span style="font-style:italic;">(${esc(p.jabatan || '-')})</span></div>`).join('')
         : '<div class="italic">- (Tidak ada pengikut) -</div>';
-    const tglSurat = tr.tanggalSurat || tr.tanggal;
+    const tglBerangkat = trip.tanggal || tr.tanggal;
+    const tglSurat = trip.tanggalSurat || tglBerangkat;
+    const tglPulang = trip.tanggalKembali || tglBerangkat;
+    const lama = trip.lamaPerjalanan || (typeof countTransporTripDays === 'function' ? `${countTransporTripDays(tglBerangkat, tglPulang)} Hari` : (tr.lamaPerjalanan || '1 Hari'));
+    const tujuan = trip.tempatTujuan ?? tr.tempatTujuan ?? '-';
+    const maksud = trip.maksud ?? tr.maksud ?? '-';
+    const nomorSppd = trip.nomorSppd || trip.nomorSpt || tr.nomorSppd || tr.nomorSpt || '-';
 
-    return `
+    const isPreview = String(extraClass).includes('paper-sheet');
+    const dividerHtml = (isPreview && totalTrips > 1)
+        ? `<div class="no-print max-w-[210mm] mx-auto ${tripIdx > 0 ? 'mt-5' : ''} mb-2 px-3 py-1.5 rounded-lg bg-[#0d5da6] text-white text-xs font-bold flex items-center justify-between"><span><i class="fa-solid fa-passport mr-1.5"></i>SPPD Depan #${tripIdx + 1} dari ${totalTrips} &mdash; ${esc(tujuan || '(Tujuan belum diisi)')}</span><span class="font-mono text-[11px] opacity-90">${esc(lama)}</span></div>`
+        : '';
+
+    return `${dividerHtml}
     <div class="doc-page is-portrait ${extraClass}" style="font-size:9.3pt;">
         ${buildKopHtml()}
         <div class="doc-title" style="letter-spacing:1px; text-decoration:underline; margin-bottom:2px;">SURAT PERINTAH PERJALANAN DINAS</div>
-        <div class="doc-subtitle" style="margin-bottom:10px;">Nomor : ${esc(tr.nomorSppd || tr.nomorSpt || '-')}</div>
+        <div class="doc-subtitle" style="margin-bottom:10px;">Nomor : ${esc(nomorSppd)}</div>
 
         <table class="tbl" style="font-size:9pt; margin-bottom:12px;">
             <tbody>
@@ -243,7 +280,7 @@ function buildTransporSppdDoc(tr, extraClass = '') {
                 <tr>
                     <td class="text-center bold">4.</td>
                     <td>Maksud mengadakan perjalanan Dinas</td>
-                    <td colspan="2">${esc(tr.maksud || '-')}</td>
+                    <td colspan="2">${esc(maksud || '-')}</td>
                 </tr>
                 <tr>
                     <td class="text-center bold">5.</td>
@@ -253,12 +290,12 @@ function buildTransporSppdDoc(tr, extraClass = '') {
                 <tr>
                     <td class="text-center bold">6.</td>
                     <td>a. Tempat Berangkat<br>b. Tempat Tujuan</td>
-                    <td colspan="2">${esc(tr.tempatBerangkat || sc.sekolah)}<br><strong>${esc(tr.tempatTujuan || '-')}</strong></td>
+                    <td colspan="2">${esc(tr.tempatBerangkat || sc.sekolah)}<br><strong>${esc(tujuan || '-')}</strong></td>
                 </tr>
                 <tr>
                     <td class="text-center bold">7.</td>
                     <td>a. Lamanya perjalanan dinas<br>b. Tanggal berangkat<br>c. Tanggal harus Kembali</td>
-                    <td colspan="2">${esc(tr.lamaPerjalanan || '1 Hari')}<br>${esc(fmtDateId(tr.tanggal))}<br>${esc(fmtDateId(tr.tanggalKembali || tr.tanggal))}</td>
+                    <td colspan="2">${esc(lama)}<br>${esc(fmtDateId(tglBerangkat))}<br>${esc(fmtDateId(tglPulang))}</td>
                 </tr>
                 <tr>
                     <td class="text-center bold">8.</td>
@@ -291,27 +328,35 @@ function buildTransporSppdDoc(tr, extraClass = '') {
     </div>`;
 }
 
-function buildTransporVisumDoc(tr, extraClass = '') {
+function buildTransporSppdDoc(tr, extraClass = '') {
+    const trips = _getTripsForPrint(tr);
+    return trips.map((trip, idx) => {
+        const cls = idx < trips.length - 1 ? `${extraClass} print-page-break`.trim() : extraClass;
+        return buildSingleTransporSppdPage(tr, trip, cls, idx, trips.length);
+    }).join('');
+}
+
+function buildSingleTransporVisumPage(tr, trip, extraClass = '', tripIdx = 0, totalTrips = 1) {
     const sc = appState.school;
     const ks = getKepalaSekolahForPrint();
     const berangkat = tr.tempatBerangkat || sc.sekolah;
-    const tujuan = tr.tempatTujuan || '-';
-    const tglPergi = fmtDateId(tr.tanggal);
-    const tglPulang = fmtDateId(tr.tanggalKembali || tr.tanggal);
+    const tujuan = trip.tempatTujuan ?? tr.tempatTujuan ?? '-';
+    const tglPergi = fmtDateId(trip.tanggal || tr.tanggal);
+    const tglPulang = fmtDateId(trip.tanggalKembali || trip.tanggal || tr.tanggalKembali || tr.tanggal);
 
-    const rawStamp = typeof tr.visumStamp === 'string' ? tr.visumStamp.trim() : '';
+    const rawStamp = typeof trip.visumStamp === 'string' ? trip.visumStamp.trim() : '';
     const stampUrl = (typeof isValidVisumStampUrl === 'function'
         ? isValidVisumStampUrl(rawStamp)
         : Boolean(rawStamp && (rawStamp.startsWith('data:image/') || rawStamp.startsWith('blob:') || rawStamp.includes('data_lokal/media/') || rawStamp.startsWith('/media/') || /^https?:\/\//i.test(rawStamp))))
         ? rawStamp
         : '';
-    const stampSize = Number.isFinite(Number(tr.visumStampSize)) ? Math.max(40, Math.min(260, Number(tr.visumStampSize))) : 120;
-    const stampThick = Number.isFinite(Number(tr.visumStampThickness)) ? Math.max(-5, Math.min(5, Math.round(Number(tr.visumStampThickness)))) : 0;
-    const stampOffX = Number.isFinite(Number(tr.visumStampOffsetX)) ? Math.max(-100, Math.min(100, Number(tr.visumStampOffsetX))) : 0;
-    const stampOffY = Number.isFinite(Number(tr.visumStampOffsetY)) ? Math.max(-80, Math.min(80, Number(tr.visumStampOffsetY))) : 0;
-    const useBlend = tr.visumStampBlend !== false || stampThick !== 0;
+    const stampSize = Number.isFinite(Number(trip.visumStampSize)) ? Math.max(40, Math.min(260, Number(trip.visumStampSize))) : 120;
+    const stampThick = Number.isFinite(Number(trip.visumStampThickness)) ? Math.max(-5, Math.min(5, Math.round(Number(trip.visumStampThickness)))) : 0;
+    const stampOffX = Number.isFinite(Number(trip.visumStampOffsetX)) ? Math.max(-100, Math.min(100, Number(trip.visumStampOffsetX))) : 0;
+    const stampOffY = Number.isFinite(Number(trip.visumStampOffsetY)) ? Math.max(-80, Math.min(80, Number(trip.visumStampOffsetY))) : 0;
+    const useBlend = trip.visumStampBlend !== false || stampThick !== 0;
     const stampBlend = useBlend ? 'mix-blend-mode:multiply;' : '';
-    const filterId = `visum-ink-${String(tr.id || 'tr').replace(/[^a-zA-Z0-9_-]/g, '')}-${stampThick < 0 ? 'm' + Math.abs(stampThick) : 'p' + stampThick}`;
+    const filterId = `visum-ink-${String(tr.id || 'tr').replace(/[^a-zA-Z0-9_-]/g, '')}-t${tripIdx}-${stampThick < 0 ? 'm' + Math.abs(stampThick) : 'p' + stampThick}`;
     let svgFilterHtml = '';
     let filterStyle = '';
     if (stampUrl && stampThick !== 0) {
@@ -354,7 +399,12 @@ function buildTransporVisumDoc(tr, extraClass = '') {
             </td>
         </tr>`;
 
-    return `
+    const isPreview = String(extraClass).includes('paper-sheet');
+    const dividerHtml = (isPreview && totalTrips > 1)
+        ? `<div class="no-print max-w-[210mm] mx-auto ${tripIdx > 0 ? 'mt-5' : ''} mb-2 px-3 py-1.5 rounded-lg bg-[#0d5da6] text-white text-xs font-bold flex items-center justify-between"><span><i class="fa-solid fa-stamp mr-1.5"></i>SPPD Visum #${tripIdx + 1} dari ${totalTrips} &mdash; ${esc(tujuan || '(Tujuan belum diisi)')}</span><span class="font-mono text-[11px] opacity-90">${esc(tglPergi)}</span></div>`
+        : '';
+
+    return `${dividerHtml}
     <div class="doc-page is-portrait ${extraClass}" style="font-size:9pt;">
         ${svgFilterHtml}
         <table class="tbl fixed-tbl" style="font-size:9pt; margin-bottom:0;">
@@ -385,7 +435,7 @@ function buildTransporVisumDoc(tr, extraClass = '') {
                                     ['Pada Tanggal', tglPergi]
                                 ])}
                             </div>
-                            ${buildStampBlock(tr.visumStampLeft !== false)}
+                            ${buildStampBlock(trip.visumStampLeft !== false)}
                         </div>
                     </td>
                     <td style="width:50%; height:155px; vertical-align:top; padding:8px 12px; overflow:visible;">
@@ -397,7 +447,7 @@ function buildTransporVisumDoc(tr, extraClass = '') {
                                     ['Pada Tanggal', tglPulang]
                                 ])}
                             </div>
-                            ${buildStampBlock(tr.visumStampRight !== false)}
+                            ${buildStampBlock(trip.visumStampRight !== false)}
                         </div>
                     </td>
                 </tr>
@@ -424,6 +474,26 @@ function buildTransporVisumDoc(tr, extraClass = '') {
             </tbody>
         </table>
     </div>`;
+}
+
+function buildTransporVisumDoc(tr, extraClass = '') {
+    const trips = _getTripsForPrint(tr);
+    return trips.map((trip, idx) => {
+        const cls = idx < trips.length - 1 ? `${extraClass} print-page-break`.trim() : extraClass;
+        return buildSingleTransporVisumPage(tr, trip, cls, idx, trips.length);
+    }).join('');
+}
+
+function buildTransporFullPaketHtml(tr) {
+    const trips = _getTripsForPrint(tr);
+    let html = buildTransporBuktiDoc(tr, 'print-page-break');
+    trips.forEach((trip, idx) => {
+        const isLast = idx === trips.length - 1;
+        html += buildSingleTransporSptPage(tr, trip, 'print-page-break', idx, trips.length);
+        html += buildSingleTransporSppdPage(tr, trip, 'print-page-break', idx, trips.length);
+        html += buildSingleTransporVisumPage(tr, trip, isLast ? '' : 'print-page-break', idx, trips.length);
+    });
+    return html;
 }
 
 // ==================== CETAK & EKSPOR EXCEL REKAP RINCIAN PEMBAYARAN PAJAK ====================
@@ -498,7 +568,7 @@ function buildRekapPajakStructuredRows() {
                     isEmptyMonth: false
                 });
             });
-        } else if (cfg.tampilBulanKosong !== false) {
+        } else if (cfg.tampilBulanKosong === true) {
             rows.push({
                 no: '',
                 bulan: monthName,
@@ -541,7 +611,7 @@ function buildRekapPajakDocHtml(extraClass = '') {
             <td style="${bdr} text-align:center; white-space:nowrap;">${esc(r.tanggalBayar)}</td>
             <td style="${bdr} text-align:center; font-family:monospace; font-weight:bold;">${esc(r.ntpn)}</td>
             <td style="${bdr} text-align:center; font-family:monospace;">${esc(r.kodeBilling)}</td>
-            <td style="${bdr} text-align:left;">${esc(r.keterangan)}</td>
+            <td style="${bdr} text-align:center; white-space:nowrap; font-weight:${r.keterangan ? 'bold' : 'normal'};">${esc(r.keterangan)}</td>
         </tr>`).join('');
 
     const colNumHtml = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
@@ -562,13 +632,13 @@ function buildRekapPajakDocHtml(extraClass = '') {
                 <tr style="background:#f1f5f9; font-weight:bold;">
                     <th rowspan="2" style="${bdr} width:3%; text-align:center;">NO</th>
                     <th rowspan="2" style="${bdr} width:8.5%; text-align:center;">BULAN PAJAK</th>
-                    <th rowspan="2" style="${bdr} width:27.5%; text-align:center;">URAIAN PAJAK</th>
+                    <th rowspan="2" style="${bdr} width:24.5%; text-align:center;">URAIAN PAJAK</th>
                     <th rowspan="2" style="${bdr} width:8.5%; text-align:center;">NILAI BELANJA</th>
                     <th colspan="4" style="${bdr} text-align:center;">JUMLAH/JENIS SETORAN PAJAK</th>
                     <th rowspan="2" style="${bdr} width:7.5%; text-align:center;">TANGGAL BAYAR</th>
                     <th rowspan="2" style="${bdr} width:11%; text-align:center;">NTPN</th>
                     <th rowspan="2" style="${bdr} width:10.5%; text-align:center;">NOMOR KODE BILLING</th>
-                    <th rowspan="2" style="${bdr} width:5.5%; text-align:center;">KETERANGAN</th>
+                    <th rowspan="2" style="${bdr} width:8.5%; text-align:center;">KETERANGAN</th>
                 </tr>
                 <tr style="background:#f1f5f9; font-weight:bold;">
                     <th style="${bdr} width:4.5%; text-align:center;">PPh 21</th>
@@ -596,10 +666,10 @@ function buildRekapPajakDocHtml(extraClass = '') {
             Ket : Rincian Pajak di isi yang dibayarkan oleh sekolah bukan pembayaran pajak SIPLAH
         </div>
 
-        <table style="width:100%; border-collapse:collapse; margin-top:16px; font-size:9pt;">
+        <table class="plain" style="width:100%; border-collapse:collapse; margin-top:18px; font-size:9pt; page-break-inside:avoid;">
             <tbody>
                 <tr>
-                    <td style="width:55%; padding-left:40px; vertical-align:top;">
+                    <td style="width:50%; text-align:center; vertical-align:top; border:none;">
                         <div>&nbsp;</div>
                         <div style="font-weight:bold;">MENGETAHUI,</div>
                         <div style="font-weight:bold;">KEPALA SEKOLAH</div>
@@ -607,8 +677,8 @@ function buildRekapPajakDocHtml(extraClass = '') {
                         <div style="font-weight:bold; text-decoration:underline;">${esc(ks.nama)}</div>
                         <div style="font-weight:bold;">${esc(ks.nip)}</div>
                     </td>
-                    <td style="width:45%; padding-left:40px; vertical-align:top;">
-                        <div>${esc(kotaTtd)}, &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${esc(tglTtd)}</div>
+                    <td style="width:50%; text-align:center; vertical-align:top; border:none;">
+                        <div>${esc(kotaTtd)}, ${esc(tglTtd)}</div>
                         <div>&nbsp;</div>
                         <div style="font-weight:bold;">BENDAHARA BOS</div>
                         <div style="height:54px;"></div>
@@ -728,7 +798,7 @@ async function exportRekapPajakToExcel() {
                 if (col >= 4 && col <= 8) {
                     cell.numFmt = '#,##0';
                     cell.alignment = { horizontal: 'right', vertical: 'middle' };
-                } else if ([1, 9, 10, 11].includes(col)) {
+                } else if ([1, 9, 10, 11, 12].includes(col)) {
                     cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 } else {
                     cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
@@ -765,18 +835,21 @@ async function exportRekapPajakToExcel() {
         ws.getCell(ketRow, 2).font = { name: 'Arial', size: 9, italic: true };
 
         const sigRow = ketRow + 3;
-        ws.getCell(sigRow, 10).value = `${kotaTtd},        ${tglTtd}`;
-        ws.getCell(sigRow + 1, 3).value = 'MENGETAHUI,';
-        ws.getCell(sigRow + 2, 3).value = 'KEPALA SEKOLAH';
-        ws.getCell(sigRow + 2, 10).value = 'BENDAHARA BOS';
-        ws.getCell(sigRow + 6, 3).value = ks.nama;
-        ws.getCell(sigRow + 7, 3).value = ks.nip;
-        ws.getCell(sigRow + 6, 10).value = bend.nama;
-        ws.getCell(sigRow + 7, 10).value = bend.nip;
-        [sigRow + 1, sigRow + 2, sigRow + 6, sigRow + 7].forEach(r => {
-            ws.getCell(r, 3).font = { name: 'Arial', size: 9.5, bold: true };
-            ws.getCell(r, 10).font = { name: 'Arial', size: 9.5, bold: true };
-        });
+        const setSigCenter = (rowNum, startCol, endCol, val, opts = {}) => {
+            ws.mergeCells(rowNum, startCol, rowNum, endCol);
+            const cell = ws.getCell(rowNum, startCol);
+            cell.value = val;
+            cell.font = { name: 'Arial', size: 9.5, bold: Boolean(opts.bold), underline: Boolean(opts.underline) };
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        };
+        setSigCenter(sigRow, 9, 12, `${kotaTtd}, ${tglTtd}`, { bold: false });
+        setSigCenter(sigRow + 1, 2, 4, 'MENGETAHUI,', { bold: true });
+        setSigCenter(sigRow + 2, 2, 4, 'KEPALA SEKOLAH', { bold: true });
+        setSigCenter(sigRow + 2, 9, 12, 'BENDAHARA BOS', { bold: true });
+        setSigCenter(sigRow + 6, 2, 4, ks.nama, { bold: true, underline: true });
+        setSigCenter(sigRow + 7, 2, 4, ks.nip, { bold: true });
+        setSigCenter(sigRow + 6, 9, 12, bend.nama, { bold: true, underline: true });
+        setSigCenter(sigRow + 7, 9, 12, bend.nip, { bold: true });
 
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

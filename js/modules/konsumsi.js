@@ -9,6 +9,13 @@ function getConsumptionType(agenda) {
 function convertMakanAgendaToSnack(agendaText) {
     const raw = String(agendaText || '').trim();
     if (!raw) return '';
+    if (/\bjamuan\s+makan\b/i.test(raw)) {
+        return raw.replace(/\bjamuan\s+makan\b/gi, (match) => {
+            if (match === match.toUpperCase()) return 'JAMUAN SNACK';
+            if (match[0] === match[0].toUpperCase()) return 'Jamuan Snack';
+            return 'jamuan snack';
+        });
+    }
     if (/\bmakan(an)?\b/i.test(raw)) {
         return raw.replace(/\bmakan(an)?\b/gi, (match) => {
             if (match === match.toUpperCase()) return 'SNACK';
@@ -82,7 +89,7 @@ function getSmartMeetingMeta(mtg) {
     const empCount = hadirList.length || 10;
     if (!mtg) {
         return {
-            isSnack: false, jenisLabel: 'Makan', hargaSatuan: 30000, totalPorsi: empCount,
+            isSnack: false, isKonsumsiTamu: false, jenisLabel: 'Makan', hargaSatuan: 30000, totalPorsi: empCount,
             jumlahPeserta: empCount, volumePerOrang: 1, guruCount: empCount, tamuCount: 0, tukangCount: 0,
             participantMode: 'guru_plus_tamu', ketTamu: 'Narasumber / Pengawas Pembina', namaTamu: '',
             nominal: 0, isKlop: true
@@ -90,10 +97,12 @@ function getSmartMeetingMeta(mtg) {
     }
     const smart = typeof inferSmartKonsumsiFromNominal === 'function'
         ? inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program)
-        : { isSnack: getConsumptionType(mtg.agenda) === 'snack', jenisLabel: 'Makan', hargaSatuan: 30000, totalPorsi: empCount, jumlahPeserta: empCount, volumePerOrang: 1, guruCount: empCount, tamuCount: 0, tukangCount: 0, participantMode: 'guru_plus_tamu', ketTamu: 'Narasumber / Pengawas Pembina' };
+        : { isSnack: getConsumptionType(mtg.agenda) === 'snack', isKonsumsiTamu: false, jenisLabel: 'Makan', hargaSatuan: 30000, totalPorsi: empCount, jumlahPeserta: empCount, volumePerOrang: 1, guruCount: empCount, tamuCount: 0, tukangCount: 0, participantMode: 'guru_plus_tamu', ketTamu: 'Narasumber / Pengawas Pembina' };
 
-    const hargaSatuan = Number(mtg.hargaSatuan) > 0 ? Number(mtg.hargaSatuan) : smart.hargaSatuan;
     const nominal = Math.max(0, Math.round(Number(mtg.nominal) || 0));
+    const savedHarga = Number(mtg.hargaSatuan) || 0;
+    const isStaleTamuHarga = Boolean(smart.isKonsumsiTamu) && nominal > 0 && savedHarga > 0 && savedHarga !== smart.hargaSatuan && (nominal % smart.hargaSatuan === 0) && (!smart.isSnack ? savedHarga === 30000 : (nominal % savedHarga !== 0));
+    const hargaSatuan = (!isStaleTamuHarga && savedHarga > 0) ? savedHarga : smart.hargaSatuan;
     const rawQty = parseInt(mtg.jumlahPeserta, 10);
     const jumlahPeserta = (!isNaN(rawQty) && rawQty > 0) ? rawQty : smart.jumlahPeserta;
     const totalPorsi = nominal > 0 ? Math.max(1, Math.round(nominal / hargaSatuan)) : (jumlahPeserta * (Number(mtg.volumePerOrang) || 1));
@@ -119,6 +128,7 @@ function getSmartMeetingMeta(mtg) {
 
     return {
         isSnack: smart.isSnack,
+        isKonsumsiTamu: Boolean(smart.isKonsumsiTamu),
         jenisLabel: smart.jenisLabel,
         hargaSatuan,
         totalPorsi,
@@ -177,6 +187,8 @@ function getMeetingParticipants(mtg) {
     }
 
     if (meta.participantMode === 'tamu_only') {
+        const cleanRek = String(mtg.kodeKegiatan || '').replace(/\s+/g, '').trim();
+        const tamuStatus = cleanRek === '5.1.02.01.01.0052' ? 'Tamu Rapat' : 'Tamu Dinas';
         const out = [];
         for (let i = 0; i < meta.jumlahPeserta; i++) {
             const gName = guestNames[i] || '';
@@ -187,7 +199,7 @@ function getMeetingParticipants(mtg) {
                 golongan: '-',
                 isGuest: true,
                 isTukang: false,
-                statusLabel: 'Tamu Dinas',
+                statusLabel: tamuStatus,
                 keterangan: `Tamu #${i + 1} (${meta.ketTamu})`,
                 volume: vol,
                 satuan: 'Porsi',
@@ -269,7 +281,10 @@ function recalculateAllMeetingsSmartKonsumsi(silent = false) {
         m.volumePerOrang = smart.volumePerOrang;
         m.hargaSatuan = smart.hargaSatuan;
         m.totalPorsi = smart.totalPorsi;
-        if (!m.ketTamu || !m.ketTamu.trim()) m.ketTamu = smart.ketTamu;
+        const genericRoles = new Set(['', 'Narasumber / Komite Sekolah', 'Narasumber / Pengawas Pembina']);
+        if (!m.ketTamu || !m.ketTamu.trim() || (smart.isKonsumsiTamu && genericRoles.has(m.ketTamu.trim()))) {
+            m.ketTamu = smart.ketTamu;
+        }
         m.cetakDaftarHadir = !smart.isSnack;
         updated++;
     });
@@ -282,7 +297,7 @@ function recalculateAllMeetingsSmartKonsumsi(silent = false) {
 }
 
 function switchKonsumsiSheet(sheetName) {
-    const valid = ['master', 'hadir', 'konsumsi', 'resume', 'foto'];
+    const valid = ['master', 'surat', 'hadir', 'konsumsi', 'resume', 'foto'];
     if (!valid.includes(sheetName)) sheetName = 'master';
     appState.activeKonsumsiSheet = sheetName;
     saveState();
@@ -322,7 +337,7 @@ function updateKonsumsiHeaderAndFormula() {
     const compText = meta.participantMode === 'tukang'
         ? `${meta.tukangCount} Tukang/Pekerja`
         : (meta.participantMode === 'tamu_only'
-            ? `${meta.tamuCount} Tamu Dinas (${meta.ketTamu})`
+            ? `Konsumsi Tamu (${meta.tamuCount} Orang • ${meta.ketTamu})`
             : `${meta.guruCount} Guru/PTK${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu (${meta.ketTamu})` : ' Internal (Tanpa Tamu)'}`);
     const freqText = meta.volumePerOrang > 1 ? ` &times; ${meta.volumePerOrang} Hari/Sesi (${meta.totalPorsi} Porsi)` : ` (${meta.totalPorsi} Porsi)`;
     const nominalTxt = meta.nominal ? ` &bull; <span class="font-bold text-amber-700">${fmtRp(meta.nominal)}</span>` : '';
@@ -339,6 +354,36 @@ function updateKonsumsiHeaderAndFormula() {
         const daysInfo = meta.volumePerOrang > 1
             ? `Cetak Otomatis ${meta.volumePerOrang} Hari (Hari Pertama s.d. Hari Ke-${meta.volumePerOrang} @ 1 Porsi/Hari)`
             : '1 Hari Kegiatan (1 Porsi/Orang)';
+        const mkMtg = getMeetingMonthKey(mtg);
+        const bnuUp = String(mtg.nomorBnu || '').trim().toUpperCase();
+        const kDraft = (appState.drafts || []).find(d => d.kategori === 'konsumsi' && getDraftMonthKey(d) === mkMtg && String(d.noBukti || '').trim().toUpperCase() === bnuUp);
+        const jalur = (kDraft?.jalurPengadaan === 'non_siplah' || mtg.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah';
+        const isNon = jalur === 'non_siplah';
+        const nextJalur = isNon ? 'siplah' : 'non_siplah';
+        const pbjBtn = document.getElementById('btn-konsumsi-open-pbj');
+        const pbjLbl = document.getElementById('lbl-konsumsi-open-pbj');
+        if (pbjBtn && pbjLbl) {
+            pbjLbl.textContent = isNon ? 'Buka 7 Sheet (Non-SIPLah)' : 'Buka Workplan (SIPLah)';
+            pbjBtn.className = isNon
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-violet-500 hover:bg-violet-400 text-white border border-violet-300/60 transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-sky-500 hover:bg-sky-400 text-slate-950 border border-sky-300/60 transition';
+            pbjBtn.title = isNon
+                ? `Buka 7 Sheet PBJ Lengkap (Non-SIPLah) untuk ${bnuUp || 'BNU aktif'}`
+                : `Buka Workplan SIPLah untuk ${bnuUp || 'BNU aktif'}`;
+        }
+        const jalurBarHtml = bnuUp ? `
+            <div class="flex flex-wrap items-center gap-1.5 pt-1.5 mt-1.5 border-t border-slate-200/80 text-[11px]">
+                <span class="px-2 py-0.5 rounded-md font-extrabold ${isNon ? 'bg-rose-100 text-rose-900 border border-rose-200' : 'bg-amber-100 text-amber-900 border border-amber-200'}">
+                    <i class="fa-solid ${isNon ? 'fa-folder-open' : 'fa-file-invoice-dollar'} mr-1"></i>Jalur PBJ ${esc(bnuUp)}: ${isNon ? 'Non-SIPLah (7 Sheet Lengkap)' : 'SIPLah (Workplan saja)'}
+                </span>
+                <button type="button" onclick="openKonsumsiPbjDoc('${esc(mkMtg)}', '${esc(bnuUp)}')" class="px-2.5 py-0.5 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1 transition ${isNon ? 'bg-violet-700 hover:bg-violet-800 text-white' : 'bg-[#0d5da6] hover:bg-[#0b4f90] text-white'}">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                    <span>${isNon ? 'Buka 7 Sheet (Non-SIPLah)' : 'Buka Workplan (SIPLah)'}</span>
+                </button>
+                <button type="button" onclick="updateKonsumsiJalurFromBku('${esc(bnuUp)}', '${esc(mkMtg)}', '${nextJalur}')" class="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-600 font-semibold cursor-pointer transition" title="Ganti jalur PBJ untuk BNU konsumsi ini">
+                    Ubah ke ${isNon ? 'SIPLah' : 'Non-SIPLah'}
+                </button>
+            </div>` : '';
         bannerEl.innerHTML = `
             <div class="flex flex-wrap items-center gap-2 text-xs">
                 <span class="px-2.5 py-1 rounded-lg bg-[#107c41] text-white font-extrabold inline-flex items-center gap-1.5">
@@ -353,7 +398,7 @@ function updateKonsumsiHeaderAndFormula() {
                     ${pairedMeta ? ` + ${esc(pairedMeta.jenisLabel)}: ${pairedMeta.totalPorsi} Porsi &times; ${fmtRp(pairedMeta.hargaSatuan)} = <strong>${fmtRp(pairedMeta.nominal)}</strong> (Total BNU: <strong class="text-[#107c41]">${fmtRp(totalBnuNominal)}</strong>)` : ''}
                 </span>
                 <span class="text-[11px] text-slate-500 font-medium ml-auto"><i class="fa-solid fa-print mr-1 text-slate-400"></i>${esc(daysInfo)}</span>
-            </div>`;
+            </div>${jalurBarHtml}`;
     }
 }
 
@@ -389,13 +434,34 @@ function nextMeeting() {
     selectMeetingById(filtered[(relIdx + 1) % filtered.length].id);
 }
 
+function isKonsumsiCompactTable() {
+    try { return localStorage.getItem('spj_kons_compact_v1') !== '0'; } catch { return true; }
+}
+
+function applyKonsumsiTableCompactMode() {
+    const compact = isKonsumsiCompactTable();
+    const tbl = document.getElementById('konsumsi-master-table');
+    if (tbl) tbl.classList.toggle('kons-compact', compact);
+    const lbl = document.getElementById('lbl-konsumsi-table-mode');
+    if (lbl) lbl.textContent = compact ? 'Tampilan: Ringkas' : 'Tampilan: Lengkap (Semua Kolom)';
+}
+
+function toggleKonsumsiCompactTable() {
+    const next = !isKonsumsiCompactTable();
+    try { localStorage.setItem('spj_kons_compact_v1', next ? '1' : '0'); } catch {}
+    applyKonsumsiTableCompactMode();
+    renderKonsumsiTable();
+}
+
 function renderKonsumsiTable() {
     updateKonsumsiHeaderAndFormula();
+    applyKonsumsiTableCompactMode();
     const tbody = document.getElementById('konsumsi-tbody');
     if (!tbody) return;
+    const visCols = isKonsumsiCompactTable() ? 11 : 15;
     const filtered = getFilteredMeetings();
     if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="15" class="py-8 text-center text-slate-400 italic">Belum ada data rapat/konsumsi untuk ${esc(formatMonthKeyLabel(appState.activeMonth || 'all'))}. Upload BKU bulan terkait atau klik "+ Tambah Rapat Baru (Makan + Snack)".</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${visCols}" class="py-8 text-center text-slate-400 italic">Belum ada data rapat/konsumsi untuk ${esc(formatMonthKeyLabel(appState.activeMonth || 'all'))}. Upload BKU bulan terkait atau klik "+ Tambah Rapat Baru (Makan + Snack)".</td></tr>`;
         return;
     }
     const curActive = getActiveMeeting();
@@ -414,7 +480,7 @@ function renderKonsumsiTable() {
         const compBadge = meta.participantMode === 'tukang'
             ? `<span class="block text-[9px] font-bold text-amber-800">${meta.tukangCount} Tukang</span>`
             : (meta.participantMode === 'tamu_only'
-                ? `<span class="block text-[9px] font-bold text-purple-800">${meta.tamuCount} Tamu Dinas</span>`
+                ? `<span class="block text-[9px] font-bold text-amber-900">Konsumsi Tamu (${meta.tamuCount} Org)</span>`
                 : `<span class="block text-[9px] font-bold ${meta.tamuCount > 0 ? 'text-blue-700' : 'text-emerald-700'}">${meta.guruCount} Guru${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu` : ''}${meta.volumePerOrang > 1 ? ` &times; ${meta.volumePerOrang} Hr` : ''}</span>`);
 
         const combos = typeof getValidPorsiCombinations === 'function'
@@ -452,11 +518,11 @@ function renderKonsumsiTable() {
                 ${badge}${monthTag}
             </td>
             <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="nomorBnu" value="${esc(m.nomorBnu)}" oninput="updateMeetingField('${esc(m.id)}','nomorBnu',this.value)" class="excel-cell-input font-bold text-center"></td>
-            <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="program" value="${esc(m.program)}" oninput="updateMeetingField('${esc(m.id)}','program',this.value)" class="excel-cell-input text-center"></td>
-            <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="kodeKegiatan" value="${esc(m.kodeKegiatan)}" oninput="updateMeetingField('${esc(m.id)}','kodeKegiatan',this.value)" class="excel-cell-input font-mono text-[11px] text-center"></td>
+            <td class="kons-adv-col p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="program" value="${esc(m.program)}" oninput="updateMeetingField('${esc(m.id)}','program',this.value)" class="excel-cell-input text-center"></td>
+            <td class="kons-adv-col p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="kodeKegiatan" value="${esc(m.kodeKegiatan)}" oninput="updateMeetingField('${esc(m.id)}','kodeKegiatan',this.value)" class="excel-cell-input font-mono text-[11px] text-center"></td>
             <td class="p-0"><input type="date" data-mtg-id="${esc(m.id)}" data-field="tanggal" value="${esc(m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggal',this.value)" class="excel-cell-input"></td>
-            <td class="p-0"><input type="date" data-mtg-id="${esc(m.id)}" data-field="tanggalLunas" value="${esc(m.tanggalLunas || m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggalLunas',this.value)" class="excel-cell-input"></td>
-            <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="waktu" value="${esc(m.waktu)}" oninput="updateMeetingField('${esc(m.id)}','waktu',this.value)" class="excel-cell-input"></td>
+            <td class="kons-adv-col p-0"><input type="date" data-mtg-id="${esc(m.id)}" data-field="tanggalLunas" value="${esc(m.tanggalLunas || m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggalLunas',this.value)" class="excel-cell-input"></td>
+            <td class="kons-adv-col p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="waktu" value="${esc(m.waktu)}" oninput="updateMeetingField('${esc(m.id)}','waktu',this.value)" class="excel-cell-input"></td>
             <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="tempat" value="${esc(m.tempat || '')}" oninput="updateMeetingField('${esc(m.id)}','tempat',this.value)" class="excel-cell-input"></td>
             <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="agenda" value="${esc(m.agenda)}" oninput="updateMeetingField('${esc(m.id)}','agenda',this.value)" class="excel-cell-input font-medium"></td>
             <td class="p-0 bg-slate-50/70 whitespace-nowrap">${porsiInfoHtml}</td>
@@ -478,6 +544,12 @@ function renderKonsumsiTable() {
             </td>
         </tr>`;
     }).join('');
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('konsumsi') : null;
+    if (focus && typeof buildFocusedBnuTableFooterRow === 'function') {
+        const mk = appState.activeMonth || 'all';
+        const fullInMonth = mk === 'all' ? (appState.meetings || []).length : (appState.meetings || []).filter(m => getMeetingMonthKey(m) === mk).length;
+        tbody.innerHTML += buildFocusedBnuTableFooterRow(visCols, filtered.length, fullInMonth, focus.noBukti, 'baris konsumsi');
+    }
 }
 
 function syncPairedDomField(targetMtgId, field, value) {
@@ -507,7 +579,25 @@ function updateMeetingField(id, field, value) {
     const mtg = appState.meetings.find(m => m.id === id);
     if (!mtg) return;
     const prevType = getConsumptionType(mtg.agenda);
+    const prevWasTamu = typeof isKonsumsiTamuEntry === 'function' ? isKonsumsiTamuEntry(mtg.kodeKegiatan, mtg.agenda) : false;
     mtg[field] = value;
+
+    let modeToggled = false;
+    if ((field === 'kodeKegiatan' || field === 'agenda') && typeof inferSmartKonsumsiFromNominal === 'function') {
+        const nowIsTamu = typeof isKonsumsiTamuEntry === 'function' ? isKonsumsiTamuEntry(mtg.kodeKegiatan, mtg.agenda) : false;
+        if (nowIsTamu !== prevWasTamu || field === 'kodeKegiatan') {
+            const empCount = appState.employees.filter(e => e.hadir).length || 10;
+            const smartNow = inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program);
+            if (nowIsTamu !== prevWasTamu) {
+                mtg.hargaSatuan = smartNow.hargaSatuan;
+                mtg.totalPorsi = smartNow.totalPorsi;
+                mtg.jumlahPeserta = smartNow.jumlahPeserta;
+                mtg.volumePerOrang = smartNow.volumePerOrang;
+                mtg.ketTamu = smartNow.ketTamu;
+                modeToggled = true;
+            }
+        }
+    }
 
     const meta = getSmartMeetingMeta(mtg);
     if (field === 'jumlahPeserta' && Number(value) > 0 && meta.totalPorsi > 0 && (meta.totalPorsi % Number(value) === 0)) {
@@ -540,6 +630,15 @@ function updateMeetingField(id, field, value) {
                 if (getConsumptionType(pMtg.agenda) === 'snack' || pMtg.pairGroupId === mtg.pairGroupId) {
                     pMtg[field] = value;
                     if (field === 'tanggal') pMtg.bulanKey = mtg.bulanKey;
+                    if (modeToggled && typeof inferSmartKonsumsiFromNominal === 'function') {
+                        const empCount = appState.employees.filter(e => e.hadir).length || 10;
+                        const pSmart = inferSmartKonsumsiFromNominal(pMtg.nominal, pMtg.agenda, pMtg.kodeKegiatan, empCount, pMtg.program);
+                        pMtg.hargaSatuan = pSmart.hargaSatuan;
+                        pMtg.totalPorsi = pSmart.totalPorsi;
+                        pMtg.jumlahPeserta = pSmart.jumlahPeserta;
+                        pMtg.volumePerOrang = pSmart.volumePerOrang;
+                        pMtg.ketTamu = pSmart.ketTamu;
+                    }
                     syncPairedDomField(pMtg.id, field, value);
                 }
             });
@@ -555,12 +654,13 @@ function updateMeetingField(id, field, value) {
     }
     saveState();
     if (field === 'tanggal') renderAllMonthBars();
-    if (field === 'jumlahPeserta' || field === 'volumePerOrang') renderKonsumsiTable();
+    if (field === 'jumlahPeserta' || field === 'volumePerOrang' || modeToggled) renderKonsumsiTable();
     else updateKonsumsiHeaderAndFormula();
     renderKonsumsiActivePrintSheets();
 }
 
 function addKonsumsiPair() {
+    if (typeof clearActiveBnuFocus === 'function') clearActiveBnuFocus(false);
     const actMk = appState.activeMonth && appState.activeMonth !== 'all' ? appState.activeMonth : '';
     const existingInMonth = actMk ? appState.meetings.filter(m => getMeetingMonthKey(m) === actMk) : [];
     const defDate = existingInMonth.length > 0

@@ -119,13 +119,16 @@
     </div>
 
     <!-- Master Daftar Guru & Pegawai -->
-    <div class="spj-card p-5 space-y-4">
+    <div id="master-employees-card" class="spj-card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-users text-purple-600 mr-1.5"></i>Master Daftar Guru &amp; Pegawai (Peserta Rapat &amp; Konsumsi)</h3>
-                <p class="text-xs text-slate-500">Centang kolom <strong>Hadir</strong> untuk mengikutsertakan pegawai di Daftar Hadir Kegiatan &amp; Bukti Penerima Konsumsi.</p>
+                <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-users text-[#0d5da6] mr-1.5"></i>Master Daftar Guru &amp; Pegawai (Rapat, Konsumsi &amp; SK Honor)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Lengkapi <strong>Status</strong>, <strong>Jabatan</strong>, <strong>Tugas/Mengajar Kelas</strong>, <strong>TTL</strong>, <strong>Pendidikan</strong>, dan <strong>Alamat</strong> di sini agar otomatis mengisi <strong>SK Honor</strong> (khusus Guru Honorer, Tenaga Perpustakaan, OPS &amp; Penjaga Sekolah berstatus Honorer).</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="syncHonorerFromDaftarHonorToEmployees()" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#107c41] border border-emerald-200 transition" title="Tambahkan penerima dari Daftar Honor yang belum terdaftar di Master Pegawai">
+                    <i class="fa-solid fa-user-check"></i> + Tarik Honorer dari Daftar Honor
+                </button>
                 <button type="button" onclick="openImportEmployeesModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     <i class="fa-solid fa-file-import"></i> Impor Guru (Excel / Paste)
                 </button>
@@ -135,7 +138,7 @@
                 <button type="button" onclick="toggleAllEmployeesHadir(false)" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                     Kosongkan
                 </button>
-                <button type="button" onclick="addEmployeeRow()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
+                <button type="button" onclick="addEmployeeRow()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
                     <i class="fa-solid fa-user-plus"></i> Tambah Pegawai
                 </button>
             </div>
@@ -144,18 +147,41 @@
             <table class="w-full excel-grid text-xs">
                 <thead>
                     <tr class="bg-slate-100 text-slate-700 font-bold text-center">
-                        <th class="py-2 px-1.5 w-12">Hadir</th>
-                        <th class="py-2 px-1.5 w-10">No</th>
-                        <th class="py-2 px-2 text-left">Nama Lengkap &amp; Gelar</th>
-                        <th class="py-2 px-2 w-40">NIP / NUPTK</th>
-                        <th class="py-2 px-2 w-36">Jabatan</th>
-                        <th class="py-2 px-2 w-24">Gol. / Ruang</th>
-                        <th class="py-2 px-1.5 w-12">Hapus</th>
+                        <th class="py-2 px-1.5 w-11">Hadir</th>
+                        <th class="py-2 px-1.5 w-9">No</th>
+                        <th class="py-2 px-2 text-left min-w-[180px]">Nama Lengkap &amp; Gelar</th>
+                        <th class="py-2 px-2 min-w-[145px]">NIP / NUPTK</th>
+                        <th class="py-2 px-2 min-w-[108px]">Status</th>
+                        <th class="py-2 px-2 min-w-[165px]">Jabatan</th>
+                        <th class="py-2 px-2 min-w-[84px]">Gol.</th>
+                        <th class="py-2 px-2 min-w-[165px]">Tugas / Mengajar Kelas</th>
+                        <th class="py-2 px-2 min-w-[185px]">Tempat, Tgl Lahir</th>
+                        <th class="py-2 px-2 min-w-[86px]">Pendidikan</th>
+                        <th class="py-2 px-2 min-w-[215px]">Alamat Lengkap</th>
+                        <th class="py-2 px-1.5 w-11">Hapus</th>
                     </tr>
                 </thead>
                 <tbody id="employees-tbody"></tbody>
             </table>
         </div>
+        <datalist id="emp-jabatan-list">
+            <option value="KEPALA SEKOLAH"></option>
+            <option value="GURU"></option>
+            <option value="GURU HONORER"></option>
+            <option value="GURU / BENDAHARA"></option>
+            <option value="TENAGA PERPUSTAKAAN"></option>
+            <option value="OPERATOR SEKOLAH (OPS)"></option>
+            <option value="PENJAGA SEKOLAH"></option>
+            <option value="TENDIK"></option>
+        </datalist>
+        <datalist id="emp-pendidikan-list">
+            <option value="S1"></option>
+            <option value="S2"></option>
+            <option value="D3"></option>
+            <option value="D2"></option>
+            <option value="SMA/SMK"></option>
+            <option value="SMP"></option>
+        </datalist>
     </div>
 
     <!-- Kartu Keamanan, Enkripsi Brankas (AES-256) & Mode Localhost -->

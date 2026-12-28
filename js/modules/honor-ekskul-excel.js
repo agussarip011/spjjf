@@ -33,6 +33,46 @@ function addEkskulRecFromEmployee() {
     toast(`${emp.nama} ditambahkan sebagai Pembina Ekstrakurikuler.`, 'success');
 }
 
+const PRAMUKA_MATERI_POOL = [
+    'Upacara Latihan & Peraturan Baris-Berbaris (PBB) Dasar',
+    'Tali Temali (Simpul Mati, Simpul Pangkal & Simpul Jangkar)',
+    'Pengenalan Sandi Pramuka, Morse & Semaphore',
+    'Pionering Tongkat & Kerja Sama Regu / Barung',
+    'Dasa Darma, Tri Satya & Pembentukan Karakter Disiplin',
+    'Pengenalan Kompas, Arah Mata Angin & Tanda Jejak',
+    'Dasar Pertolongan Pertama (P3K) & Keterampilan Lapangan',
+    'Uji Syarat Kecakapan Umum (SKU) & Permainan Edukatif',
+    'Evaluasi Latihan Rutin & Penguatan Kepemimpinan Siswa'
+];
+
+function _isEkskulWorkingDay(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return false;
+    if (typeof getNonWorkingDayReason === 'function') {
+        if (getNonWorkingDayReason(iso)) return false;
+    }
+    const [y, m, d] = iso.split('-').map(Number);
+    const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
+    // Hari kerja sekolah (Senin–Jumat, bukan Minggu/Sabtu libur & bukan libur nasional)
+    return dow >= 1 && dow <= 5;
+}
+
+function _getWorkingDaysInMonthByDows(monthKey, allowedDows = [4, 5]) {
+    const [yrStr, moStr] = String(monthKey || '2026-08').split('-');
+    const yr = parseInt(yrStr, 10) || 2026;
+    const mo = Math.max(1, Math.min(12, parseInt(moStr, 10) || 8));
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const out = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(yr, mo - 1, d, 12, 0, 0);
+        const dow = dt.getDay();
+        if (!allowedDows.includes(dow)) continue;
+        const iso = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (!_isEkskulWorkingDay(iso)) continue;
+        out.push({ iso, hari: fmtHariId(iso), dow });
+    }
+    return out;
+}
+
 function renderEkskulScheduleTable() {
     const tbody = document.getElementById('ekskul-schedule-tbody');
     const per = getActiveEkskulPeriod();
@@ -43,7 +83,7 @@ function renderEkskulScheduleTable() {
     }
     const list = Array.isArray(per.schedules) ? per.schedules : [];
     if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" class="py-5 text-center text-slate-400 italic">Belum ada jadwal kehadiran pembina. Klik <strong>"+ Buat Jadwal Otomatis (4 Minggu)"</strong> atau <strong>"+ Tambah Pertemuan"</strong>.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="py-5 text-center text-slate-400 italic">Belum ada jadwal kehadiran pembina. Klik <strong>"+ Buat Jadwal Otomatis (Setiap Kamis)"</strong> atau <strong>"+ Tambah Pertemuan"</strong>.</td></tr>';
         return;
     }
     const statuses = ['Hadir', 'Izin', 'Sakit', 'Libur'];
@@ -71,17 +111,23 @@ function addEkskulScheduleRow() {
     if (!per) { toast('Pilih atau buat periode ekskul terlebih dahulu.', 'error'); return; }
     if (!Array.isArray(per.schedules)) per.schedules = [];
     const activePembina = (per.recipients || appState.ekskulRecipients || []).find(r => r.aktif);
-    const tgl = `${getHonorPeriodMonthKey(per) || '2026-08'}-10`;
-    const bidangHint = (activePembina?.jabatan || 'Ekstrakurikuler').replace(/^PEMBINA\s+/i, '');
+    const mk = getHonorPeriodMonthKey(per) || '2026-08';
+    const thuDates = _getWorkingDaysInMonthByDows(mk, [4]);
+    const usedDates = new Set(per.schedules.map(s => s.tanggal));
+    const nextSlot = thuDates.find(x => !usedDates.has(x.iso)) || thuDates[0];
+    const tgl = nextSlot ? nextSlot.iso : `${mk}-06`;
+    const bidangHint = (activePembina?.jabatan || 'Pramuka').replace(/^PEMBINA\s+/i, '').trim();
+    const isPramuka = !bidangHint || /pramuka|ekstra|ekskul/i.test(bidangHint);
+    const nextIdx = per.schedules.length % PRAMUKA_MATERI_POOL.length;
     per.schedules.push({
         id: `esch-${Date.now()}`,
         tanggal: tgl,
         hari: fmtHariId(tgl),
         waktu: '14.00 - 16.00',
-        bidang: bidangHint || 'Pramuka',
-        pembinaNama: activePembina?.nama || 'PEMBINA EKSTRAKURIKULER',
-        materi: 'Kegiatan Latihan Ekstrakurikuler',
-        jumlahSiswa: 25,
+        bidang: isPramuka ? 'Pramuka' : bidangHint,
+        pembinaNama: activePembina?.nama || 'PEMBINA PRAMUKA',
+        materi: isPramuka ? PRAMUKA_MATERI_POOL[nextIdx] : `Kegiatan Latihan Ekstrakurikuler ${bidangHint}`,
+        jumlahSiswa: 30,
         status: 'Hadir'
     });
     saveState();
@@ -120,37 +166,47 @@ function autoGenerateEkskulMonthlySchedule() {
     const activeRecs = (per.recipients || appState.ekskulRecipients || []).filter(r => r.aktif);
     if (activeRecs.length === 0) { toast('Centang minimal 1 pembina ekskul aktif terlebih dahulu.', 'error'); return; }
     const mk = getHonorPeriodMonthKey(per) || '2026-08';
-    const [yrStr, moStr] = mk.split('-');
-    const yr = parseInt(yrStr, 10) || 2026;
-    const mo = (parseInt(moStr, 10) || 8) - 1;
-    const daysInMonth = new Date(yr, mo + 1, 0).getDate();
 
-    if (!Array.isArray(per.schedules)) per.schedules = [];
-    const dayOffsets = [4, 11, 18, 25];
+    // Jadwal 1 hari setiap minggu: hari kerja setiap Kamis (4), otomatis melewati hari libur nasional
+    const thuWorking = _getWorkingDaysInMonthByDows(mk, [4]);
+    if (thuWorking.length === 0) {
+        toast('Tidak ditemukan hari kerja Kamis pada bulan ini.', 'error');
+        return;
+    }
+
+    const generated = [];
     activeRecs.forEach((rec, pIdx) => {
-        const bidang = (rec.jabatan || 'Ekstrakurikuler').replace(/^PEMBINA\s+/i, '').trim() || 'Ekstrakurikuler';
-        dayOffsets.forEach((dBase, wIdx) => {
-            const dayNum = Math.min(daysInMonth, dBase + (pIdx % 3));
-            const iso = `${mk}-${String(dayNum).padStart(2, '0')}`;
-            per.schedules.push({
-                id: `esch-auto-${Date.now()}-${pIdx}-${wIdx}`,
-                tanggal: iso,
-                hari: fmtHariId(iso),
-                waktu: pIdx % 2 === 0 ? '14.00 - 16.00' : '10.00 - 12.00',
-                bidang,
+        const rawBidang = (rec.jabatan || 'Pramuka').replace(/^PEMBINA\s+/i, '').trim();
+        const isPramuka = !rawBidang || /pramuka|ekstra|ekskul/i.test(rawBidang);
+        const bidangLabel = isPramuka ? 'Pramuka' : rawBidang;
+
+        // 1x seminggu setiap hari kerja Kamis
+        const targetDates = thuWorking;
+
+        targetDates.forEach((slot, sIdx) => {
+            generated.push({
+                id: `esch-auto-${Date.now()}-${pIdx}-${sIdx}`,
+                tanggal: slot.iso,
+                hari: slot.hari,
+                waktu: '14.00 - 16.00',
+                bidang: bidangLabel,
                 pembinaNama: rec.nama,
-                materi: `Pertemuan Minggu Ke-${wIdx + 1} Ekstrakurikuler ${bidang}`,
-                jumlahSiswa: 25 + (wIdx * 2),
+                materi: isPramuka
+                    ? PRAMUKA_MATERI_POOL[sIdx % PRAMUKA_MATERI_POOL.length]
+                    : `Pertemuan Ke-${sIdx + 1} Ekstrakurikuler ${bidangLabel}`,
+                jumlahSiswa: 28 + ((sIdx % 4) * 2),
                 status: 'Hadir'
             });
         });
     });
-    per.schedules.sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
+
+    generated.sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
+    per.schedules = generated;
     saveState();
     renderEkskulPeriodsTable();
     renderEkskulScheduleTable();
     renderHonorActivePrintSheets();
-    toast(`Jadwal 4 minggu (${activeRecs.length * 4} pertemuan) berhasil dibuat otomatis!`, 'success');
+    toast(`Jadwal hari kerja setiap Kamis (${generated.length} pertemuan, melewati hari libur nasional) berhasil dibuat otomatis!`, 'success');
 }
 
 function syncEkskulVolumeFromSchedule() {
@@ -443,7 +499,7 @@ function toggleHonorLayoutPanel(key) {
 
 function syncHonorLayoutSliders() {
     const lh = appState.layout?.honor || getDefaultLayout().honor;
-    const prefixMap = { daftar: 'hdaf', rekap: 'hrek' };
+    const prefixMap = { daftar: 'hdaf' };
     Object.keys(prefixMap).forEach(key => {
         const panel = document.getElementById('honor-layout-panel-' + key);
         const cfg = lh[key];
@@ -462,7 +518,7 @@ function updateHonorLayoutSetting(key, prop, val) {
     if (!appState.layout) appState.layout = getDefaultLayout();
     appState.layout.honor[key][prop] = parseFloat(val);
     saveState();
-    const prefixMap = { daftar: 'hdaf', rekap: 'hrek' };
+    const prefixMap = { daftar: 'hdaf' };
     const lbl = document.getElementById(`lbl-${prefixMap[key]}-${prop}`);
     const unit = prop === 'font' ? 'pt' : (prop === 'rowH' ? 'px' : '%');
     if (lbl) lbl.textContent = val + unit;
@@ -485,24 +541,30 @@ function renderHonorActivePrintSheets() {
     const elD = document.getElementById('render-honor-daftar-single');
     const elJ = document.getElementById('render-honor-jadwal-single');
     const elF = document.getElementById('render-honor-foto-single');
-    const elR = document.getElementById('render-honor-rekap-single');
     if (elD) elD.innerHTML = per ? buildHonorDaftarDocHtml(per, 'paper-sheet', cfg.mode) : `<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada periode ${modeLabel} pada bulan ini.</div>`;
+    if (typeof renderHonorSkSheet === 'function') renderHonorSkSheet();
+    if (typeof renderEkskulSkSheet === 'function') renderEkskulSkSheet();
     if (elJ) elJ.innerHTML = (cfg.mode === 'ekskul' && per) ? buildEkskulJadwalDocHtml(per, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Pilih mode <strong>Honor Pembina Ekskul</strong> &amp; periode aktif untuk melihat Jadwal Kehadiran.</div>';
     if (elF) elF.innerHTML = (cfg.mode === 'ekskul' && per) ? buildEkskulFotoDocHtml(per, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Pilih mode <strong>Honor Pembina Ekskul</strong> &amp; periode aktif untuk melihat Dokumentasi Foto Kegiatan.</div>';
-    if (elR) elR.innerHTML = buildHonorRekapDocHtml('paper-sheet', cfg.mode);
+    if (typeof renderEkskulCertSheet === 'function') renderEkskulCertSheet();
 }
 
 function printCurrentHonorSheet() {
     const cfg = getPayModeConfig();
+    if (appState.activeHonorSheet === 'sk_honor' && cfg.mode === 'guru' && typeof printActiveHonorSk === 'function') {
+        printActiveHonorSk();
+        return;
+    }
     const per = getActivePeriodByMode(cfg.mode);
     const labelBase = cfg.mode === 'tukang' ? 'Upah Tukang' : (cfg.mode === 'ekskul' ? 'Honor Ekskul' : (cfg.mode === 'kuota' ? 'Pulsa & Kuota' : 'Honorarium'));
     if (!per) { toast(`Belum ada periode ${labelBase.toLowerCase()}.`, 'error'); return; }
     if (appState.activeHonorSheet === 'master') switchHonorSheet('daftar');
     const sheet = appState.activeHonorSheet;
-    if (sheet === 'daftar') executePrintDirect(buildHonorDaftarDocHtml(per, '', cfg.mode), 'landscape', `Daftar ${labelBase} - ${per.bulanTahun}`);
+    if (sheet === 'sk' && cfg.mode === 'ekskul' && typeof buildEkskulSkDocHtml === 'function') executePrintDirect(buildEkskulSkDocHtml(per, '', false), 'portrait', `SK Pembina Ekskul - ${per.bulanTahun}`);
     else if (sheet === 'jadwal' && cfg.mode === 'ekskul') executePrintDirect(buildEkskulJadwalDocHtml(per, ''), 'landscape', `Jadwal Kehadiran Ekskul - ${per.bulanTahun}`);
     else if (sheet === 'foto' && cfg.mode === 'ekskul') executePrintDirect(buildEkskulFotoDocHtml(per, ''), 'portrait', `Foto Kegiatan Ekskul - ${per.bulanTahun}`);
-    else executePrintDirect(buildHonorRekapDocHtml('', cfg.mode), 'landscape', `Rekapitulasi ${labelBase} Tahunan`);
+    else if (sheet === 'sertifikat' && cfg.mode === 'ekskul' && typeof buildEkskulCertDocHtml === 'function') executePrintDirect(buildEkskulCertDocHtml(per, ''), 'portrait', `Sertifikat Pembina Ekskul - ${per.bulanTahun}`);
+    else executePrintDirect(buildHonorDaftarDocHtml(per, '', cfg.mode), 'landscape', `Daftar ${labelBase} - ${per.bulanTahun}`);
 }
 
 function openHonorBatchModal() {
@@ -511,6 +573,7 @@ function openHonorBatchModal() {
     const toSel = document.getElementById('hbatch-to');
     const pSel = document.getElementById('hbatch-paper-size');
     if (pSel) pSel.value = appState.paperSize || 'F4';
+    document.getElementById('hbatch-guru-opts')?.classList.toggle('hidden', cfg.mode !== 'guru');
     document.getElementById('hbatch-ekskul-opts')?.classList.toggle('hidden', cfg.mode !== 'ekskul');
 
     const filtered = getFilteredPeriodsByMode(cfg.mode);
@@ -532,10 +595,26 @@ function refreshHonorBatchPreview() {
     const labelBase = cfg.mode === 'tukang' ? 'Daftar Upah Tukang' : (cfg.mode === 'ekskul' ? 'Daftar Honor Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Bukti Penerimaan Pulsa & Kuota' : 'Daftar Honorarium'));
     const filtered = getFilteredPeriodsByMode(cfg.mode);
     const incDaftar = Boolean(document.getElementById('hbatch-inc-daftar')?.checked);
+    const incSkHonor = cfg.mode === 'guru' && Boolean(document.getElementById('hbatch-inc-sk-honor')?.checked);
+    const incSk = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-sk')?.checked);
     const incJadwal = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-jadwal')?.checked);
     const incFoto = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-foto')?.checked);
+    const incCert = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-sertifikat')?.checked);
     const paperLabel = (PAPER_DIMENSIONS[appState.paperSize] || PAPER_DIMENSIONS.F4).label;
     const pages = [];
+
+    if (incSkHonor && typeof ensureHonorSkConfig === 'function' && typeof buildHonorSkDocHtml === 'function') {
+        const { recs: skRecs } = ensureHonorSkConfig();
+        skRecs.forEach((rec, rIdx) => {
+            pages.push({
+                orientation: 'portrait',
+                maxW: 'max-w-[210mm]',
+                badgeCls: 'bg-emerald-400 text-slate-950',
+                label: `SK Honor (1 Tahun) #${rIdx + 1} — ${rec.nama} (${rec.roleLabel}) (${paperLabel} Portrait)`,
+                html: buildHonorSkDocHtml(rec.key, 'paper-sheet print-page-break mx-auto', false)
+            });
+        });
+    }
 
     for (let i = fromIdx; i <= toIdx; i++) {
         const per = filtered[i];
@@ -543,11 +622,17 @@ function refreshHonorBatchPreview() {
         if (incDaftar) {
             pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-amber-400 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — ${labelBase} (${paperLabel} Landscape)`, html: buildHonorDaftarDocHtml(per, 'paper-sheet print-page-break mx-auto', cfg.mode) });
         }
+        if (incSk && typeof buildEkskulSkDocHtml === 'function') {
+            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-blue-400 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — SK / Surat Tugas Pembina (${paperLabel} Portrait)`, html: buildEkskulSkDocHtml(per, 'paper-sheet print-page-break mx-auto', false) });
+        }
         if (incJadwal) {
             pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-indigo-300 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — Jadwal & Kehadiran Pembina (${paperLabel} Landscape)`, html: buildEkskulJadwalDocHtml(per, 'paper-sheet print-page-break mx-auto') });
         }
         if (incFoto) {
             pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-pink-300 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — Foto Kegiatan Ekskul (${paperLabel} Portrait)`, html: buildEkskulFotoDocHtml(per, 'paper-sheet print-page-break mx-auto') });
+        }
+        if (incCert && typeof buildEkskulCertDocHtml === 'function') {
+            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-amber-300 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — Sertifikat Pembina Ekskul (${paperLabel} Portrait)`, html: buildEkskulCertDocHtml(per, 'paper-sheet print-page-break mx-auto') });
         }
     }
     currentHonorBatchPages = pages;
@@ -593,7 +678,6 @@ async function exportHonorToExcel() {
         const periodRecs = (activePer && Array.isArray(activePer.recipients)) ? activePer.recipients : appState[cfg.recKey];
         const activeRecs = periodRecs.filter(r => r.aktif);
         const totals = getActiveHonorTotals(periodRecs);
-        const rekapPeriods = getFilteredPeriodsByMode(cfg.mode);
         const ks = getKepalaSekolahForPrint();
         const bend = getBendaharaForPrint();
         const tglDok = activePer?.tanggal || activePer?.tanggalLunas || '';
@@ -709,21 +793,6 @@ async function exportHonorToExcel() {
             wsH.mergeCells(sigRow + 6, 2, sigRow + 6, 4); wsH.getCell(sigRow + 6, 2).value = ks.nip; wsH.getCell(sigRow + 6, 2).font = sigBold; wsH.getCell(sigRow + 6, 2).alignment = { horizontal: 'center' };
             wsH.mergeCells(sigRow + 6, 9, sigRow + 6, 12); wsH.getCell(sigRow + 6, 9).value = bend.nip; wsH.getCell(sigRow + 6, 9).font = sigBold; wsH.getCell(sigRow + 6, 9).alignment = { horizontal: 'center' };
         }
-
-        const wsR = wb.addWorksheet('REKAP_TAHUNAN', { views: [{ showGridLines: false }], pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
-        wsR.columns = [{ width: 6 }, { width: 18 }, { width: 12 }, { width: 16 }, { width: 42 }, { width: 14 }, { width: 16 }, { width: 14 }, { width: 16 }];
-        wsR.mergeCells('A1:I1'); wsR.getCell('A1').value = `${cfg.docTitleRekapPlain} - ${appState.school.sekolah}`; wsR.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsR.getCell('A1').alignment = { horizontal: 'center' };
-        ['No', 'Bulan', 'No. BNU', 'Tgl. Lunas Bayar', 'Uraian', 'Jml Penerima', 'Total Bruto', 'Total Pajak', 'Total Netto'].forEach((h, i) => {
-            const c = wsR.getCell(3, i + 1); c.value = h; c.font = { name: 'Times New Roman', size: 10, bold: true }; c.fill = headerFill; c.border = thinBorder; c.alignment = { horizontal: 'center' };
-        });
-        rekapPeriods.forEach((p, idx) => {
-            const pt = getActiveHonorTotals(p.recipients || appState[cfg.recKey]);
-            [idx + 1, p.bulanTahun, p.nomorBnu, fmtDateId(p.tanggalLunas || p.tanggal), p.uraian, pt.count, pt.bruto, pt.pajak, pt.netto].forEach((v, i) => {
-                const cell = wsR.getCell(4 + idx, i + 1); cell.value = v; cell.font = { name: 'Times New Roman', size: 10 }; cell.border = thinBorder;
-                if ([6, 7, 8].includes(i)) cell.numFmt = '#,##0';
-                else if ([0, 2, 3, 5].includes(i)) cell.alignment = { horizontal: 'center' };
-            });
-        });
 
         if (isEkskul) {
             const schedules = Array.isArray(activePer.schedules) ? activePer.schedules : [];

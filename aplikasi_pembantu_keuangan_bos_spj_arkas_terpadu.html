@@ -79,17 +79,49 @@
                 <!-- Menu Vertikal Terstruktur -->
                 <nav class="px-2.5 py-2.5 space-y-0.5 flex-1 overflow-y-auto" aria-label="Menu Utama">
                     <div class="sidebar-group-label">Ikhtisar</div>
+                    <button type="button" id="main-nav-profil" onclick="switchMainModule('profil')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
+                        <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-gear"></i></span>
+                        <span class="flex-1 truncate">Profil &amp; Pegawai</span>
+                    </button>
                     <button type="button" id="main-nav-dashboard" onclick="switchMainModule('dashboard')" class="sidebar-nav-item active w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
                         <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-table-columns"></i></span>
                         <span class="flex-1 truncate">Dashboard</span>
                     </button>
 
                     <div class="sidebar-group-label pt-2.5">Dokumen SPJ</div>
-                    <button type="button" id="main-nav-spj" onclick="switchMainModule('spj')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
-                        <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></span>
-                        <span class="flex-1 truncate">Import BKU &amp; SPJ</span>
-                        <span id="sb-badge-spj" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
-                    </button>
+                    <div id="nav-group-spj" class="sidebar-dropdown-group space-y-1">
+                        <button type="button" id="main-nav-spj" onclick="toggleSpjSidebarMenu(event)" aria-expanded="false" aria-controls="sidebar-spj-submenu" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
+                            <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                            <span class="flex-1 truncate">Import BKU &amp; SPJ</span>
+                            <span id="sb-badge-spj" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
+                            <i id="icon-spj-submenu-caret" class="fa-solid fa-chevron-down text-[10px] text-white/75 transition-transform duration-200"></i>
+                        </button>
+                        <div id="sidebar-spj-submenu" class="sidebar-submenu-pocket hidden space-y-1">
+                            <button type="button" id="spj-tab-import" onclick="openSpjSubmenu('import')" class="sidebar-subnav-item active w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+                                <span class="flex-1 truncate">Smart Import BKU ARKAS</span>
+                                <span id="badge-draft-count" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold tabular-nums">0</span>
+                            </button>
+                            <button type="button" id="spj-tab-referensi" onclick="openSpjSubmenu('referensi')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-table-list"></i></span>
+                                <span class="flex-1 truncate">Referensi BKU</span>
+                            </button>
+                            <button type="button" id="spj-tab-transaksi" onclick="openSpjSubmenu('transaksi')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-file-shield"></i></span>
+                                <span class="flex-1 truncate">Data Pendukung SIPLah</span>
+                                <span id="badge-tx-count" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold tabular-nums">0</span>
+                            </button>
+                            <button type="button" id="spj-tab-penyedia" onclick="openSpjSubmenu('penyedia')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-store"></i></span>
+                                <span class="flex-1 truncate">Data Penyedia / Toko</span>
+                            </button>
+                            <button type="button" id="spj-tab-rekonsiliasi" onclick="openSpjSubmenu('rekonsiliasi')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-magnifying-glass-dollar"></i></span>
+                                <span class="flex-1 truncate">Cek Sisa RKAS &amp; Endapan</span>
+                                <span id="badge-rkas-sisa-count" class="px-1.5 py-0.5 rounded bg-rose-200 text-rose-900 text-[10px] font-extrabold tabular-nums">0</span>
+                            </button>
+                        </div>
+                    </div>
                     <button type="button" id="main-nav-konsumsi" onclick="switchMainModule('konsumsi')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
                         <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-utensils"></i></span>
                         <span class="flex-1 truncate">Konsumsi &amp; Rapat</span>
@@ -111,15 +143,11 @@
                         <span id="sb-badge-pemeliharaan" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
                     </button>
 
-                    <div class="sidebar-group-label pt-2.5">Pembukuan &amp; Sistem</div>
+                    <div class="sidebar-group-label pt-2.5">Pembukuan</div>
                     <button type="button" id="main-nav-pendukung" onclick="switchMainModule('pendukung')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
                         <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-file-invoice"></i></span>
                         <span class="flex-1 truncate">Data Pendukung</span>
                         <span id="sb-badge-pendukung" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
-                    </button>
-                    <button type="button" id="main-nav-profil" onclick="switchMainModule('profil')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
-                        <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-gear"></i></span>
-                        <span class="flex-1 truncate">Profil &amp; Pegawai</span>
                     </button>
                 </nav>
             </div>
@@ -217,6 +245,9 @@
                 </div>
             </header>
 
+            <!-- Bilah Navigasi Kembali Cepat (Muncul saat membuka SPJ dari Referensi BKU / Audit BNU) -->
+            <div id="spj-return-banner" class="no-print hidden sticky top-[57px] z-[25] bg-[#eff6ff]/95 backdrop-blur-xs border-b border-blue-200/90 shadow-2xs"></div>
+
             <!-- ===================================================================== -->
             <!-- KONTEN UTAMA SPA (z-10)                                               -->
             <!-- ===================================================================== -->
@@ -307,7 +338,10 @@
     <script src="js/print/spj-docs.js"></script>
     <script src="js/print/siplah-docs.js"></script>
     <script src="js/print/konsumsi-docs.js"></script>
+    <script src="js/print/konsumsi-surat-docs.js"></script>
     <script src="js/print/honor-docs.js"></script>
+    <script src="js/print/honor-sk-docs.js"></script>
+    <script src="js/print/ekskul-sk-sertifikat-docs.js"></script>
     <script src="js/print/transpor-docs.js"></script>
     <script src="js/print/pemeliharaan-docs.js"></script>
     <script src="js/print/rkas-reconcile-docs.js"></script>

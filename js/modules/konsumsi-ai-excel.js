@@ -46,6 +46,7 @@ function renderKonsumsiActivePrintSheets() {
     const elK = document.getElementById('render-konsumsi-kegiatan-single');
     const elR = document.getElementById('render-konsumsi-resume-single');
     const elF = document.getElementById('render-konsumsi-foto-single');
+    if (typeof renderKonsumsiSuratSheet === 'function') renderKonsumsiSuratSheet();
     if (elH) elH.innerHTML = m ? buildPenerimaKonsumsiHtml(m, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
     if (elK) elK.innerHTML = m ? buildDaftarHadirKegiatanHtml(m, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
     if (elR) elR.innerHTML = m ? buildResumeRapatHtml(m, 'paper-sheet', true) : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
@@ -60,7 +61,8 @@ function printCurrentKonsumsiSheet() {
     if (!m) { toast('Belum ada data rapat.', 'error'); return; }
     if (appState.activeKonsumsiSheet === 'master') switchKonsumsiSheet('hadir');
     const sheet = appState.activeKonsumsiSheet;
-    if (sheet === 'hadir') executePrintDirect(buildPenerimaKonsumsiHtml(m), 'landscape', `Bukti Penerima Konsumsi - ${m.nomorBnu}`);
+    if (sheet === 'surat' && typeof printActiveKonsumsiSurat === 'function') printActiveKonsumsiSurat();
+    else if (sheet === 'hadir') executePrintDirect(buildPenerimaKonsumsiHtml(m), 'landscape', `Bukti Penerima Konsumsi - ${m.nomorBnu}`);
     else if (sheet === 'konsumsi') executePrintDirect(buildDaftarHadirKegiatanHtml(m), 'portrait', `Daftar Hadir Kegiatan - ${m.nomorBnu}`);
     else if (sheet === 'foto' && typeof buildDokumentasiKonsumsiHtml === 'function') executePrintDirect(buildDokumentasiKonsumsiHtml(m), 'portrait', `Dokumentasi Kegiatan - ${m.nomorBnu}`);
     else executePrintDirect(buildResumeRapatHtml(m), 'portrait', `Notulen Rapat - ${m.nomorBnu}`);
@@ -88,6 +90,7 @@ function refreshKonsumsiBatchPreview() {
     if (fromIdx > toIdx) [fromIdx, toIdx] = [toIdx, fromIdx];
 
     const filtered = getFilteredMeetings();
+    const incSurat = document.getElementById('kbatch-inc-surat')?.checked === true;
     const incHadir = document.getElementById('kbatch-inc-hadir').checked;
     const incKeg = document.getElementById('kbatch-inc-kegiatan').checked;
     const incRes = document.getElementById('kbatch-inc-resume').checked;
@@ -95,6 +98,7 @@ function refreshKonsumsiBatchPreview() {
     const paperLabel = (PAPER_DIMENSIONS[appState.paperSize] || PAPER_DIMENSIONS.F4).label;
     const mode = typeof getKonsumsiPrintMode === 'function' ? getKonsumsiPrintMode() : 'gabung';
     const pages = [];
+    const seenSuratIds = new Set();
     const seenCombinedHadirIds = new Set();
     const seenKegiatanIds = new Set();
     const seenFotoIds = new Set();
@@ -103,6 +107,15 @@ function refreshKonsumsiBatchPreview() {
         const m = filtered[i];
         if (!m) continue;
         const paired = (typeof findPairedConsumptionMeetings === 'function' ? findPairedConsumptionMeetings(m)[0] : null) || null;
+        if (incSurat && !seenSuratIds.has(m.id) && typeof buildActiveSuratKonsumsiHtml === 'function') {
+            seenSuratIds.add(m.id);
+            if (paired) seenSuratIds.add(paired.id);
+            const sData = typeof ensureMeetingSuratData === 'function' ? ensureMeetingSuratData(m) : null;
+            const sLbl = (typeof SURAT_KONSUMSI_TPL_META !== 'undefined' && sData && SURAT_KONSUMSI_TPL_META[sData.activeType])
+                ? SURAT_KONSUMSI_TPL_META[sData.activeType].label
+                : 'Surat Undangan / Jadwal Kombel';
+            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-blue-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — ${sLbl} (${paperLabel} Portrait)`, html: buildActiveSuratKonsumsiHtml(m, 'paper-sheet print-page-break mx-auto', false) });
+        }
         if (incHadir) {
             if (mode === 'gabung' && paired) {
                 if (!seenCombinedHadirIds.has(m.id)) {
@@ -152,6 +165,193 @@ function executeKonsumsiBatchPrint(filterOrientation = 'all') {
     executePrintDirect(list.map(p => p.html).join(''), mode, `Cetak Banyak Konsumsi Rapat (${list.length} Hal)`);
 }
 
+function ensureKonsumsiPbjTransaction(bulanKey, noBukti) {
+    const bnuUp = String(noBukti || '').trim().toUpperCase();
+    if (!bnuUp) return null;
+    const allMtgs = appState.meetings || [];
+    let rows = allMtgs.filter(m =>
+        (!bulanKey || bulanKey === 'all' || getMeetingMonthKey(m) === bulanKey) &&
+        String(m.nomorBnu || '').trim().toUpperCase() === bnuUp
+    );
+    if (rows.length === 0) {
+        rows = allMtgs.filter(m => String(m.nomorBnu || '').trim().toUpperCase() === bnuUp);
+    }
+    const matchingDrafts = (appState.drafts || []).filter(d =>
+        d.kategori === 'konsumsi' &&
+        (!bulanKey || bulanKey === 'all' || getDraftMonthKey(d) === bulanKey) &&
+        String(d.noBukti || '').trim().toUpperCase() === bnuUp
+    );
+    if (rows.length === 0 && matchingDrafts.length === 0) return null;
+
+    const mKey = (bulanKey && bulanKey !== 'all')
+        ? bulanKey
+        : (rows[0] ? getMeetingMonthKey(rows[0]) : getDraftMonthKey(matchingDrafts[0]));
+
+    let jalur = 'siplah';
+    if (matchingDrafts.some(d => d.jalurPengadaan === 'non_siplah')) jalur = 'non_siplah';
+    else if (matchingDrafts.some(d => d.jalurPengadaan === 'siplah')) jalur = 'siplah';
+    else if (rows.some(m => m.jalurPengadaan === 'non_siplah')) jalur = 'non_siplah';
+    else if (typeof detectSiplahChannelForBnu === 'function') {
+        const det = detectSiplahChannelForBnu(matchingDrafts.length ? matchingDrafts : [{ noBukti: bnuUp, bulanKey: mKey, rekening: rows[0]?.kodeKegiatan || '5.1.02.01.01.0055' }], appState.bkuLedger || [], appState.pajakItems || [], appState.schoolSiplahPrefs);
+        jalur = det.jalur;
+    }
+
+    const existing = (appState.transactions || []).find(t =>
+        getTxMonthKey(t) === mKey && String(t.noBukti || '').trim().toUpperCase() === bnuUp
+    );
+    const katSiplah = jalur === 'non_siplah'
+        ? 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)'
+        : 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
+
+    if (existing) {
+        existing.isKonsumsiPbj = true;
+        existing.jalurPengadaan = jalur;
+        if (jalur === 'non_siplah' && (!existing.kategoriSiplah || /melalui\s+SIPLah/i.test(existing.kategoriSiplah))) {
+            existing.kategoriSiplah = katSiplah;
+        } else if (jalur === 'siplah' && existing.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
+            existing.kategoriSiplah = katSiplah;
+        }
+        return existing;
+    }
+
+    const first = rows[0] || matchingDrafts[0];
+    const tglBayar = first.tanggalLunas || first.tanggal || new Date().toISOString().slice(0, 10);
+    const tglKeg = first.tanggal || tglBayar;
+    const idxStr = String((appState.transactions || []).length + 1).padStart(2, '0');
+    const yr = tglBayar.slice(0, 4) || appState.school.tahun || '2026';
+    const rom = typeof toRomanMonth === 'function' ? toRomanMonth(tglBayar) : 'I';
+    const tahapInfo = typeof getBosTahapFromIso === 'function' ? getBosTahapFromIso(tglBayar) : { label: 'Tahap I', kode: 'BOS-I' };
+    const defaultVendorId = (appState.vendors || []).find(v => /warung|catering|katering|makan|snack/i.test(v.nama || ''))?.id || appState.vendors?.[0]?.id || '';
+
+    const usedDraftIds = new Set();
+    const items = (rows.length > 0 ? rows : matchingDrafts).map(m => {
+        const ag = m.agenda || m.uraian || 'Konsumsi Rapat Sekolah';
+        const mAgenda = ag.trim().toLowerCase();
+        let matched = matchingDrafts.find(d => m.sourceDraftId && d.id === m.sourceDraftId);
+        if (!matched) matched = matchingDrafts.find(d => !usedDraftIds.has(d.id) && (d.uraian || '').trim().toLowerCase() === mAgenda);
+        if (!matched) matched = matchingDrafts.find(d => !usedDraftIds.has(d.id) && getConsumptionType(d.uraian) === getConsumptionType(ag));
+        if (!matched) matched = matchingDrafts.find(d => !usedDraftIds.has(d.id));
+        if (matched) usedDraftIds.add(matched.id);
+        const price = matched ? (Number(matched.jumlah) || 0) : (Number(m.nominal ?? m.jumlah) || 0);
+        const meta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta({ ...m, agenda: ag, kodeKegiatan: m.kodeKegiatan || m.rekening, nominal: price }) : null;
+        const isExactRkas = meta && price > 0 && (meta.totalPorsi * meta.hargaSatuan === price);
+        return {
+            nama: ag,
+            vol: isExactRkas ? meta.totalPorsi : 1,
+            satuan: isExactRkas ? 'Porsi / Box' : 'paket',
+            harga: isExactRkas ? meta.hargaSatuan : price
+        };
+    });
+
+    const agendaList = (rows.length > 0 ? rows.map(r => r.agenda) : matchingDrafts.map(d => d.uraian)).filter(Boolean);
+    const uraianGabung = agendaList.length <= 1
+        ? (agendaList[0] || 'Konsumsi Rapat')
+        : agendaList.slice(0, 2).join(' & ') + (agendaList.length > 2 ? ` (+${agendaList.length - 2} lainnya)` : '');
+
+    const newTx = {
+        id: 'tx-kons-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        bulanKey: mKey,
+        isKonsumsiPbj: true,
+        jalurPengadaan: jalur,
+        kategoriSiplah: katSiplah,
+        jenis: 'Belanja Barang',
+        noBukti: first.nomorBnu || first.noBukti || bnuUp,
+        program: first.program || '04.06.01.',
+        tanggal: tglBayar,
+        sumberDana: appState.school.sumberDana || 'Bantuan Operasional Sekolah (BOS)',
+        tahapLabel: tahapInfo.label,
+        rekening: first.kodeKegiatan || first.rekening || '5.1.02.01.01.0055',
+        vendorId: defaultVendorId,
+        uraian: uraianGabung,
+        uraianKwitansi: '',
+        noUrut: idxStr,
+        kodeKategori: 'konsumsi',
+        kodeTahap: tahapInfo.kode,
+        lamaPengerjaan: '1 Hari',
+        tglPesanan: tglKeg,
+        noPesanan: `${idxStr}/konsumsi/${tahapInfo.kode}/${rom}/${yr}`,
+        tglBast: tglKeg,
+        noBast: `${idxStr}//BAST/konsumsi/${tahapInfo.kode}/${rom}/${yr}`,
+        noShp: `${idxStr}//SHP/konsumsi/${tahapInfo.kode}/${rom}/${yr}`,
+        tglKwitansi: tglBayar,
+        noKwitansi: `${idxStr}/KW/BOS/${yr}`,
+        biayaKirim: 0,
+        cetakLampiranGambar: true,
+        photoLayout: '2',
+        photos: [],
+        items,
+        taxes: []
+    };
+    appState.transactions.push(newTx);
+    if (typeof syncPajakRekapToTransactions === 'function') syncPajakRekapToTransactions();
+    return newTx;
+}
+
+function openKonsumsiPbjDoc(bulanKey, noBukti) {
+    const tx = ensureKonsumsiPbjTransaction(bulanKey, noBukti);
+    if (!tx) {
+        toast(`Data konsumsi untuk ${noBukti || 'rapat ini'} tidak ditemukan.`, 'error');
+        return false;
+    }
+    const isNon = tx.jalurPengadaan === 'non_siplah';
+    const mk = getTxMonthKey(tx);
+    const bnuUp = String(tx.noBukti || '').trim().toUpperCase();
+    const prevMonth = appState.activeMonth || 'all';
+    const curMtg = typeof getActiveMeeting === 'function' ? getActiveMeeting() : null;
+    appState.activeMonth = mk;
+    const txIdx = (appState.transactions || []).findIndex(t => t.id === tx.id);
+    if (txIdx >= 0) appState.activeTxIndex = txIdx;
+
+    if (typeof pushSpjNavFrame === 'function') {
+        pushSpjNavFrame({
+            kind: 'konsumsi_to_pbj',
+            source: 'konsumsi',
+            originMod: 'konsumsi',
+            originSub: '',
+            originLabel: 'Konsumsi & Rapat',
+            originMeetingId: curMtg?.id || '',
+            targetMod: 'spj',
+            targetSub: 'transaksi',
+            prevMonth,
+            bulanKey: mk,
+            noBukti: bnuUp,
+            kategori: isNon ? 'non_siplah' : 'spj',
+            uraian: tx.uraian || '',
+            focusOnly: Boolean(bnuUp),
+            queue: [],
+            queueIndex: -1
+        }, { replaceTopIfSameKind: true });
+    }
+
+    saveState();
+    renderAllMonthBars();
+    window._isJumpingToBnu = true;
+    try {
+        switchMainModule('spj', { preserveFocus: true });
+        switchSpjTab('transaksi');
+        if (typeof selectTransactionById === 'function') selectTransactionById(tx.id);
+        if (typeof switchSpjSheet === 'function') {
+            switchSpjSheet(isNon ? 'utama' : 'workplan');
+        }
+    } finally {
+        window._isJumpingToBnu = false;
+    }
+    if (typeof renderSpjReturnBanner === 'function') renderSpjReturnBanner();
+    toast(isNon
+        ? `Membuka 7 Sheet PBJ Lengkap (Non-SIPLah) untuk Konsumsi ${bnuUp}.`
+        : `Membuka Workplan (SIPLah) untuk Konsumsi ${bnuUp}.`, 'success');
+    return true;
+}
+
+function openActiveKonsumsiPbjDoc() {
+    const mtg = typeof getActiveMeeting === 'function' ? getActiveMeeting() : null;
+    if (!mtg || !mtg.nomorBnu) {
+        toast('Pilih data rapat/konsumsi yang memiliki Nomor BNU terlebih dahulu.', 'error');
+        return false;
+    }
+    return openKonsumsiPbjDoc(getMeetingMonthKey(mtg), mtg.nomorBnu);
+}
+
 function sendKonsumsiToSpjTx() {
     const filteredMtgs = getFilteredMeetings();
     if (filteredMtgs.length === 0) { toast(`Belum ada data rapat/konsumsi untuk ${formatMonthKeyLabel(appState.activeMonth || 'all')}.`, 'error'); return; }
@@ -160,76 +360,24 @@ function sendKonsumsiToSpjTx() {
         const mKey = getMeetingMonthKey(m);
         const bnu = (m.nomorBnu || m.id || ('KONS-' + i)).trim().toUpperCase();
         const key = `${mKey}||${bnu}`;
-        if (!groups[key]) groups[key] = { mKey, bnu, rows: [] };
-        groups[key].rows.push(m);
+        if (!groups[key]) groups[key] = { mKey, bnu };
     });
 
     let addedCount = 0;
-    const defaultVendorId = appState.vendors[0]?.id || '';
     Object.values(groups).forEach(g => {
-        const { mKey, bnu, rows } = g;
-        if (appState.transactions.some(t => getTxMonthKey(t) === mKey && (t.noBukti || '').trim().toUpperCase() === bnu)) return;
-        const first = rows[0];
-        const tglBayar = first.tanggalLunas || first.tanggal || new Date().toISOString().slice(0, 10);
-        const tglKeg = first.tanggal || tglBayar;
-        const idxStr = String(appState.transactions.length + 1).padStart(2, '0');
-        const yr = tglBayar.slice(0, 4) || appState.school.tahun || '2026';
-
-        const matchingDrafts = appState.drafts.filter(d => getDraftMonthKey(d) === mKey && (d.noBukti || '').trim().toUpperCase() === bnu);
-        const usedDraftIds = new Set();
-        const items = rows.map(m => {
-            const mAgenda = (m.agenda || '').trim().toLowerCase();
-            let matched = matchingDrafts.find(d => d.id === m.sourceDraftId);
-            if (!matched) matched = matchingDrafts.find(d => !usedDraftIds.has(d.id) && (d.uraian || '').trim().toLowerCase() === mAgenda);
-            if (!matched) matched = matchingDrafts.find(d => !usedDraftIds.has(d.id) && getConsumptionType(d.uraian) === getConsumptionType(m.agenda));
-            if (!matched) matched = matchingDrafts.find(d => !usedDraftIds.has(d.id));
-            if (matched) usedDraftIds.add(matched.id);
-            const price = matched ? (Number(matched.jumlah) || 0) : (Number(m.nominal) || 0);
-            const meta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta({ ...m, nominal: price }) : null;
-            const isExactRkas = meta && price > 0 && (meta.totalPorsi * meta.hargaSatuan === price);
-            return {
-                nama: m.agenda || 'Konsumsi Rapat Sekolah',
-                vol: isExactRkas ? meta.totalPorsi : 1,
-                satuan: isExactRkas ? 'Porsi / Box' : 'paket',
-                harga: isExactRkas ? meta.hargaSatuan : price
-            };
-        });
-
-        const uraianGabung = rows.length === 1
-            ? (first.agenda || 'Konsumsi Rapat')
-            : rows.map(r => r.agenda).slice(0, 2).join(' & ') + (rows.length > 2 ? ` (+${rows.length - 2} lainnya)` : '');
-
-        appState.transactions.push({
-            id: 'tx-kons-' + Date.now() + '-' + addedCount,
-            bulanKey: mKey,
-            jenis: 'Belanja Barang',
-            noBukti: first.nomorBnu || bnu,
-            tanggal: tglBayar,
-            sumberDana: appState.school.sumberDana || 'BOSP Reguler',
-            rekening: first.kodeKegiatan || '5.1.02.01.01.0055',
-            vendorId: defaultVendorId,
-            uraian: uraianGabung,
-            tglPesanan: tglKeg,
-            noPesanan: `${idxStr}/NP/BOS/${yr}`,
-            tglBast: tglKeg,
-            noBast: `${idxStr}/BAST/BOS/${yr}`,
-            tglKwitansi: tglBayar,
-            noKwitansi: `${idxStr}/KW/BOS/${yr}`,
-            items,
-            taxes: []
-        });
-        addedCount++;
+        const existed = (appState.transactions || []).some(t => getTxMonthKey(t) === g.mKey && String(t.noBukti || '').trim().toUpperCase() === g.bnu);
+        const tx = ensureKonsumsiPbjTransaction(g.mKey, g.bnu);
+        if (tx && !existed) addedCount++;
     });
 
-    if (typeof syncPajakRekapToTransactions === 'function') syncPajakRekapToTransactions();
     saveState();
     renderAllMonthBars();
     renderTransactionsTable();
     switchMainModule('spj');
     switchSpjTab('transaksi');
     toast(addedCount > 0
-        ? `${addedCount} transaksi SPJ Konsumsi dibuat! Lengkapi penyedia/harga bila perlu lalu cetak 5 SPJ.`
-        : 'Semua No. BNU dari Konsumsi & Rapat pada bulan ini sudah ada di Daftar Transaksi SPJ.',
+        ? `${addedCount} transaksi PBJ Konsumsi dibuat (otomatis mengikuti jalur SIPLah / Non-SIPLah masing-masing BNU)!`
+        : 'Semua No. BNU dari Konsumsi & Rapat pada bulan ini sudah ada di Data Pendukung SIPLah.',
         addedCount > 0 ? 'success' : 'info');
 }
 

@@ -3,9 +3,9 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
     const sourceDrafts = Array.isArray(targetMonths)
         ? appState.drafts.filter(d => targetMonths.includes(getDraftMonthKey(d)))
         : getFilteredDrafts();
-    const spjDrafts = sourceDrafts.filter(d => d.kategori === 'spj');
+    const spjDrafts = sourceDrafts.filter(d => d.kategori === 'spj' || d.kategori === 'non_siplah');
     if (spjDrafts.length === 0) {
-        if (!silent) toast('Tidak ada baris kategori SPJ Barang/Jasa di draf bulan aktif.', 'error');
+        if (!silent) toast('Tidak ada baris kategori SIPLah / Non-SIPLah di draf bulan aktif.', 'error');
         return 0;
     }
 
@@ -23,13 +23,35 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
     });
 
     // Bersihkan transaksi SPJ pada bulan terkait yang BNU-nya sudah pindah kategori atau duplikat
+    // Pertahankan transaksi PBJ Konsumsi (isKonsumsiPbj) milik BNU konsumsi yang masih ada!
     const allScopeMonths = new Set(sourceDrafts.map(d => getDraftMonthKey(d)));
+    const konsDraftMap = new Map();
+    sourceDrafts.filter(d => d.kategori === 'konsumsi').forEach(d => {
+        const k = `${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`;
+        if (!konsDraftMap.has(k)) konsDraftMap.set(k, []);
+        konsDraftMap.get(k).push(d);
+    });
     const seenTxKeys = new Set();
     appState.transactions = (appState.transactions || []).filter(t => {
         const mKey = getTxMonthKey(t);
         const bnu = (t.noBukti || '').trim().toUpperCase();
         const key = `${mKey}||${bnu}`;
-        if (allScopeMonths.has(mKey) && /^BNU/i.test(bnu) && !validSpjKeys.has(key)) return false;
+        const konsRows = konsDraftMap.get(key);
+        const isKonsPbj = Boolean(t.isKonsumsiPbj) || (Boolean(konsRows) && /^5\.1\.02\.01\.01\.005[2-8]$/.test(String(t.rekening || '').replace(/\s+/g, '')));
+        if (isKonsPbj && konsRows) {
+            t.isKonsumsiPbj = true;
+            const kJalur = konsRows.some(r => r.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah';
+            t.jalurPengadaan = kJalur;
+            if (kJalur === 'non_siplah' && (!t.kategoriSiplah || /melalui\s+SIPLah/i.test(t.kategoriSiplah))) {
+                t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)';
+            } else if (kJalur === 'siplah' && t.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
+                t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
+            }
+            if (seenTxKeys.has(key)) return false;
+            seenTxKeys.add(key);
+            return true;
+        }
+        if (allScopeMonths.has(mKey) && /^(BNU|BPU)/i.test(bnu) && !validSpjKeys.has(key)) return false;
         if (seenTxKeys.has(key)) return false;
         seenTxKeys.add(key);
         return true;
@@ -45,7 +67,14 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
             ? first.uraian
             : rows.map(r => r.uraian).slice(0, 3).join(', ') + (rows.length > 3 ? `, dkk (${rows.length} item)` : '');
         const existingTx = appState.transactions.find(t => getTxMonthKey(t) === mKey && (t.noBukti || '').trim().toUpperCase() === bnu.toUpperCase());
+        const jalurPengadaan = rows.some(r => r.kategori === 'non_siplah') ? 'non_siplah' : 'siplah';
         if (existingTx) {
+            existingTx.jalurPengadaan = jalurPengadaan;
+            if (jalurPengadaan === 'non_siplah' && (!existingTx.kategoriSiplah || /melalui\s+SIPLah/i.test(existingTx.kategoriSiplah))) {
+                existingTx.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)';
+            } else if (jalurPengadaan === 'siplah' && existingTx.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
+                existingTx.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
+            }
             const curTotal = (existingTx.items || []).reduce((s, it) => s + ((Number(it.vol) || 1) * (Number(it.harga) || 0)), 0);
             if (curTotal !== expectedTotal || existingTx.tanggal !== first.tanggal) {
                 existingTx.tanggal = first.tanggal;
@@ -74,6 +103,10 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
         appState.transactions.push({
             id: 'tx-bku-' + Date.now() + '-' + addedCount,
             bulanKey: mKey,
+            jalurPengadaan,
+            kategoriSiplah: jalurPengadaan === 'non_siplah'
+                ? 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)'
+                : 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah',
             jenis: first.jenis || 'Belanja Barang',
             noBukti: bnu,
             program: first.program || '03.03.06.',
@@ -155,6 +188,8 @@ function createMeetingObjectsFromDraftList(draftRows, defaultNotulis, defaultQty
             ketTamu: smart.ketTamu,
             namaTamu: '',
             nominal,
+            jalurPengadaan: d.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'siplah',
+            jalurManualOverride: Boolean(d.jalurManualOverride),
             notulisId: defaultNotulis,
             cetakDaftarHadir: !isSnack,
             cetakResume: !isSnack,
@@ -490,14 +525,29 @@ function autoSendDraftsToKuota(silent = false, targetMonths = null) {
 const BKU_DISTRIBUTORS = [
     {
         key: 'spj',
-        label: 'SPJ Barang/Jasa',
-        filterLabel: 'SPJ Barang / Jasa / Modal',
-        shortLabel: 'SPJ',
-        shortBtnLabel: 'Kirim ke SPJ (Grup BNU)',
+        label: 'SIPLah',
+        filterLabel: 'Pengadaan SIPLah (Workplan)',
+        shortLabel: 'SIPLah',
+        shortBtnLabel: 'Kirim ke SIPLah (Workplan)',
         icon: 'fa-file-invoice-dollar',
         badgeCls: 'bg-blue-100 text-blue-800',
         selectCls: 'bg-blue-100 text-blue-800 border-blue-200',
         btnCls: 'bg-blue-600 hover:bg-blue-700 text-white',
+        unit: 'transaksi',
+        preSync: null,
+        handler: (s, m) => autoGroupDraftsToSpj(s, m),
+        openModule: () => { switchMainModule('spj'); switchSpjTab('transaksi'); }
+    },
+    {
+        key: 'non_siplah',
+        label: 'Non-SIPLah',
+        filterLabel: 'Pengadaan Non-SIPLah (7 Sheet)',
+        shortLabel: 'Non-SIPLah',
+        shortBtnLabel: 'Kirim ke Non-SIPLah (7 Sheet)',
+        icon: 'fa-folder-open',
+        badgeCls: 'bg-violet-100 text-violet-800',
+        selectCls: 'bg-violet-100 text-violet-800 border-violet-200',
+        btnCls: 'bg-violet-600 hover:bg-violet-700 text-white',
         unit: 'transaksi',
         preSync: null,
         handler: (s, m) => autoGroupDraftsToSpj(s, m),

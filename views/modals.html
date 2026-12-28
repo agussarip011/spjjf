@@ -457,6 +457,7 @@
         <div class="flex items-center gap-1.5"><span class="font-semibold">Dari Rapat #:</span><select id="kbatch-from" onchange="refreshKonsumsiBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
         <div class="flex items-center gap-1.5"><span class="font-semibold">Sampai Rapat #:</span><select id="kbatch-to" onchange="refreshKonsumsiBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
         <div class="flex flex-wrap items-center gap-3 ml-auto">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-surat" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#0d5da6]"><span>Surat Undangan / Jadwal Kombel (Portrait)</span></label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-hadir" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#107c41]"><span>Bukti Konsumsi (Landscape)</span></label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-kegiatan" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#107c41]"><span>Daftar Hadir (Portrait)</span></label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="kbatch-inc-resume" checked onchange="refreshKonsumsiBatchPreview()" class="accent-[#107c41]"><span>Resume (Sesuai Centang)</span></label>
@@ -497,9 +498,14 @@
         <div class="flex items-center gap-1.5"><span class="font-semibold">Sampai Periode #:</span><select id="hbatch-to" onchange="refreshHonorBatchPreview()" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select></div>
         <div class="flex flex-wrap items-center gap-3 ml-auto">
             <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold"><input type="checkbox" id="hbatch-inc-daftar" checked onchange="refreshHonorBatchPreview()" class="accent-[#107c41]"><span>Daftar / Bukti Penerimaan (Landscape)</span></label>
+            <span id="hbatch-guru-opts" class="hidden inline-flex flex-wrap items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-[#107c41]"><input type="checkbox" id="hbatch-inc-sk-honor" onchange="refreshHonorBatchPreview()" class="accent-[#107c41]"><span>SK Honor / SPK 1 Tahun (Portrait)</span></label>
+            </span>
             <span id="hbatch-ekskul-opts" class="hidden inline-flex flex-wrap items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-[#0d5da6]"><input type="checkbox" id="hbatch-inc-sk" checked onchange="refreshHonorBatchPreview()" class="accent-[#0d5da6]"><span>SK / Surat Tugas (Portrait)</span></label>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-indigo-800"><input type="checkbox" id="hbatch-inc-jadwal" checked onchange="refreshHonorBatchPreview()" class="accent-indigo-600"><span>Jadwal Kehadiran Ekskul (Landscape)</span></label>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-pink-800"><input type="checkbox" id="hbatch-inc-foto" checked onchange="refreshHonorBatchPreview()" class="accent-pink-600"><span>Foto Kegiatan Ekskul (Portrait)</span></label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-amber-800"><input type="checkbox" id="hbatch-inc-sertifikat" checked onchange="refreshHonorBatchPreview()" class="accent-amber-600"><span>Sertifikat Pembina (Portrait)</span></label>
             </span>
         </div>
     </div>
@@ -558,7 +564,7 @@
         <div class="p-4 space-y-4 text-xs text-slate-700 max-h-[80vh] overflow-y-auto">
             <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
                 <div class="font-bold text-sky-900">Cara 1: Unggah File Excel (.xlsx / .xls / .csv)</div>
-                <p class="text-[11px] text-slate-600">Urutan kolom: <strong>Nama Lengkap | NIP/NUPTK | Jabatan | Gol./Ruang</strong>.</p>
+                <p class="text-[11px] text-slate-600">Urutan kolom wajib: <strong>Nama Lengkap | NIP/NUPTK | Jabatan | Gol./Ruang</strong>. Kolom opsional pelengkap SK Honor: <strong>Status | Tugas/Mengajar Kelas | Tempat, Tgl Lahir | Pendidikan | Alamat</strong>.</p>
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                     <label class="px-3 py-2 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
                         <i class="fa-solid fa-folder-open"></i><span>Pilih File Excel / CSV</span>
