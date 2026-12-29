@@ -599,7 +599,7 @@ function sanitizeState(parsed) {
         const finalTotalPorsi = (hasValidSmartQty || isStaleTamuPrice || !(Number(m?.totalPorsi) > 0)) ? smart.totalPorsi : Number(m?.totalPorsi);
         return {
             ...m,
-            bulanKey: m?.bulanKey || getMonthKeyFromIso(m?.tanggal || m?.tanggalLunas),
+            bulanKey: m?.bulanKey || getMonthKeyFromIso(m?.tanggalLunas || m?.tanggal),
             jumlahPeserta: finalQty,
             volumePerOrang: finalVol,
             hargaSatuan: finalHarga,

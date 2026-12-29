@@ -273,6 +273,9 @@ function autoSendDraftsToKonsumsi(silent = false, targetMonths = null) {
 
     const created = createMeetingObjectsFromDraftList(toImport, defaultNotulis, defaultQty);
     appState.meetings = appState.meetings.concat(created);
+    if (typeof autoAssignSmartKonsumsiDates === 'function') {
+        autoAssignSmartKonsumsiDates(appState.meetings, { respectManual: true, drafts: appState.drafts });
+    }
     appState.activeMeetingIndex = Math.max(0, appState.meetings.length - created.length);
     if (!silent) {
         saveState();

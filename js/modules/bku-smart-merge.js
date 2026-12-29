@@ -381,6 +381,7 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
             id: m.id,
             pairGroupId: m.pairGroupId || '',
             tanggal: m.tanggal || '',
+            tanggalManual: Boolean(m.tanggalManual),
             tanggalLunas: m.tanggalLunas || '',
             waktu: m.waktu || '',
             tempat: m.tempat || '',
@@ -647,6 +648,10 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
 
         m.id = saved.id || m.id;
         if (saved.pairGroupId) m.pairGroupId = saved.pairGroupId;
+        if (saved.tanggalManual && saved.tanggal) {
+            m.tanggal = saved.tanggal;
+            m.tanggalManual = true;
+        }
         if (saved.waktu) m.waktu = saved.waktu;
         if (saved.tempat) m.tempat = saved.tempat;
         if (saved.notulisId) m.notulisId = saved.notulisId;

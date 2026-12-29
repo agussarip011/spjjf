@@ -28,7 +28,7 @@ function formatMonthKeyLabel(monthKey) {
 
 function getDraftMonthKey(d) { return d?.bulanKey || getMonthKeyFromIso(d?.tanggal); }
 function getTxMonthKey(tx) { return tx?.bulanKey || getMonthKeyFromIso(tx?.tanggal); }
-function getMeetingMonthKey(m) { return m?.bulanKey || getMonthKeyFromIso(m?.tanggal || m?.tanggalLunas); }
+function getMeetingMonthKey(m) { return m?.bulanKey || getMonthKeyFromIso(m?.tanggalLunas || m?.tanggal); }
 function getHonorPeriodMonthKey(p) { return p?.bulanKey || getMonthKeyFromLabel(p?.bulanTahun) || getMonthKeyFromIso(p?.tanggal || p?.tanggalLunas); }
 function getTransporMonthKey(tr) { return tr?.bulanKey || getMonthKeyFromIso(tr?.tanggal); }
 

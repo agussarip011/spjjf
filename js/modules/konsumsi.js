@@ -261,6 +261,361 @@ function setKonsumsiPrintMode() {
 
 function syncKonsumsiPrintModeButtons() {}
 
+// ==================== AUTO-GENERATE TANGGAL KEGIATAN KONSUMSI PINTAR ====================
+// Aturan:
+// 1) Setiap nomor bukti (dan setiap pasangan kegiatan rapel) wajib mendapat tanggal kegiatan BERBEDA di hari kerja efektif.
+// 2) Jika bulan sebelumnya 0 transaksi (mis. Juli kosong karena BOS belum cair lalu dirapel di Agustus),
+//    kegiatan bulan sebelumnya (mis. MPLS / Kombel ke-1) ditempatkan di bulan sebelumnya,
+//    sedangkan Tgl. Lunas Bayar & bulanKey BKU TETAP mengikuti bulan berjalan (Agustus).
+const KONSUMSI_NATIONAL_HOLIDAYS = new Set([
+    // 2026
+    '2026-01-01', '2026-01-16', '2026-02-17', '2026-03-19', '2026-03-20', '2026-03-21', '2026-03-22',
+    '2026-04-03', '2026-05-01', '2026-05-14', '2026-05-27', '2026-05-31', '2026-06-01', '2026-06-16',
+    '2026-08-17', '2026-08-25', '2026-12-25',
+    // 2027
+    '2027-01-01', '2027-01-05', '2027-02-06', '2027-03-09', '2027-03-10', '2027-03-11',
+    '2027-03-26', '2027-05-01', '2027-05-06', '2027-05-16', '2027-05-20', '2027-06-01',
+    '2027-06-06', '2027-08-14', '2027-08-17', '2027-12-25'
+]);
+
+function _getKonsumsiWorkingDays(year, month) {
+    const yr = parseInt(year, 10) || 2026;
+    const mo = Math.max(1, Math.min(12, parseInt(month, 10) || 1));
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const out = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(yr, mo - 1, d, 12, 0, 0);
+        const dow = dt.getDay();
+        if (dow === 0 || dow === 6) continue;
+        const iso = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (KONSUMSI_NATIONAL_HOLIDAYS.has(iso)) continue;
+        out.push({ iso, day: d, dow });
+    }
+    return out;
+}
+
+function _parseBnuNumericOrder(bnu) {
+    const m = String(bnu || '').trim().toUpperCase().match(/^([A-Z]+)(\d+)/);
+    return m ? parseInt(m[2], 10) : 999999;
+}
+
+function _pickUnusedWorkingDay(workDays, usedDates, opts = {}) {
+    if (!workDays || !workDays.length) return '';
+    const minDay = opts.minDay || 1;
+    const maxDay = opts.maxDay || 31;
+    const preferredDay = opts.preferredDay || 0;
+    const preferDow = opts.preferDow || 0; // mis. 4 = Kamis untuk Kombel
+    const minGapDays = opts.minGapDays || 0;
+    const usedNumsInMonth = Array.from(usedDates)
+        .filter(iso => workDays[0] && iso.startsWith(workDays[0].iso.slice(0, 7)))
+        .map(iso => parseInt(iso.slice(8, 10), 10))
+        .filter(Number.isFinite);
+
+    const inWindow = workDays.filter(w => w.day >= minDay && w.day <= maxDay && !usedDates.has(w.iso));
+    const fallbackUnused = workDays.filter(w => !usedDates.has(w.iso));
+    const pool = inWindow.length > 0 ? inWindow : (fallbackUnused.length > 0 ? fallbackUnused : workDays);
+
+    if (preferredDay > 0) {
+        const sorted = pool.slice().sort((a, b) => {
+            const dowBonusA = (preferDow && a.dow === preferDow) ? -2 : 0;
+            const dowBonusB = (preferDow && b.dow === preferDow) ? -2 : 0;
+            return (Math.abs(a.day - preferredDay) + dowBonusA) - (Math.abs(b.day - preferredDay) + dowBonusB);
+        });
+        return sorted[0].iso;
+    }
+
+    if (preferDow > 0) {
+        const dowPool = pool.filter(w => w.dow === preferDow);
+        if (dowPool.length > 0) {
+            if (minGapDays > 0 && usedNumsInMonth.length > 0) {
+                const spaced = dowPool.find(w => usedNumsInMonth.every(u => Math.abs(w.day - u) >= minGapDays));
+                if (spaced) return spaced.iso;
+            }
+            return dowPool[0].iso;
+        }
+    }
+
+    if (minGapDays > 0 && usedNumsInMonth.length > 0) {
+        const spaced = pool.find(w => usedNumsInMonth.every(u => Math.abs(w.day - u) >= minGapDays));
+        if (spaced) return spaced.iso;
+    }
+    return pool[0].iso;
+}
+
+function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = null) {
+    const list = Array.isArray(meetingsList) ? meetingsList : [];
+    if (list.length === 0) return { updatedUnits: 0, movedToPrevMonth: 0 };
+    const respectManual = opts?.respectManual !== false;
+    const targetMonthFilter = (opts?.monthKey && opts.monthKey !== 'all') ? String(opts.monthKey) : '';
+    const draftsSrc = Array.isArray(opts?.drafts) ? opts.drafts : (Array.isArray(appState?.drafts) ? appState.drafts : []);
+
+    // Kumpulkan bulan yang memiliki transaksi belanja (untuk mendeteksi bulan kosong seperti Juli = 0 transaksi)
+    const monthsWithBelanja = new Set();
+    draftsSrc.forEach(d => {
+        const mk = typeof getDraftMonthKey === 'function' ? getDraftMonthKey(d) : (d?.bulanKey || getMonthKeyFromIso(d?.tanggal));
+        if (mk && /^\d{4}-\d{2}$/.test(mk)) monthsWithBelanja.add(mk);
+    });
+    const monthsWithKonsumsi = new Set();
+    list.forEach(m => {
+        const payMk = m.bulanKey || getMonthKeyFromIso(m.tanggalLunas || m.tanggal);
+        if (payMk && /^\d{4}-\d{2}$/.test(payMk)) {
+            monthsWithKonsumsi.add(payMk);
+            monthsWithBelanja.add(payMk);
+        }
+    });
+
+    // Kelompokkan per bulan pembayaran BKU -> per unit kegiatan (pairGroupId agar Makan+Snack 1 acara sama tanggalnya, tapi BNU berbeda / rapel 2 pasangan berbeda tanggalnya!)
+    const unitsByPayMonth = new Map();
+    const globalUsedDates = new Set();
+
+    list.forEach((m, idx) => {
+        const payMk = m.bulanKey || getMonthKeyFromIso(m.tanggalLunas || m.tanggal);
+        if (!payMk || !/^\d{4}-\d{2}$/.test(payMk)) return;
+        m.bulanKey = payMk;
+        if (!m.tanggalLunas) m.tanggalLunas = m.tanggal || `${payMk}-01`;
+
+        const bnuUp = String(m.nomorBnu || '').trim().toUpperCase();
+        const uKey = String(m.pairGroupId || '').trim() || (bnuUp ? `bnu:${payMk}:${bnuUp}` : `row:${m.id || idx}`);
+        if (!unitsByPayMonth.has(payMk)) unitsByPayMonth.set(payMk, new Map());
+        const mMap = unitsByPayMonth.get(payMk);
+        if (!mMap.has(uKey)) {
+            mMap.set(uKey, {
+                unitKey: uKey,
+                payMk,
+                bnu: bnuUp,
+                rows: [],
+                isManual: false
+            });
+        }
+        const unit = mMap.get(uKey);
+        unit.rows.push(m);
+        if (m.tanggalManual === true) unit.isManual = true;
+    });
+
+    // Cadangkan tanggal dari bulan di luar filter atau yang sudah diedit manual
+    unitsByPayMonth.forEach((mMap, payMk) => {
+        mMap.forEach(unit => {
+            const skipThis = (targetMonthFilter && payMk !== targetMonthFilter) || (respectManual && unit.isManual);
+            if (skipThis && unit.rows[0]?.tanggal) {
+                globalUsedDates.add(unit.rows[0].tanggal);
+            }
+        });
+    });
+
+    let updatedUnits = 0;
+    let movedToPrevMonth = 0;
+
+    const sortedPayMonths = Array.from(unitsByPayMonth.keys()).sort();
+    sortedPayMonths.forEach(payMk => {
+        if (targetMonthFilter && payMk !== targetMonthFilter) return;
+        const mMap = unitsByPayMonth.get(payMk);
+        const units = Array.from(mMap.values()).sort((a, b) => {
+            const dNum = _parseBnuNumericOrder(a.bnu) - _parseBnuNumericOrder(b.bnu);
+            if (dNum !== 0) return dNum;
+            return a.unitKey.localeCompare(b.unitKey);
+        });
+
+        const [yrStr, moStr] = payMk.split('-');
+        const yr = parseInt(yrStr, 10) || 2026;
+        const mo = parseInt(moStr, 10) || 1;
+        const prevMk = mo > 1 ? `${yr}-${String(mo - 1).padStart(2, '0')}` : '';
+        const prevMonthZeroBelanja = Boolean(prevMk && !monthsWithBelanja.has(prevMk));
+        const prevMonthZeroKonsumsi = Boolean(prevMk && !monthsWithKonsumsi.has(prevMk));
+
+        // Hitung metadata tiap unit untuk klasifikasi cerdas bulan kemarin vs bulan berjalan
+        units.forEach(u => {
+            const agAll = u.rows.map(r => String(r.agenda || '')).join(' ').toLowerCase();
+            const prog = String(u.rows[0]?.program || '').trim();
+            u.agendaJoined = agAll;
+            u.program = prog;
+            u.isMpls = /\b(mpls|masa\s+pengenalan\s+lingkungan)\b/i.test(agAll) || prog.startsWith('03.01.03');
+            u.isPramuka = /\b(pramuka|perkemahan)\b/i.test(agAll) || prog.startsWith('03.03.06');
+            u.isPhbn = /\b(phbn|hut\s*ri|kemerdekaan|17\s*agustus)\b/i.test(agAll) || prog.startsWith('03.03.21');
+            u.isKombel = /\b(komunitas\s+belajar|kombel)\b/i.test(agAll) || prog.startsWith('04.06.01');
+            u.lunasIso = u.rows[0]?.tanggalLunas || u.rows[0]?.tanggal || `${payMk}-01`;
+            u.payDay = parseInt(String(u.lunasIso).slice(8, 10), 10) || 1;
+            u.targetMonthKey = payMk;
+            u.preferredDay = 0;
+            u.preferDow = 0;
+        });
+
+        // Deteksi kegiatan rapel dari bulan kosong sebelumnya (contoh: Juli = 0 transaksi, dibayar di Agustus)
+        const hasCatchUpSignals = prevMonthZeroBelanja || (prevMonthZeroKonsumsi && units.length >= 4 && (
+            units.some(u => u.isMpls && mo === 8) ||
+            units.filter(u => u.isKombel).length >= 2
+        ));
+
+        if (prevMk && hasCatchUpSignals) {
+            const prevAssigned = new Set();
+            // 1. MPLS pada bulan pembayaran Agustus selalu kegiatan bulan Juli (awal masuk sekolah)
+            if (mo === 8) {
+                units.forEach(u => {
+                    if (u.isMpls) {
+                        u.targetMonthKey = prevMk;
+                        u.preferredDay = 14;
+                        prevAssigned.add(u.unitKey);
+                    }
+                });
+            }
+            // 2. Kegiatan berulang yang muncul >= 2 kali dalam bulan rapel (mis. Kombel 04.06.01 2 pasang di BNU93)
+            const byRecurringProg = new Map();
+            units.forEach(u => {
+                if (prevAssigned.has(u.unitKey) || (mo === 8 && (u.isPramuka || u.isPhbn))) return;
+                const pKey = u.isKombel ? 'KOMBEL' : (u.program || '');
+                if (!pKey) return;
+                if (!byRecurringProg.has(pKey)) byRecurringProg.set(pKey, []);
+                byRecurringProg.get(pKey).push(u);
+            });
+            byRecurringProg.forEach((grpList, pKey) => {
+                if (grpList.length >= 2) {
+                    const takePrev = Math.floor(grpList.length / 2);
+                    for (let i = 0; i < takePrev; i++) {
+                        grpList[i].targetMonthKey = prevMk;
+                        if (pKey === 'KOMBEL') {
+                            grpList[i].preferDow = 4; // Kamis
+                            grpList[i].preferredDay = 23;
+                        }
+                        prevAssigned.add(grpList[i].unitKey);
+                    }
+                }
+            });
+            // 3. Fallback umum jika bulan sebelumnya benar-benar 0 transaksi tetapi belum ada yg masuk prevMk
+            if (prevMonthZeroBelanja && prevAssigned.size === 0 && units.length >= 2) {
+                const eligible = units.filter(u => !(mo === 8 && (u.isPramuka || u.isPhbn)));
+                const takePrev = Math.max(1, Math.floor(eligible.length / 2));
+                for (let i = 0; i < takePrev; i++) {
+                    eligible[i].targetMonthKey = prevMk;
+                    prevAssigned.add(eligible[i].unitKey);
+                }
+            }
+        }
+
+        // Tetapkan anchor kalender untuk bulan berjalan (Agustus: Pramuka ~13/14, PHBN ~18; Kombel: Kamis)
+        units.forEach(u => {
+            if (u.targetMonthKey === payMk) {
+                if (mo === 8 && u.isPramuka) u.preferredDay = 13;
+                else if (mo === 8 && u.isPhbn) u.preferredDay = 18;
+                else if (u.isKombel) u.preferDow = 4;
+            }
+        });
+
+        // Proses penjadwalan tanggal: prioritaskan yang punya anchor kalender (MPLS/Pramuka/PHBN), lalu Kombel, lalu lainnya
+        const assignOrder = units.slice().sort((a, b) => {
+            const prio = (u) => (u.preferredDay > 0 ? 0 : (u.preferDow > 0 ? 1 : 2));
+            const dp = prio(a) - prio(b);
+            if (dp !== 0) return dp;
+            return _parseBnuNumericOrder(a.bnu) - _parseBnuNumericOrder(b.bnu);
+        });
+
+        // Untuk kasus 1 bulan punya 1 BNU di tanggal lunas awal/akhir bulan, pertahankan tgl lunas jika hari kerja & belum terpakai
+        const sameMonthUnits = assignOrder.filter(u => u.targetMonthKey === payMk);
+        const maxPayDayInMonth = Math.max(...units.map(u => u.payDay), 1);
+
+        assignOrder.forEach((u, orderIdx) => {
+            if (respectManual && u.isManual) return;
+
+            const [tYrStr, tMoStr] = u.targetMonthKey.split('-');
+            const tYr = parseInt(tYrStr, 10) || yr;
+            const tMo = parseInt(tMoStr, 10) || mo;
+            const workDays = _getKonsumsiWorkingDays(tYr, tMo);
+
+            let chosenIso = '';
+            if (u.targetMonthKey === prevMk) {
+                // Bulan kemarin yang 0 transaksi: tempatkan pada pertengahan s.d. akhir bulan kemarin (hari kerja efektif)
+                chosenIso = _pickUnusedWorkingDay(workDays, globalUsedDates, {
+                    minDay: u.isMpls ? 13 : 8,
+                    maxDay: 30,
+                    preferredDay: u.preferredDay,
+                    preferDow: u.preferDow,
+                    minGapDays: 3
+                });
+            } else {
+                // Bulan berjalan:
+                // Jika tanggal lunas BKU berada di tengah/akhir bulan (>= tgl 15, mis. 24 Agt atau 29 Jan),
+                // semua kegiatan bulan berjalan jatuh pada hari kerja 1..payDay (sebelum/pada tanggal bayar).
+                const useBeforePayWindow = u.payDay >= 15 || maxPayDayInMonth >= 15;
+                if (sameMonthUnits.length === 1 && !globalUsedDates.has(u.lunasIso) && workDays.some(w => w.iso === u.lunasIso)) {
+                    chosenIso = u.lunasIso;
+                } else if (useBeforePayWindow) {
+                    const maxCap = Math.max(u.payDay, 15);
+                    chosenIso = _pickUnusedWorkingDay(workDays, globalUsedDates, {
+                        minDay: 2,
+                        maxDay: maxCap,
+                        preferredDay: u.preferredDay,
+                        preferDow: u.preferDow,
+                        minGapDays: 3
+                    });
+                } else {
+                    // Pembayaran di awal bulan (mis. tgl 02 Mar, 07 Apr, 03 Jun, 03 Des):
+                    // Unit pertama boleh mulai dari tgl lunas (jika hari kerja), unit berikutnya tersebar rapi di bulan berjalan!
+                    const isFirstInMonth = (sameMonthUnits[0] && sameMonthUnits[0].unitKey === u.unitKey) && !u.preferredDay;
+                    if (isFirstInMonth && !globalUsedDates.has(u.lunasIso) && workDays.some(w => w.iso === u.lunasIso)) {
+                        chosenIso = u.lunasIso;
+                    } else {
+                        const targetSpacing = Math.max(2, Math.floor(20 / Math.max(1, sameMonthUnits.length)));
+                        const idealDay = Math.min(26, Math.max(u.payDay, 2) + (sameMonthUnits.findIndex(x => x.unitKey === u.unitKey) * targetSpacing));
+                        chosenIso = _pickUnusedWorkingDay(workDays, globalUsedDates, {
+                            minDay: Math.min(u.payDay, 2),
+                            maxDay: 28,
+                            preferredDay: u.preferredDay || idealDay,
+                            preferDow: u.preferDow,
+                            minGapDays: 2
+                        });
+                    }
+                }
+            }
+
+            if (!chosenIso) return;
+            globalUsedDates.add(chosenIso);
+
+            // Jika kegiatan multi-hari (mis. MPLS 3 hari atau Perkemahan 3 hari), cadangkan rentang harinya agar BNU lain tidak menabrak
+            const maxSpan = Math.min(4, Math.max(1, ...u.rows.map(r => Number(r.volumePerOrang) || 1)));
+            if (maxSpan > 1) {
+                const startIdx = workDays.findIndex(w => w.iso === chosenIso);
+                if (startIdx >= 0) {
+                    for (let sp = 1; sp < maxSpan && (startIdx + sp) < workDays.length; sp++) {
+                        globalUsedDates.add(workDays[startIdx + sp].iso);
+                    }
+                }
+            }
+
+            let changedUnit = false;
+            u.rows.forEach(r => {
+                if (r.tanggal !== chosenIso) {
+                    r.tanggal = chosenIso;
+                    changedUnit = true;
+                    // Jika surat undangan/kombel masih autoGenerated, segarkan tanda sinkron agar tgl surat (H-2/H-1) ikut menyesuaikan
+                    if (r.surat && r.surat.autoGenerated) {
+                        r.surat._syncedSignature = '';
+                    }
+                }
+                if (r.tanggalManual && !respectManual) {
+                    r.tanggalManual = false;
+                }
+            });
+            if (changedUnit) updatedUnits++;
+            if (u.targetMonthKey === prevMk) movedToPrevMonth++;
+        });
+    });
+
+    return { updatedUnits, movedToPrevMonth };
+}
+
+function runAutoAssignKonsumsiDatesUI() {
+    const scopeMk = (appState.activeMonth && appState.activeMonth !== 'all') ? appState.activeMonth : '';
+    const res = autoAssignSmartKonsumsiDates(appState.meetings, {
+        respectManual: false,
+        monthKey: scopeMk,
+        drafts: appState.drafts
+    });
+    saveState({ immediate: true });
+    renderKonsumsiTable();
+    renderKonsumsiActivePrintSheets();
+    const scopeLbl = scopeMk ? formatMonthKeyLabel(scopeMk) : 'seluruh bulan';
+    const prevNote = res.movedToPrevMonth > 0 ? ` (${res.movedToPrevMonth} kegiatan rapel bulan kosong ditempatkan ke bulan sebelumnya, Tgl. Lunas tetap bulan berjalan)` : '';
+    toast(`Tanggal kegiatan ${scopeLbl} berhasil diatur otomatis tanpa bentrok antar-BNU${prevNote}!`, 'success');
+}
+
 function recalculateAllMeetingsSmartKonsumsi(silent = false) {
     const empCount = appState.employees.filter(e => e.hadir).length || 10;
     let updated = 0;
@@ -607,10 +962,17 @@ function updateMeetingField(id, field, value) {
     }
 
     if (field === 'tanggal') {
-        mtg.bulanKey = getMonthKeyFromIso(value);
-        if (appState.activeMonth !== 'all' && mtg.bulanKey !== appState.activeMonth) {
-            appState.activeMonth = mtg.bulanKey;
+        mtg.tanggalManual = true;
+        // Pertahankan bulanKey tetap pada bulan pembayaran BKU (tanggalLunas) agar kegiatan rapel bulan kemarin (mis. Juli dibayar Agustus) tetap tampil di BKU Agustus!
+        if (!mtg.tanggalLunas) {
+            mtg.bulanKey = getMonthKeyFromIso(value);
+            if (appState.activeMonth !== 'all' && mtg.bulanKey !== appState.activeMonth) {
+                appState.activeMonth = mtg.bulanKey;
+            }
         }
+    } else if (field === 'tanggalLunas') {
+        const lunasMk = getMonthKeyFromIso(value);
+        if (lunasMk) mtg.bulanKey = lunasMk;
     }
 
     const paired = findPairedConsumptionMeetings(mtg);
@@ -629,7 +991,12 @@ function updateMeetingField(id, field, value) {
             paired.forEach(pMtg => {
                 if (getConsumptionType(pMtg.agenda) === 'snack' || pMtg.pairGroupId === mtg.pairGroupId) {
                     pMtg[field] = value;
-                    if (field === 'tanggal') pMtg.bulanKey = mtg.bulanKey;
+                    if (field === 'tanggal') {
+                        pMtg.tanggalManual = true;
+                        if (!pMtg.tanggalLunas) pMtg.bulanKey = mtg.bulanKey;
+                    } else if (field === 'tanggalLunas') {
+                        pMtg.bulanKey = mtg.bulanKey;
+                    }
                     if (modeToggled && typeof inferSmartKonsumsiFromNominal === 'function') {
                         const empCount = appState.employees.filter(e => e.hadir).length || 10;
                         const pSmart = inferSmartKonsumsiFromNominal(pMtg.nominal, pMtg.agenda, pMtg.kodeKegiatan, empCount, pMtg.program);
