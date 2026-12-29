@@ -388,7 +388,7 @@ function saveNewVendor() {
     } else {
         appState.vendors.push(payload);
     }
-    saveState();
+    saveState({ immediate: true });
     renderVendorsTable();
     renderVendorDropdown(payload.id);
     renderTransactionsTable();
@@ -401,7 +401,7 @@ function saveNewVendor() {
 function deleteVendor(id) {
     if (appState.vendors.length <= 1) { toast('Minimal harus ada 1 penyedia.', 'error'); return; }
     appState.vendors = appState.vendors.filter(v => v.id !== id);
-    saveState();
+    saveState({ immediate: true });
     renderVendorsTable();
     renderTransactionsTable();
     renderActiveTxToMainSheet();

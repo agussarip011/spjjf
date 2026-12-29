@@ -714,6 +714,7 @@ function openKonsumsiArkasModal() {
 function draftsToKonsumsiCandidates(draftList) {
     return draftList.map(d => {
         const isSnack = /\b(snack|kudapan|kue|ringan)\b/i.test(d.uraian);
+        const isKombel = /\b(komunitas\s+belajar|kombel)\b/i.test(String(d.uraian || '')) || String(d.program || '').startsWith('04.06');
         return {
             selected: true,
             sourceDraftId: d.id,
@@ -721,7 +722,7 @@ function draftsToKonsumsiCandidates(draftList) {
             nomorBnu: d.noBukti,
             program: d.program || '04.06.01.',
             kodeKegiatan: d.rekening || '5.1.02.01.01.0055',
-            waktu: isSnack ? '10.00 s/d Selesai' : '12.30 s/d Selesai',
+            waktu: isKombel ? '12.30 s/d Selesai' : (isSnack ? '10.00 s/d Selesai' : '12.30 s/d Selesai'),
             tempat: 'Ruang Guru ' + (appState.school.sekolah || 'Sekolah'),
             agenda: d.uraian,
             nominal: Number(d.jumlah) || 0,
@@ -884,7 +885,7 @@ function applyImportedManualMeetings(rows) {
             program: (r.program || '04.06.01.').trim(),
             kodeKegiatan: (r.kodeKegiatan || '5.1.02.01.01.0055').replace(/\s+/g, ''),
             tanggal: tgl, tanggalLunas: tglL,
-            waktu: (r.waktu || (isSnack ? '10.00 s/d Selesai' : '12.30 s/d Selesai')).trim(),
+            waktu: (r.waktu || ((/\b(komunitas\s+belajar|kombel)\b/i.test(String(r.agenda || '')) || String(r.program || '').startsWith('04.06')) ? '12.30 s/d Selesai' : (isSnack ? '10.00 s/d Selesai' : '12.30 s/d Selesai'))).trim(),
             tempat: (r.tempat || ('Ruang Guru ' + (appState.school.sekolah || 'Sekolah'))).trim(),
             agenda: r.agenda.trim(),
             jumlahPeserta: (!isNaN(qty) && qty > 0) ? qty : defQty,

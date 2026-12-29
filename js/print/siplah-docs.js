@@ -74,18 +74,32 @@ function computeSiplahJumlahRingkas(tx) {
     const items = Array.isArray(tx?.items) ? tx.items : [];
     if (!items.length) return '1 Paket';
     let sumVol = 0;
-    const units = new Set();
+    const unitsLower = new Map();
     items.forEach(it => {
         sumVol += Number(it.vol) || 0;
         const u = String(it.satuan || '').trim();
-        if (u) units.add(u);
+        if (u) {
+            const k = u.toLowerCase();
+            if (!unitsLower.has(k)) unitsLower.set(k, u);
+        }
     });
-    const volClean = Number.isInteger(sumVol) ? String(sumVol) : sumVol.toFixed(1).replace(/\.0$/, '');
-    if (units.size === 1) {
-        const u = Array.from(units)[0];
-        return `${volClean} ${u.charAt(0).toUpperCase() + u.slice(1)}`;
+    const fmtVol = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1).replace(/\.0$/, ''));
+    if (unitsLower.size === 1) {
+        const [unitKey, rawUnit] = Array.from(unitsLower.entries())[0];
+        const unitLabel = rawUnit.charAt(0).toUpperCase() + rawUnit.slice(1);
+        // Satuan periode waktu (Bulan/Tahun/dll): jangan menjumlahkan bulan lintas layanan berbeda (mis. 1 bln WiFi + 1 bln Paket Data = 1 Bulan)
+        if (/^(bulan|bln|tahun|thn|semester|triwulan|minggu)$/i.test(unitKey) && items.length > 1) {
+            const volByItem = new Map();
+            items.forEach((it, idx) => {
+                const key = String(it.nama || '').replace(/\s+/g, ' ').trim().toLowerCase() || `item-${idx}`;
+                volByItem.set(key, (volByItem.get(key) || 0) + (Number(it.vol) || 0));
+            });
+            const periodVol = Math.max(...Array.from(volByItem.values()));
+            return `${fmtVol(periodVol)} ${unitLabel}`;
+        }
+        return `${fmtVol(sumVol)} ${unitLabel}`;
     }
-    return `${volClean} Paket`;
+    return `${fmtVol(sumVol)} Paket`;
 }
 
 function computeSiplahDefaultWaktuSerah(tx) {

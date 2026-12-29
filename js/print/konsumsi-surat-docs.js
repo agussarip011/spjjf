@@ -117,10 +117,17 @@ function _getDefaultKetuaKombelEmp(m) {
     };
 }
 
-function _deriveStartTimeForSurat(m) {
+function _deriveStartTimeForSurat(m, isKombel = false) {
     const paired = typeof findPairedConsumptionMeetings === 'function' ? findPairedConsumptionMeetings(m) : [];
     const all = [m, ...paired].filter(Boolean);
     const candidates = all.map(x => String(x.waktu || '').trim()).filter(Boolean);
+    // Untuk kegiatan Komunitas Belajar (Kombel), jadwal default dimulai 12.30 WIB s.d. Selesai
+    if (isKombel) {
+        const isGenericDefaultTime = (w) => /^(08|09|10|12)[:.](00|30)\s*(wib\s*)?(s\/d|s\.d\.?|sampai|-)\s*(selesai|\d{1,2}[:.]\d{2})/i.test(String(w || '').trim());
+        const customTime = candidates.find(w => w && !isGenericDefaultTime(w));
+        if (!customTime) return '12.30 WIB s.d. Selesai';
+        return customTime;
+    }
     // Ambil jam paling awal (misal Snack 09.00/10.00 daripada Makan 12.30)
     let best = candidates[0] || '08.00 WIB s.d. selesai';
     let bestMinutes = 9999;
@@ -145,99 +152,99 @@ function _buildSmartKombelSessions(blueprintKey, cleanAcara, ksNama, ketuaNama, 
     const map = {
         numerasi: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan, Doa, dan Pengarahan Kebijakan Penguatan Numerasi', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: 'Bedah Rapor Pendidikan: Indikator Numerasi & Pemetaan Miskonsepsi Berhitung', narasumber: ketuaNama, ket: 'Diskusi Kelompok' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Lokakarya Penyusunan Soal Cerita Kontekstual & Media Peraga Numerasi per Fase', narasumber: 'Guru Kelas / Tim Kombel', ket: 'Praktik & Produk' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Penyusunan Rencana Tindak Lanjut (RTL), Dokumentasi & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan, Doa, dan Pengarahan Kebijakan Penguatan Numerasi', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: 'Bedah Rapor Pendidikan: Indikator Numerasi & Pemetaan Miskonsepsi Berhitung', narasumber: ketuaNama, ket: 'Diskusi Kelompok' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Lokakarya Penyusunan Soal Cerita Kontekstual & Media Peraga Numerasi per Fase', narasumber: 'Guru Kelas / Tim Kombel', ket: 'Praktik & Produk' },
+                { waktu: '15.00 - Selesai', materi: 'Penyusunan Rencana Tindak Lanjut (RTL), Dokumentasi & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
             ],
             [
-                { waktu: '08.00 - 08.25 WIB', materi: 'Registrasi, Pembukaan & Pengantar Program Numerasi Sekolah', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Pleno' },
-                { waktu: '08.25 - 09.40 WIB', materi: 'Berbagi Praktik Baik: Pembelajaran Matematika Berbasis Pemecahan Masalah Nyata', narasumber: ketuaNama, ket: 'Paparan & Tanya Jawab' },
-                { waktu: '09.40 - 10.00 WIB', materi: 'Istirahat / Coffee Break', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.25 WIB', materi: 'Penyusunan Bank Soal Asesmen Formatif Numerasi Fase A, B, dan C', narasumber: 'Kelompok Guru Fase A–C', ket: 'Kerja Kelompok' },
-                { waktu: '11.25 - 12.00 WIB', materi: 'Presentasi Hasil, Kesepakatan Jadwal Penerapan Kelas & Penutup', narasumber: notulisNama, ket: 'RTL & Dokumentasi' }
+                { waktu: '12.30 - 12.45 WIB', materi: 'Registrasi, Pembukaan & Pengantar Program Numerasi Sekolah', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Pleno' },
+                { waktu: '12.45 - 13.40 WIB', materi: 'Berbagi Praktik Baik: Pembelajaran Matematika Berbasis Pemecahan Masalah Nyata', narasumber: ketuaNama, ket: 'Paparan & Tanya Jawab' },
+                { waktu: '13.40 - 13.55 WIB', materi: 'Istirahat / Coffee Break', narasumber: 'Panitia', ket: '-' },
+                { waktu: '13.55 - 14.55 WIB', materi: 'Penyusunan Bank Soal Asesmen Formatif Numerasi Fase A, B, dan C', narasumber: 'Kelompok Guru Fase A–C', ket: 'Kerja Kelompok' },
+                { waktu: '14.55 - Selesai', materi: 'Presentasi Hasil, Kesepakatan Jadwal Penerapan Kelas & Penutup', narasumber: notulisNama, ket: 'RTL & Dokumentasi' }
             ]
         ],
         literasi: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan, Doa, dan Pengarahan Penguatan Budaya Literasi Sekolah', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: 'Evaluasi Indikator Literasi Rapor Pendidikan & Pemanfaatan Buku Bacaan Bermutu', narasumber: ketuaNama, ket: 'Refleksi Bersama' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Praktik Strategi Membaca Terbimbing (Guided Reading) & Desain Sudut Baca Kelas', narasumber: 'Guru Kelas / Pengelola Perpustakaan', ket: 'Praktik & Produk' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Rencana Tindak Lanjut (Jurnal Baca Mingguan), Dokumentasi & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan, Doa, dan Pengarahan Penguatan Budaya Literasi Sekolah', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: 'Evaluasi Indikator Literasi Rapor Pendidikan & Pemanfaatan Buku Bacaan Bermutu', narasumber: ketuaNama, ket: 'Refleksi Bersama' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Praktik Strategi Membaca Terbimbing (Guided Reading) & Desain Sudut Baca Kelas', narasumber: 'Guru Kelas / Pengelola Perpustakaan', ket: 'Praktik & Produk' },
+                { waktu: '15.00 - Selesai', materi: 'Rencana Tindak Lanjut (Jurnal Baca Mingguan), Dokumentasi & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
             ]
         ],
         refleksi: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan & Penguatan Budaya Refleksi Guru di Satuan Pendidikan', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: 'Pemaparan Jurnal Refleksi Kelas & Identifikasi Tantangan Pembelajaran', narasumber: ketuaNama, ket: 'Diskusi Terbimbing' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Sesi Umpan Balik Sejawat (Peer Reflection) & Perumusan Solusi Pembelajaran', narasumber: 'Seluruh Guru Kelas & Mapel', ket: 'Kolaborasi Tim' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Komitmen Observasi Kelas, Rencana Tindak Lanjut (RTL) & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan & Penguatan Budaya Refleksi Guru di Satuan Pendidikan', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: 'Pemaparan Jurnal Refleksi Kelas & Identifikasi Tantangan Pembelajaran', narasumber: ketuaNama, ket: 'Diskusi Terbimbing' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Sesi Umpan Balik Sejawat (Peer Reflection) & Perumusan Solusi Pembelajaran', narasumber: 'Seluruh Guru Kelas & Mapel', ket: 'Kolaborasi Tim' },
+                { waktu: '15.00 - Selesai', materi: 'Komitmen Observasi Kelas, Rencana Tindak Lanjut (RTL) & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
             ]
         ],
         berorientasi_murid: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan, Doa & Arahan Pembelajaran Berpusat pada Peserta Didik', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: 'Pemetaan Kesiapan, Minat, dan Profil Belajar Murid (Asesmen Diagnostik)', narasumber: ketuaNama, ket: 'Diskusi Kelompok' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Lokakarya Perancangan Modul Ajar & LKPD Berdiferensiasi (Proses & Produk)', narasumber: 'Guru Kelas Fase A, B & C', ket: 'Praktik & Produk' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Uji Petik Rancangan, Rencana Tindak Lanjut (RTL) & Penutup', narasumber: notulisNama, ket: 'Dokumentasi' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan, Doa & Arahan Pembelajaran Berpusat pada Peserta Didik', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: 'Pemetaan Kesiapan, Minat, dan Profil Belajar Murid (Asesmen Diagnostik)', narasumber: ketuaNama, ket: 'Diskusi Kelompok' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Lokakarya Perancangan Modul Ajar & LKPD Berdiferensiasi (Proses & Produk)', narasumber: 'Guru Kelas Fase A, B & C', ket: 'Praktik & Produk' },
+                { waktu: '15.00 - Selesai', materi: 'Uji Petik Rancangan, Rencana Tindak Lanjut (RTL) & Penutup', narasumber: notulisNama, ket: 'Dokumentasi' }
             ]
         ],
         asesmen_umpan_balik: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan & Pengarahan Standar Asesmen Pembelajaran Berpusat pada Murid', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: 'Penyelarasan Tujuan Pembelajaran dengan Rubrik Asesmen Formatif & Sumatif', narasumber: ketuaNama, ket: 'Bedah Dokumen' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Praktik Penyusunan Umpan Balik Deskriptif & Pelaporan Hasil Belajar Komunikatif', narasumber: 'Tim Guru Kelas', ket: 'Praktik Langsung' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Finalisasi Instrumen Penilaian, RTL & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan & Pengarahan Standar Asesmen Pembelajaran Berpusat pada Murid', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: 'Penyelarasan Tujuan Pembelajaran dengan Rubrik Asesmen Formatif & Sumatif', narasumber: ketuaNama, ket: 'Bedah Dokumen' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Praktik Penyusunan Umpan Balik Deskriptif & Pelaporan Hasil Belajar Komunikatif', narasumber: 'Tim Guru Kelas', ket: 'Praktik Langsung' },
+                { waktu: '15.00 - Selesai', materi: 'Finalisasi Instrumen Penilaian, RTL & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
             ]
         ],
         anti_perundungan: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan & Penguatan Komitmen Sekolah Ramah Anak Bebas Perundungan', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: 'Identifikasi Bentuk Perundungan, Pemetaan Area Rawan & Peran TPPK Sekolah', narasumber: ketuaNama, ket: 'Diskusi Kasus' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Penyusunan SOP Pelaporan Ramah Anak & Kesepakatan Kelas Anti-Perundungan', narasumber: 'Tim TPPK & Wali Kelas', ket: 'Produk SOP' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Rencana Sosialisasi ke Murid/Orang Tua, Dokumentasi & Penutup', narasumber: notulisNama, ket: 'RTL & Daftar Hadir' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan & Penguatan Komitmen Sekolah Ramah Anak Bebas Perundungan', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: 'Identifikasi Bentuk Perundungan, Pemetaan Area Rawan & Peran TPPK Sekolah', narasumber: ketuaNama, ket: 'Diskusi Kasus' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Penyusunan SOP Pelaporan Ramah Anak & Kesepakatan Kelas Anti-Perundungan', narasumber: 'Tim TPPK & Wali Kelas', ket: 'Produk SOP' },
+                { waktu: '15.00 - Selesai', materi: 'Rencana Sosialisasi ke Murid/Orang Tua, Dokumentasi & Penutup', narasumber: notulisNama, ket: 'RTL & Daftar Hadir' }
             ]
         ],
         kurikulum: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan, Doa & Arahan Penyelarasan Kurikulum Satuan Pendidikan (KSP)', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: 'Telaah Capaian Pembelajaran (CP) & Alur Tujuan Pembelajaran (ATP) per Fase', narasumber: ketuaNama, ket: 'Diskusi Fase A–C' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Penyempurnaan Modul Ajar/RPP & Integrasi Projek Penguatan Profil Pelajar', narasumber: 'Seluruh Pendidik', ket: 'Praktik & Produk' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Verifikasi Perangkat Ajar, Rencana Tindak Lanjut (RTL) & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan, Doa & Arahan Penyelarasan Kurikulum Satuan Pendidikan (KSP)', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: 'Telaah Capaian Pembelajaran (CP) & Alur Tujuan Pembelajaran (ATP) per Fase', narasumber: ketuaNama, ket: 'Diskusi Fase A–C' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Penyempurnaan Modul Ajar/RPP & Integrasi Projek Penguatan Profil Pelajar', narasumber: 'Seluruh Pendidik', ket: 'Praktik & Produk' },
+                { waktu: '15.00 - Selesai', materi: 'Verifikasi Perangkat Ajar, Rencana Tindak Lanjut (RTL) & Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
             ]
         ],
         kombel: [
             [
-                { waktu: '08.00 - 08.30 WIB', materi: 'Pembukaan, Doa, dan Pengarahan Kepala Sekolah', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-                { waktu: '08.30 - 09.45 WIB', materi: `Refleksi Pembelajaran & Identifikasi Masalah Kelas (${cleanAcara})`, narasumber: ketuaNama, ket: 'Diskusi Kelompok' },
-                { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.30 WIB', materi: 'Berbagi Praktik Baik & Penyusunan Modul Ajar / Perangkat Pembelajaran', narasumber: 'Guru Kelas / Anggota Kombel', ket: 'Praktik & Produk' },
-                { waktu: '11.30 - 12.00 WIB', materi: 'Rencana Tindak Lanjut (RTL), Dokumentasi, dan Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
+                { waktu: '12.30 - 12.50 WIB', materi: 'Pembukaan, Doa, dan Pengarahan Kepala Sekolah', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+                { waktu: '12.50 - 13.45 WIB', materi: `Refleksi Pembelajaran & Identifikasi Masalah Kelas (${cleanAcara})`, narasumber: ketuaNama, ket: 'Diskusi Kelompok' },
+                { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+                { waktu: '14.00 - 15.00 WIB', materi: 'Berbagi Praktik Baik & Penyusunan Modul Ajar / Perangkat Pembelajaran', narasumber: 'Guru Kelas / Anggota Kombel', ket: 'Praktik & Produk' },
+                { waktu: '15.00 - Selesai', materi: 'Rencana Tindak Lanjut (RTL), Dokumentasi, dan Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
             ],
             [
-                { waktu: '08.00 - 08.25 WIB', materi: 'Pembukaan & Penguatan Fokus Belajar Komunitas Semester Berjalan', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Pleno' },
-                { waktu: '08.25 - 09.40 WIB', materi: 'Analisis Kebutuhan Belajar Murid & Bedah Strategi Pembelajaran Aktif', narasumber: ketuaNama, ket: 'Kerja Kelompok' },
-                { waktu: '09.40 - 10.00 WIB', materi: 'Istirahat / Coffee Break', narasumber: 'Panitia', ket: '-' },
-                { waktu: '10.00 - 11.25 WIB', materi: `Lokakarya Praktik Baik & Penyusunan Media/Instrumen (${cleanAcara})`, narasumber: 'Tim Guru Fase A, B & C', ket: 'Produk Ajar' },
-                { waktu: '11.25 - 12.00 WIB', materi: 'Refleksi Sesi, Penetapan Jadwal Implementasi Kelas & Penutup', narasumber: notulisNama, ket: 'RTL & Dokumentasi' }
+                { waktu: '12.30 - 12.45 WIB', materi: 'Pembukaan & Penguatan Fokus Belajar Komunitas Semester Berjalan', narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Pleno' },
+                { waktu: '12.45 - 13.40 WIB', materi: 'Analisis Kebutuhan Belajar Murid & Bedah Strategi Pembelajaran Aktif', narasumber: ketuaNama, ket: 'Kerja Kelompok' },
+                { waktu: '13.40 - 13.55 WIB', materi: 'Istirahat / Coffee Break', narasumber: 'Panitia', ket: '-' },
+                { waktu: '13.55 - 14.55 WIB', materi: `Lokakarya Praktik Baik & Penyusunan Media/Instrumen (${cleanAcara})`, narasumber: 'Tim Guru Fase A, B & C', ket: 'Produk Ajar' },
+                { waktu: '14.55 - Selesai', materi: 'Refleksi Sesi, Penetapan Jadwal Implementasi Kelas & Penutup', narasumber: notulisNama, ket: 'RTL & Dokumentasi' }
             ]
         ]
     };
 
     const pool = map[blueprintKey] || [
         [
-            { waktu: '08.00 - 08.30 WIB', materi: `Pembukaan, Doa, dan Pengarahan Kepala Sekolah tentang ${cleanAcara}`, narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
-            { waktu: '08.30 - 09.45 WIB', materi: `Pemaparan Pokok Bahasan & Identifikasi Kebutuhan Pelaksanaan ${cleanAcara}`, narasumber: ketuaNama, ket: 'Diskusi Bersama' },
-            { waktu: '09.45 - 10.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
-            { waktu: '10.00 - 11.30 WIB', materi: `Penyusunan Program Kerja, Pembagian Tugas & Rencana Pelaksanaan ${cleanAcara}`, narasumber: 'Tim Pendidik & Tenaga Kependidikan', ket: 'Musyawarah & Produk' },
-            { waktu: '11.30 - 12.00 WIB', materi: 'Rencana Tindak Lanjut (RTL), Dokumentasi, dan Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
+            { waktu: '12.30 - 12.50 WIB', materi: `Pembukaan, Doa, dan Pengarahan Kepala Sekolah tentang ${cleanAcara}`, narasumber: `Kepala Sekolah (${ksNama})`, ket: 'Seluruh Peserta' },
+            { waktu: '12.50 - 13.45 WIB', materi: `Pemaparan Pokok Bahasan & Identifikasi Kebutuhan Pelaksanaan ${cleanAcara}`, narasumber: ketuaNama, ket: 'Diskusi Bersama' },
+            { waktu: '13.45 - 14.00 WIB', materi: 'Istirahat / Kudapan (Snack)', narasumber: 'Panitia', ket: '-' },
+            { waktu: '14.00 - 15.00 WIB', materi: `Penyusunan Program Kerja, Pembagian Tugas & Rencana Pelaksanaan ${cleanAcara}`, narasumber: 'Tim Pendidik & Tenaga Kependidikan', ket: 'Musyawarah & Produk' },
+            { waktu: '15.00 - Selesai', materi: 'Rencana Tindak Lanjut (RTL), Dokumentasi, dan Penutup', narasumber: notulisNama, ket: 'Pengisian Daftar Hadir' }
         ]
     ];
     return JSON.parse(JSON.stringify(pool[v % pool.length]));
@@ -438,7 +445,7 @@ function buildSmartSuratDataForMeeting(m, variantIdx = 0, preserveActiveType = n
 
     const undContent = _buildSmartUndanganContent(m, c, meta, variantIdx);
     const ketua = _getDefaultKetuaKombelEmp(m);
-    const waktuEfektif = _deriveStartTimeForSurat(m);
+    const waktuEfektif = _deriveStartTimeForSurat(m, isKombel);
     const tempatEfektif = m?.tempat || `Ruang Guru ${sc.sekolah || 'Sekolah'}`;
     const yr = String(m?.tanggal || sc.tahun || '2026').slice(0, 4);
     const nextYr = String((parseInt(yr, 10) || 2026) + 1);
@@ -945,7 +952,7 @@ function addKombelSessionRow() {
     if (!m) return;
     const s = ensureMeetingSuratData(m);
     if (!Array.isArray(s.kombel.sessions)) s.kombel.sessions = [];
-    s.kombel.sessions.push({ waktu: '12.00 - 12.30 WIB', materi: 'Sesi Tambahan / Diskusi Lanjutan', narasumber: 'Tim Kombel', ket: 'Peserta' });
+    s.kombel.sessions.push({ waktu: '15.00 - Selesai', materi: 'Sesi Tambahan / Diskusi Lanjutan', narasumber: 'Tim Kombel', ket: 'Peserta' });
     s.autoGenerated = false;
     syncMeetingSuratToPair(m);
     saveState();

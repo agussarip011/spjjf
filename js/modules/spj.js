@@ -200,6 +200,71 @@ function updateSpjHeaderAndFormula() {
                 `<span class="font-bold text-slate-900">Jumlah: ${esc(fmtRp(tot.bruto))}</span>`;
         }
     }
+
+    const kuotaBtn = document.getElementById('btn-spj-open-kuota-lampiran');
+    const kuotaLbl = document.getElementById('lbl-spj-open-kuota-lampiran');
+    if (kuotaBtn) {
+        const mkTx = tx ? getTxMonthKey(tx) : '';
+        const bnuUp = tx ? String(tx.noBukti || '').trim().toUpperCase() : '';
+        const kuotaSibs = (tx && bnuUp)
+            ? (appState.drafts || []).filter(d => d.kategori === 'kuota' && getDraftMonthKey(d) === mkTx && String(d.noBukti || '').trim().toUpperCase() === bnuUp)
+            : [];
+        if (kuotaSibs.length > 0) {
+            const kTotal = kuotaSibs.reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
+            kuotaBtn.classList.remove('hidden');
+            if (kuotaLbl) kuotaLbl.textContent = `Lampiran Pulsa/Kuota (${fmtRp(kTotal)})`;
+            kuotaBtn.title = `Workplan/PBJ ${bnuUp} sudah mencakup total BKU penuh. Klik untuk membuka lampiran Bukti Penerima Pulsa & Kuota (${fmtRp(kTotal)}).`;
+        } else {
+            kuotaBtn.classList.add('hidden');
+        }
+    }
+}
+
+function openKuotaSheetForActiveTx() {
+    const tx = getActiveTransaction();
+    if (!tx) return;
+    const mk = getTxMonthKey(tx);
+    const bnuUp = String(tx.noBukti || '').trim().toUpperCase();
+    if (!bnuUp) return;
+    if (typeof pushSpjNavFrame === 'function') {
+        pushSpjNavFrame({
+            kind: 'spj_to_kuota',
+            source: 'spj_tx',
+            originMod: 'spj',
+            originSub: 'transaksi',
+            originLabel: tx.jalurPengadaan === 'non_siplah' ? 'Non-SIPLah' : 'SIPLah',
+            targetMod: 'honor',
+            targetSub: '',
+            prevMonth: appState.activeMonth || 'all',
+            originTxId: tx.id,
+            originSpjSheet: appState.activeSpjSheet || 'utama',
+            bulanKey: mk,
+            noBukti: bnuUp,
+            kategori: 'kuota',
+            uraian: tx.uraian || '',
+            focusOnly: false,
+            queue: [],
+            queueIndex: -1
+        }, { replaceTopIfSameKind: true });
+    }
+    window._isJumpingToBnu = true;
+    try {
+        if (mk) {
+            appState.activeMonth = mk;
+            if (typeof renderAllMonthBars === 'function') renderAllMonthBars();
+        }
+        if (typeof switchHonorMode === 'function') appState.activeHonorMode = 'kuota';
+        const kList = appState.kuotaPeriods || [];
+        let kIdx = kList.findIndex(p => getHonorPeriodMonthKey(p) === mk && periodHasBnuToken(p.nomorBnu, bnuUp));
+        if (kIdx < 0) kIdx = kList.findIndex(p => getHonorPeriodMonthKey(p) === mk);
+        if (kIdx >= 0) appState.activeKuotaPeriodIndex = kIdx;
+        switchMainModule('honor', { preserveFocus: true });
+        if (typeof switchHonorMode === 'function') switchHonorMode('kuota');
+    } finally {
+        window._isJumpingToBnu = false;
+    }
+    if (typeof renderSpjReturnBanner === 'function') renderSpjReturnBanner();
+    toast(`Membuka lampiran Bukti Penerima Pulsa & Kuota untuk ${bnuUp}.`, 'info');
 }
 
 function renderTransactionsTable() {

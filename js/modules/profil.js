@@ -50,7 +50,7 @@ function selectBendaharaFromEmployee(empId) {
     appState.school.bendaharaNip = emp.nip || '-';
     document.getElementById('prof-bendahara-nama').value = emp.nama;
     document.getElementById('prof-bendahara-nip').value = emp.nip || '-';
-    saveState();
+    saveState({ immediate: true });
     renderActiveTxToMainSheet();
     renderSpjActivePrintSheets();
     renderKonsumsiActivePrintSheets();
@@ -77,7 +77,7 @@ function saveSchoolProfile() {
     appState.school.kepsekNip = getP('prof-kepsek-nip');
     appState.school.bendaharaNama = getP('prof-bendahara-nama');
     appState.school.bendaharaNip = getP('prof-bendahara-nip');
-    saveState();
+    saveState({ immediate: true });
     renderActiveTxToMainSheet();
     renderSpjActivePrintSheets();
     renderKonsumsiActivePrintSheets();
@@ -90,7 +90,7 @@ function saveSchoolProfile() {
 function updateLogoOffset(val) {
     const num = Math.max(0, Math.min(22, parseInt(val, 10) || 0));
     appState.school.logoOffset = num;
-    saveState();
+    saveState({ immediate: true });
     syncLogoOffsetControls();
     renderKonsumsiActivePrintSheets();
     renderHonorActivePrintSheets();
@@ -111,7 +111,7 @@ function handleLogoUpload(side, inp) {
         compressLogoDataUrl(ev.target.result, (compressedUrl) => {
             if (side === 'kiri') appState.school.logoKiri = compressedUrl;
             else appState.school.logoKanan = compressedUrl;
-            saveState();
+            saveState({ immediate: true });
             renderSchoolProfileFields();
             renderKonsumsiActivePrintSheets();
             renderHonorActivePrintSheets();
@@ -126,7 +126,7 @@ function handleLogoUpload(side, inp) {
 function clearLogo(side) {
     if (side === 'kiri') appState.school.logoKiri = '';
     else appState.school.logoKanan = '';
-    saveState();
+    saveState({ immediate: true });
     renderSchoolProfileFields();
     renderKonsumsiActivePrintSheets();
     renderHonorActivePrintSheets();
@@ -172,7 +172,7 @@ function updateEmployeeField(idx, field, val) {
                 : 'excel-cell-input text-center font-semibold text-slate-700 bg-white cursor-pointer';
         }
     }
-    saveState();
+    saveState({ immediate: true });
     if (field === 'nama' || field === 'nip' || field === 'jabatan') {
         updateKepsekBadgeOnProfil();
     }
@@ -216,7 +216,7 @@ function renderEmployeesTable() {
             <td class="p-0"><input type="text" id="emp-ttl-${i}" value="${esc(e.ttl || '')}" oninput="updateEmployeeField(${i}, 'ttl', this.value)" placeholder="Bandung Barat, 14 Mei 1991" class="excel-cell-input"></td>
             <td class="p-0"><input type="text" list="emp-pendidikan-list" id="emp-pend-${i}" value="${esc(e.pendidikan || '')}" oninput="updateEmployeeField(${i}, 'pendidikan', this.value)" placeholder="S1 / SMA" class="excel-cell-input text-center"></td>
             <td class="p-0"><input type="text" id="emp-alamat-${i}" value="${esc(e.alamat || '')}" oninput="updateEmployeeField(${i}, 'alamat', this.value)" placeholder="Kp. ... RT/RW ... Ds. ... Kec. ..." class="excel-cell-input"></td>
-            <td class="p-1 text-center"><button type="button" onclick="appState.employees.splice(${i},1); saveState(); renderEmployeesTable(); updateKepsekBadgeOnProfil(); renderBendaharaPickDropdown(); if(typeof renderHonorActivePrintSheets==='function') renderHonorActivePrintSheets();" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
+            <td class="p-1 text-center"><button type="button" onclick="appState.employees.splice(${i},1); saveState({ immediate: true }); renderEmployeesTable(); updateKepsekBadgeOnProfil(); renderBendaharaPickDropdown(); if(typeof renderHonorActivePrintSheets==='function') renderHonorActivePrintSheets();" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
         </tr>`;
     }).join('');
 }
@@ -243,7 +243,7 @@ function addEmployeeRow() {
         alamat: '',
         hadir: true
     });
-    saveState();
+    saveState({ immediate: true });
     renderEmployeesTable();
     renderBendaharaPickDropdown();
     if (typeof renderHonorActivePrintSheets === 'function') renderHonorActivePrintSheets();
@@ -296,7 +296,7 @@ function syncHonorerFromDaftarHonorToEmployees() {
         return;
     }
     appState.employees = appState.employees.concat(added);
-    saveState();
+    saveState({ immediate: true });
     renderEmployeesTable();
     renderBendaharaPickDropdown();
     if (typeof renderHonorActivePrintSheets === 'function') renderHonorActivePrintSheets();
@@ -346,7 +346,7 @@ function applyImportedEmployees(rows) {
     });
     if (mode === 'replace') appState.employees = mapped;
     else appState.employees = appState.employees.concat(mapped);
-    saveState();
+    saveState({ immediate: true });
     closeModal('modal-import-employees');
     renderEmployeesTable();
     updateKepsekBadgeOnProfil();

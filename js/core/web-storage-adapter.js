@@ -349,10 +349,13 @@ async function tryRestoreFromWebIdbOnBoot() {
         const idbRaw = await webIdbGet('db');
         if (!idbRaw) {
             if (!document.body.classList.contains('vault-locked') && typeof appState === 'object' && appState) {
-                const seed = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
-                webIdbRuntime.lastSavedBytes = new Blob([seed]).size;
-                diskSyncRuntime.lastSavedBytes = webIdbRuntime.lastSavedBytes;
-                scheduleWebIdbSave(seed);
+                const curRich = typeof computeStateRichness === 'function' ? computeStateRichness(appState) : { isDefaultSeed: false };
+                if (!curRich.isDefaultSeed) {
+                    const seed = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+                    webIdbRuntime.lastSavedBytes = new Blob([seed]).size;
+                    diskSyncRuntime.lastSavedBytes = webIdbRuntime.lastSavedBytes;
+                    scheduleWebIdbSave(seed);
+                }
             } else {
                 const existingEnc = localStorage.getItem(STORAGE_KEY);
                 if (existingEnc) {
@@ -383,11 +386,13 @@ async function tryRestoreFromWebIdbOnBoot() {
         let localParsed = null;
         try { localParsed = localRaw ? JSON.parse(localRaw) : null; } catch (e) {}
         const idbTs = Number(idbObj?._diskSavedAt) || 0;
-        const localTs = Number(localParsed?._diskSavedAt) || 0;
-        const shouldAdopt = !localRaw || !localParsed || idbTs > localTs;
+        const resolution = typeof decideBootStorageResolution === 'function'
+            ? decideBootStorageResolution(localParsed, idbObj)
+            : ((!localRaw || !localParsed || idbTs > (Number(localParsed?._diskSavedAt) || 0)) ? 'adopt_remote' : 'push_local');
 
-        if (shouldAdopt && idbObj && (idbObj.school || Array.isArray(idbObj.transactions) || Array.isArray(idbObj.drafts))) {
+        if (resolution === 'adopt_remote' && idbObj && (idbObj.school || Array.isArray(idbObj.transactions) || Array.isArray(idbObj.drafts))) {
             appState = sanitizeState(idbObj);
+            appState._isDefaultSeed = false;
             appState._diskSavedAt = idbTs || Date.now();
             await hydrateWebIdbBlobUrlsInState(appState);
             const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
@@ -397,7 +402,29 @@ async function tryRestoreFromWebIdbOnBoot() {
                 diskSyncRuntime.localQuotaExceeded = true;
             }
             restored = true;
-        } else if (localParsed && localTs > idbTs) {
+        } else if (resolution === 'merge_remote_master_then_push' && localParsed) {
+            if (!appState || appState._isDefaultSeed === true) {
+                appState = sanitizeState(localParsed);
+            }
+            if (typeof mergeProtectedMasterData === 'function') {
+                mergeProtectedMasterData(appState, idbObj);
+            }
+            appState._isDefaultSeed = false;
+            appState._diskSavedAt = Math.max(Number(appState._diskSavedAt) || 0, idbTs) + 1;
+            await hydrateWebIdbBlobUrlsInState(appState);
+            const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            try {
+                if (!compact.includes('"blob:') && compact.length < 3_500_000) localStorage.setItem(STORAGE_KEY, compact);
+            } catch (e) {
+                diskSyncRuntime.localQuotaExceeded = true;
+            }
+            scheduleWebIdbSave(compact);
+            restored = true;
+        } else if (resolution === 'push_local' && localParsed) {
+            if (!appState || appState._isDefaultSeed === true) {
+                appState = sanitizeState(localParsed);
+            }
+            appState._isDefaultSeed = false;
             const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
             scheduleWebIdbSave(compact);
         }

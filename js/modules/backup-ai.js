@@ -272,6 +272,11 @@ function computeBnuCompletenessAudit() {
         const notes = [];
 
         if (kat === 'spj' || kat === 'non_siplah') {
+            // Dual-Dokumen Klop BNU: transaksi Workplan/PBJ mencakup saudara kuota dalam BNU yang sama
+            const combinedBku = drafts
+                .filter(d => getDraftMonthKey(d) === mk && String(d.noBukti || '').trim().toUpperCase() === bnu && ['spj', 'non_siplah', 'kuota'].includes(d.kategori || 'spj'))
+                .reduce((s, d) => s + Math.round(Number(d.jumlah) || 0), 0);
+            if (combinedBku > 0) nominalCompareBku = combinedBku;
             const tx = (appState.transactions || []).find(t => getTxMonthKey(t) === mk && String(t.noBukti || '').trim().toUpperCase() === bnu);
             if (tx) {
                 inModule = true;
@@ -864,6 +869,42 @@ function returnFromBnuJump() {
             return;
         }
 
+        // Kembali ke Data Pendukung SIPLah / Non-SIPLah dari Lampiran Pulsa & Kuota
+        if (frame.kind === 'spj_to_kuota') {
+            const targetMonth = frame.prevMonth || frame.bulanKey || 'all';
+            if (typeof appState !== 'undefined') {
+                appState.activeMonth = targetMonth;
+                if (typeof renderAllMonthBars === 'function') renderAllMonthBars();
+                if (typeof syncHeaderMonthPillUI === 'function') syncHeaderMonthPillUI();
+            }
+            switchMainModule('spj', { preserveFocus: true });
+            switchSpjTab('transaksi');
+            if (frame.originTxId && typeof selectTransactionById === 'function') {
+                selectTransactionById(frame.originTxId);
+            }
+            if (frame.originSpjSheet && typeof switchSpjSheet === 'function') {
+                switchSpjSheet(frame.originSpjSheet);
+            }
+            return;
+        }
+
+        // Kembali ke Pulsa & Kuota dari Workplan / PBJ
+        if (frame.kind === 'kuota_to_pbj') {
+            const targetMonth = frame.prevMonth || frame.bulanKey || 'all';
+            if (typeof appState !== 'undefined') {
+                appState.activeMonth = targetMonth;
+                appState.activeHonorMode = 'kuota';
+                if (typeof renderAllMonthBars === 'function') renderAllMonthBars();
+                if (typeof syncHeaderMonthPillUI === 'function') syncHeaderMonthPillUI();
+            }
+            switchMainModule('honor', { preserveFocus: true });
+            if (typeof switchHonorMode === 'function') switchHonorMode('kuota');
+            if (frame.originHonorSheet && typeof switchHonorSheet === 'function') {
+                switchHonorSheet(frame.originHonorSheet);
+            }
+            return;
+        }
+
         // Kembali ke Konsumsi & Rapat dari Workplan / 7 Sheet PBJ Konsumsi
         if (frame.kind === 'konsumsi_to_pbj' || frame.source === 'konsumsi') {
             const targetMonth = frame.prevMonth || frame.bulanKey || 'all';
@@ -1206,13 +1247,15 @@ function renderAuditKelengkapanBnuView() {
                 : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-extrabold text-[10px]"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${esc(it.statusLabel)}</span>`);
 
         const photoNote = !it.hasPhoto ? `<div class="text-[10px] text-sky-700 mt-0.5"><i class="fa-regular fa-image mr-0.5"></i>Belum foto</div>` : '';
-        const rowKey = `${it.bulanKey}::${String(it.noBukti || '').trim().toUpperCase()}`;
-        const wasVisited = window._spjVisitedBnuKeys && window._spjVisitedBnuKeys.has(rowKey);
+        const bnuUpAudit = String(it.noBukti || '').trim().toUpperCase();
+        const rowKey = `${it.bulanKey}::${bnuUpAudit}`;
+        const isDone = typeof isBnuCompleted === 'function' && isBnuCompleted(it.bulanKey, bnuUpAudit);
+        const auditCheckBtn = `<button type="button" onclick="event.stopPropagation(); toggleBnuCompletedStatus('${esc(it.bulanKey)}', '${esc(bnuUpAudit)}')" class="ml-1 inline-flex items-center align-middle cursor-pointer transition hover:scale-110" title="${isDone ? 'Selesai dikerjakan / sudah dicetak (tersimpan permanen). Klik untuk batalkan tanda.' : 'Belum dicetak/selesai. Otomatis terceklis saat dicetak, atau klik untuk tandai selesai.'}"><i class="${isDone ? 'fa-solid fa-circle-check text-emerald-600 text-[11px]' : 'fa-regular fa-circle text-slate-300 hover:text-emerald-500 text-[10px]'}"></i></button>`;
 
         return `
-        <tr data-bnu-row-key="${esc(rowKey)}" class="hover:bg-slate-50 transition">
+        <tr data-bnu-row-key="${esc(rowKey)}" class="${isDone ? 'bg-emerald-50/45 hover:bg-emerald-50/80' : 'hover:bg-slate-50'} transition">
             <td class="py-2 px-2.5 text-center font-mono text-slate-400">${idx + 1}</td>
-            <td class="py-2 px-2.5 text-center font-mono font-extrabold text-slate-900">${esc(it.noBukti)}${wasVisited ? ' <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Sudah dibuka pada sesi ini"></i>' : ''}</td>
+            <td class="py-2 px-2.5 text-center font-mono font-extrabold text-slate-900 whitespace-nowrap">${esc(it.noBukti)}${auditCheckBtn}</td>
             <td class="py-2 px-2.5 text-center whitespace-nowrap text-slate-600">${esc(fmtTanggalDash(it.tanggal))}</td>
             <td class="py-2 px-3">
                 <div class="font-semibold text-slate-900 leading-snug">${esc(it.uraian)}</div>

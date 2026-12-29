@@ -76,7 +76,7 @@
                 <i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>Notulen Rapat</span>
             </button>
             <button type="button" id="konsumsi-tab-foto" onclick="switchKonsumsiSheet('foto')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-camera-retro" aria-hidden="true"></i><span>Kolase Foto (4 Grid)</span>
+                <i class="fa-solid fa-camera-retro" aria-hidden="true"></i><span>Kolase Foto (1–4)</span>
             </button>
         </div>
     </div>
@@ -296,12 +296,12 @@
                     <input type="range" min="5" max="14" value="8" oninput="updateKonsumsiLayoutSetting('hadir','sat',this.value)" class="w-full accent-[#107c41]">
                 </div>
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar TTD</span><span id="lbl-khadir-ttd">32%</span></label>
-                    <input type="range" min="18" max="46" value="32" oninput="updateKonsumsiLayoutSetting('hadir','ttd',this.value)" class="w-full accent-[#107c41]">
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar TTD</span><span id="lbl-khadir-ttd">36%</span></label>
+                    <input type="range" min="18" max="46" value="36" oninput="updateKonsumsiLayoutSetting('hadir','ttd',this.value)" class="w-full accent-[#107c41]">
                 </div>
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-khadir-rowH">32px</span></label>
-                    <input type="range" min="22" max="54" value="32" oninput="updateKonsumsiLayoutSetting('hadir','rowH',this.value)" class="w-full accent-[#107c41]">
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-khadir-rowH">36px</span></label>
+                    <input type="range" min="22" max="60" value="36" oninput="updateKonsumsiLayoutSetting('hadir','rowH',this.value)" class="w-full accent-[#107c41]">
                 </div>
                 <div>
                     <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Ukuran Huruf</span><span id="lbl-khadir-font">9pt</span></label>
@@ -353,12 +353,12 @@
                     <input type="range" min="10" max="26" value="16" oninput="updateKonsumsiLayoutSetting('kegiatan','jabatan',this.value)" class="w-full accent-[#107c41]">
                 </div>
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar TTD</span><span id="lbl-kkeg-ttd">28%</span></label>
-                    <input type="range" min="18" max="42" value="28" oninput="updateKonsumsiLayoutSetting('kegiatan','ttd',this.value)" class="w-full accent-[#107c41]">
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar TTD</span><span id="lbl-kkeg-ttd">31%</span></label>
+                    <input type="range" min="18" max="42" value="31" oninput="updateKonsumsiLayoutSetting('kegiatan','ttd',this.value)" class="w-full accent-[#107c41]">
                 </div>
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-kkeg-rowH">36px</span></label>
-                    <input type="range" min="24" max="56" value="36" oninput="updateKonsumsiLayoutSetting('kegiatan','rowH',this.value)" class="w-full accent-[#107c41]">
+                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-kkeg-rowH">42px</span></label>
+                    <input type="range" min="24" max="64" value="42" oninput="updateKonsumsiLayoutSetting('kegiatan','rowH',this.value)" class="w-full accent-[#107c41]">
                 </div>
                 <div>
                     <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Ukuran Huruf</span><span id="lbl-kkeg-font">9.5pt</span></label>
@@ -450,45 +450,52 @@
         </div>
     </div>
 
-    <!-- SHEET 2.5: DOKUMENTASI KEGIATAN (KOLASE 4 GRID + KETERANGAN PER GRID - PORTRAIT) -->
+    <!-- SHEET 2.5: DOKUMENTASI KEGIATAN (KOLASE 1-4 FOTO ADAPTIF + KETERANGAN - PORTRAIT) -->
     <div id="konsumsi-sheet-foto" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-rose-200 p-3.5 space-y-3">
+        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-3.5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
                 <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <span class="w-8 h-8 rounded-lg bg-blue-50 text-[#0d5da6] flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-table-cells-large"></i>
                     </span>
                     <div>
-                        <div class="font-extrabold text-xs sm:text-sm text-slate-800">Lampiran Dokumentasi Kegiatan (Kolase 4 Grid &amp; Keterangan per Grid)</div>
-                        <p class="text-[11px] text-slate-500">Unggah 1–4 foto sekaligus atau pilih per grid, lalu isi keterangan di masing-masing kotak Grid 1 s.d. Grid 4.</p>
+                        <div class="font-extrabold text-xs sm:text-sm text-slate-800">Lampiran Dokumentasi Kegiatan (1–4 Foto Adaptif)</div>
+                        <p class="text-[11px] text-slate-500">Pilih jumlah foto (1, 2, 3, atau 4), unggah sekaligus atau per kotak, lalu sesuaikan keterangannya.</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <label class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent" title="Pilih hingga 4 foto sekaligus untuk langsung mengisi Grid 1 s.d. Grid 4">
+                    <div class="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 rounded-lg p-0.5" role="group" aria-label="Pilih Jumlah Foto">
+                        <span class="px-1.5 text-[11px] font-semibold text-slate-500 hidden sm:inline">Jumlah:</span>
+                        <button type="button" id="btn-kfoto-count-1" onclick="updateKonsumsiPhotoCount(1)" class="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition text-slate-700 hover:bg-white">1 Foto</button>
+                        <button type="button" id="btn-kfoto-count-2" onclick="updateKonsumsiPhotoCount(2)" class="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition text-slate-700 hover:bg-white">2 Foto</button>
+                        <button type="button" id="btn-kfoto-count-3" onclick="updateKonsumsiPhotoCount(3)" class="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition text-slate-700 hover:bg-white">3 Foto</button>
+                        <button type="button" id="btn-kfoto-count-4" onclick="updateKonsumsiPhotoCount(4)" class="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition bg-[#0d5da6] text-white shadow-2xs">4 Foto</button>
+                    </div>
+                    <label class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent" title="Pilih 1 hingga 4 foto sekaligus dari komputer/HP">
                         <i class="fa-solid fa-images"></i>
-                        <span>Unggah 4 Foto Sekaligus</span>
+                        <span id="lbl-konsumsi-multi-foto">Unggah Foto Sekaligus</span>
                         <input type="file" id="inp-konsumsi-multi-foto" accept="image/*" multiple onchange="handleKonsumsiMultiPhotoUpload(this)" class="hidden">
                     </label>
-                    <select id="sel-konsumsi-photo-fit" onchange="updateKonsumsiPhotoFit(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 outline-none cursor-pointer" title="Atur mode penyesuaian foto di dalam kotak grid">
+                    <select id="sel-konsumsi-photo-fit" onchange="updateKonsumsiPhotoFit(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 outline-none cursor-pointer" title="Atur mode penyesuaian foto di dalam kotak">
                         <option value="contain">Mode Foto: Sesuai Kolom / Proporsional (Utuh)</option>
                         <option value="cover-crop">Mode Foto: Isi Penuh Bingkai (Crop Rapi)</option>
                     </select>
-                    <select id="sel-konsumsi-photo-size" onchange="updateKonsumsiPhotoBoxHeight(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 outline-none cursor-pointer" title="Atur tinggi kotak foto per grid">
+                    <select id="sel-konsumsi-photo-size" onchange="updateKonsumsiPhotoBoxHeight(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 outline-none cursor-pointer" title="Atur tinggi kotak foto">
                         <option value="135">Ukuran Kotak: Ringkas (135px)</option>
                         <option value="150" selected>Ukuran Kotak: Ideal Kolom (150px)</option>
                         <option value="170">Ukuran Kotak: Sedang (170px)</option>
                     </select>
-                    <button type="button" onclick="autoFillKonsumsiGridCaptions()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Isi otomatis keterangan 4 grid sesuai nama kegiatan rapat">
+                    <button type="button" onclick="autoFillKonsumsiGridCaptions()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Isi otomatis keterangan foto sesuai nama kegiatan rapat">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                         <span>Keterangan Otomatis</span>
                     </button>
-                    <button type="button" onclick="clearAllKonsumsiGridPhotos()" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition" title="Kosongkan foto pada ke-4 grid">
+                    <button type="button" onclick="clearAllKonsumsiGridPhotos()" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition" title="Kosongkan semua foto kegiatan">
                         <i class="fa-solid fa-trash-can"></i>
                         <span>Reset Foto</span>
                     </button>
                 </div>
             </div>
-            <!-- Panel Editor 4 Grid (2x2) -->
+            <!-- Panel Editor 1-4 Foto Adaptif -->
             <div id="konsumsi-foto-grid-editor" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
         </div>
         <div class="overflow-x-auto pb-4">

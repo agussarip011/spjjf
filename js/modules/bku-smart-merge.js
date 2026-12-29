@@ -293,6 +293,7 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
     const snap = {
         txByKey: {},
         konsumsiPbjTxs: [],
+        kuotaPbjTxs: [],
         draftJalurByKey: {},
         mtgByExactKey: {},
         mtgByTypeQueue: {},
@@ -326,6 +327,9 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
         if (!bnu) return;
         if (tx.isKonsumsiPbj) {
             snap.konsumsiPbjTxs.push(_deepClonePlain(tx));
+        }
+        if (tx.isKuotaPbj) {
+            snap.kuotaPbjTxs.push(_deepClonePlain(tx));
         }
         const key = `${mk}||${bnu}`;
         const itemsTotal = (tx.items || []).reduce((s, it) => s + Math.round((Number(it.vol) || 0) * (Number(it.harga) || 0)), 0);
@@ -395,6 +399,7 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
             _aiLastAngleIdx: m._aiLastAngleIdx,
             photoGrid: hasPhotos ? _deepClonePlain(m.photoGrid) : null,
             photoCaptionsOnly: !hasPhotos && Array.isArray(m.photoGrid) ? _deepClonePlain(m.photoGrid) : null,
+            photoCount: [1, 2, 3, 4].includes(Number(m.photoCount)) ? Number(m.photoCount) : 4,
             photoFit: m.photoFit || 'contain',
             photoBoxH: m.photoBoxH || 150
         };
@@ -569,6 +574,19 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
         });
     }
 
+    if (Array.isArray(snap.kuotaPbjTxs) && snap.kuotaPbjTxs.length > 0) {
+        snap.kuotaPbjTxs.forEach(qtx => {
+            const mk = typeof getTxMonthKey === 'function' ? getTxMonthKey(qtx) : (qtx.bulanKey || '');
+            const bnu = String(qtx.noBukti || '').trim().toUpperCase();
+            const hasKuota = (appState.drafts || []).some(d => d.kategori === 'kuota' && (typeof getDraftMonthKey === 'function' ? getDraftMonthKey(d) : d.bulanKey) === mk && String(d.noBukti || '').trim().toUpperCase() === bnu);
+            const already = (appState.transactions || []).some(t => (typeof getTxMonthKey === 'function' ? getTxMonthKey(t) : t.bulanKey) === mk && String(t.noBukti || '').trim().toUpperCase() === bnu);
+            if (hasKuota && !already) {
+                appState.transactions.push(_deepClonePlain(qtx));
+                stats.txRestored++;
+            }
+        });
+    }
+
     // 1. Pulihkan editan manual & foto SPJ Barang/Jasa
     (appState.transactions || []).forEach(tx => {
         const mk = typeof getTxMonthKey === 'function' ? getTxMonthKey(tx) : (tx.bulanKey || '');
@@ -653,6 +671,7 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
         } else if (saved.photoCaptionsOnly) {
             m.photoGrid = _deepClonePlain(saved.photoCaptionsOnly);
         }
+        m.photoCount = [1, 2, 3, 4].includes(Number(saved.photoCount)) ? Number(saved.photoCount) : (m.photoCount || 4);
         m.photoFit = saved.photoFit || 'contain';
         m.photoBoxH = saved.photoBoxH || 150;
         stats.mtgRestored++;

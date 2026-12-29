@@ -233,7 +233,7 @@ async function flushDiskAutoSaveQueue() {
     }
 }
 
-function scheduleDiskAutoSave(rawJsonStr) {
+function scheduleDiskAutoSave(rawJsonStr, opts = null) {
     if (!rawJsonStr) return;
     if ((diskSyncRuntime.storageMode === 'web-idb' || !isLocalhostDiskApiCandidate()) && typeof scheduleWebIdbSave === 'function') {
         diskSyncRuntime.storageMode = 'web-idb';
@@ -242,11 +242,64 @@ function scheduleDiskAutoSave(rawJsonStr) {
     }
     if (typeof fetch !== 'function') return;
     diskSyncRuntime.pendingPayload = rawJsonStr;
-    if (diskSyncRuntime.timer) clearTimeout(diskSyncRuntime.timer);
+    if (diskSyncRuntime.timer) {
+        clearTimeout(diskSyncRuntime.timer);
+        diskSyncRuntime.timer = null;
+    }
+    if (opts && opts.immediate === true) {
+        flushDiskAutoSaveQueue();
+        return;
+    }
     diskSyncRuntime.timer = setTimeout(() => {
         diskSyncRuntime.timer = null;
         flushDiskAutoSaveQueue();
-    }, 380);
+    }, 150);
+}
+
+function flushDiskAutoSaveNow(rawJsonStr = null, opts = null) {
+    if (diskSyncRuntime.timer) {
+        clearTimeout(diskSyncRuntime.timer);
+        diskSyncRuntime.timer = null;
+    }
+    const payload = rawJsonStr || diskSyncRuntime.pendingPayload;
+    if (!payload) return false;
+
+    if ((diskSyncRuntime.storageMode === 'web-idb' || !isLocalhostDiskApiCandidate()) && typeof scheduleWebIdbSave === 'function') {
+        diskSyncRuntime.storageMode = 'web-idb';
+        diskSyncRuntime.pendingPayload = null;
+        scheduleWebIdbSave(payload);
+        if (typeof flushWebIdbSaveQueue === 'function') flushWebIdbSaveQueue();
+        return true;
+    }
+
+    if (!isLocalhostDiskApiCandidate()) return false;
+
+    if (opts && opts.useBeacon === true) {
+        diskSyncRuntime.pendingPayload = null;
+        let sent = false;
+        // sendBeacon / keepalive memiliki batas ~64 KB di Chromium; gunakan untuk payload kecil, lalu fallback fetch normal untuk payload besar
+        if (payload.length <= 60000 && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function' && typeof Blob !== 'undefined') {
+            try {
+                sent = navigator.sendBeacon('/api/db', new Blob([payload], { type: 'application/json' }));
+            } catch (e) { sent = false; }
+        }
+        if (!sent && typeof fetch === 'function') {
+            try {
+                fetch('/api/db', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: payload,
+                    keepalive: payload.length <= 60000
+                }).catch(() => {});
+                sent = true;
+            } catch (e) {}
+        }
+        return sent;
+    }
+
+    diskSyncRuntime.pendingPayload = payload;
+    flushDiskAutoSaveQueue();
+    return true;
 }
 
 async function syncSecMetaToDisk(metaObj) {
@@ -314,11 +367,14 @@ async function tryRestoreFromLocalDiskOnBoot() {
         diskSyncRuntime.storageMode = 'local-disk';
 
         if (diskObj && diskObj.exists === false) {
-            // Belum ada file di data_lokal/, cadangkan state saat ini ke harddisk
+            // Belum ada file di data_lokal/, cadangkan state nyata ke harddisk (jangan cadangkan default seed kosong)
             if (!document.body.classList.contains('vault-locked') && typeof appState === 'object' && appState) {
-                appState._diskSavedAt = Date.now();
-                const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
-                scheduleDiskAutoSave(compact);
+                const curRich = typeof computeStateRichness === 'function' ? computeStateRichness(appState) : { isDefaultSeed: false };
+                if (!curRich.isDefaultSeed) {
+                    appState._diskSavedAt = appState._diskSavedAt || Date.now();
+                    const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+                    scheduleDiskAutoSave(compact);
+                }
             } else {
                 const existingEnc = localStorage.getItem(STORAGE_KEY);
                 if (existingEnc) scheduleDiskAutoSave(existingEnc);
@@ -340,16 +396,18 @@ async function tryRestoreFromLocalDiskOnBoot() {
 
         if (document.body.classList.contains('vault-locked')) return false;
 
-        // Bandingkan kelengkapan / kebaruan data antara localStorage vs database_spj_bos.json
+        // Bandingkan kelengkapan & kebaruan data antara localStorage vs database_spj_bos.json (Anti-Reset Guard)
         const localRaw = localStorage.getItem(STORAGE_KEY);
         let localParsed = null;
         try { localParsed = localRaw ? JSON.parse(localRaw) : null; } catch (e) {}
         const diskTs = Number(diskObj?._diskSavedAt) || 0;
-        const localTs = Number(localParsed?._diskSavedAt) || 0;
-        const shouldAdoptDisk = !localRaw || !localParsed || diskTs > localTs;
+        const resolution = typeof decideBootStorageResolution === 'function'
+            ? decideBootStorageResolution(localParsed, diskObj)
+            : ((!localRaw || !localParsed || diskTs > (Number(localParsed?._diskSavedAt) || 0)) ? 'adopt_remote' : 'push_local');
 
-        if (shouldAdoptDisk && diskObj && (diskObj.school || Array.isArray(diskObj.transactions) || Array.isArray(diskObj.drafts))) {
+        if (resolution === 'adopt_remote' && diskObj && (diskObj.school || Array.isArray(diskObj.transactions) || Array.isArray(diskObj.drafts))) {
             appState = sanitizeState(diskObj);
+            appState._isDefaultSeed = false;
             appState._diskSavedAt = diskTs || Date.now();
             const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
             try { localStorage.setItem(STORAGE_KEY, compact); } catch (e) {
@@ -361,7 +419,26 @@ async function tryRestoreFromLocalDiskOnBoot() {
                 scheduleDiskAutoSave(compact);
             }
             restored = true;
-        } else if (localParsed && localTs > diskTs) {
+        } else if (resolution === 'merge_remote_master_then_push' && localParsed) {
+            if (!appState || appState._isDefaultSeed === true) {
+                appState = sanitizeState(localParsed);
+            }
+            if (typeof mergeProtectedMasterData === 'function') {
+                mergeProtectedMasterData(appState, diskObj);
+            }
+            appState._isDefaultSeed = false;
+            appState._diskSavedAt = Math.max(Number(appState._diskSavedAt) || 0, diskTs) + 1;
+            const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
+            try { localStorage.setItem(STORAGE_KEY, compact); } catch (e) {
+                diskSyncRuntime.localQuotaExceeded = true;
+            }
+            scheduleDiskAutoSave(compact, { immediate: true });
+            restored = true;
+        } else if (resolution === 'push_local' && localParsed) {
+            if (!appState || appState._isDefaultSeed === true) {
+                appState = sanitizeState(localParsed);
+            }
+            appState._isDefaultSeed = false;
             const compact = typeof serializeAppStateForStorage === 'function' ? serializeAppStateForStorage(appState) : JSON.stringify(appState);
             scheduleDiskAutoSave(compact);
         }

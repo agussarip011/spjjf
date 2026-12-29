@@ -429,7 +429,10 @@
                         <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-600 shrink-0">Aktif</span>
                         <div id="active-tx-summary" class="whitespace-nowrap">Pilih atau tambahkan transaksi SIPLah…</div>
                     </div>
-                    <div class="inline-flex items-center gap-1.5 shrink-0">
+                    <div class="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button type="button" id="btn-spj-open-kuota-lampiran" onclick="openKuotaSheetForActiveTx()" class="hidden px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-900 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0" title="Buka lampiran tanda tangan Bukti Penerima Pulsa &amp; Kuota untuk BNU ini">
+                            <i class="fa-solid fa-wifi text-cyan-700 text-[10px]" aria-hidden="true"></i><span id="lbl-spj-open-kuota-lampiran">Bukti Penerima Kuota</span>
+                        </button>
                         <span class="text-[11px] font-bold text-slate-500">Jalur:</span>
                         <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5 border border-slate-300/70">
                             <button type="button" id="btn-tx-jalur-siplah" onclick="setActiveTxJalurPengadaan('siplah')" class="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition bg-[#0d5da6] text-white shadow-2xs" title="SIPLah: hanya menggunakan data + Workplan (dokumen lain sudah dicetak dari portal SIPLah)">SIPLah (Workplan)</button>

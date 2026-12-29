@@ -123,7 +123,7 @@ function addEkskulScheduleRow() {
         id: `esch-${Date.now()}`,
         tanggal: tgl,
         hari: fmtHariId(tgl),
-        waktu: '14.00 - 16.00',
+        waktu: '12.30 - 13.30',
         bidang: isPramuka ? 'Pramuka' : bidangHint,
         pembinaNama: activePembina?.nama || 'PEMBINA PRAMUKA',
         materi: isPramuka ? PRAMUKA_MATERI_POOL[nextIdx] : `Kegiatan Latihan Ekstrakurikuler ${bidangHint}`,
@@ -188,7 +188,7 @@ function autoGenerateEkskulMonthlySchedule() {
                 id: `esch-auto-${Date.now()}-${pIdx}-${sIdx}`,
                 tanggal: slot.iso,
                 hari: slot.hari,
-                waktu: '14.00 - 16.00',
+                waktu: '12.30 - 13.30',
                 bidang: bidangLabel,
                 pembinaNama: rec.nama,
                 materi: isPramuka

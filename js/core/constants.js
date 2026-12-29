@@ -41,8 +41,8 @@ function getDefaultLayout() {
     return {
         konsumsi: {
             printMode: 'pisah',
-            hadir: { tableW: 100, no: 4, nama: 24, jabatan: 15, gol: 10, vol: 7, sat: 8, ttd: 32, rowH: 32, font: 9 },
-            kegiatan: { tableW: 100, nama: 26, nip: 24, jabatan: 16, ttd: 28, rowH: 36, font: 9.5 },
+            hadir: { tableW: 100, no: 4, nama: 23, jabatan: 15, gol: 9, vol: 6, sat: 7, ttd: 36, rowH: 36, font: 9 },
+            kegiatan: { tableW: 100, nama: 25, nip: 22, jabatan: 16, ttd: 31, rowH: 42, font: 9.5 },
             resume: { font: 10.5, boxH: 240 }
         },
         honor: {

@@ -228,7 +228,7 @@ function getContextualGuestRole(agenda, program = '', rekening = '') {
     return { jabatan: 'Narasumber / Komite Sekolah', keterangan: 'Tamu Undangan / Narasumber', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
 }
 
-function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', empCount = 10, program = '') {
+function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', empCount = 10, program = '', tahunRef = '') {
     const nom = Math.max(0, Math.round(Number(nominal) || 0));
     const u = String(agenda || '').toLowerCase();
     const rek = String(kodeRekening || '').replace(/\s+/g, '').trim();
@@ -236,7 +236,13 @@ function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', 
     const isKonsumsiTamu = isKonsumsiTamuEntry(rek, agenda);
     const roleInfo = getContextualGuestRole(agenda, program, rek);
     const gCount = Math.max(1, Number(empCount) || 10);
-    const yrNum = parseInt(String((typeof appState !== 'undefined' && appState?.school?.tahun) || '2026'), 10) || 2026;
+    let safeYear = String(tahunRef || '').trim();
+    if (!safeYear) {
+        try {
+            if (typeof appState !== 'undefined' && appState?.school?.tahun) safeYear = String(appState.school.tahun);
+        } catch (e) {}
+    }
+    const yrNum = parseInt(safeYear || '2026', 10) || 2026;
 
     let hargaSatuan;
     if (isKonsumsiTamu) {

@@ -160,12 +160,14 @@ function getDefaultState() {
         { id: 'kta-2', aktif: true, nama: 'AGUS SYARIF HIDAYAT', nuptk: '08xx-xxxx-xxxx (Telkomsel)', jabatan: 'OPERATOR SEKOLAH', volume: 1, satuan: 'Paket', tarif: 100000, pphPersen: 0 }
     ];
     const defaultEkskulSchedules = [
-        { id: 'esch-1', tanggal: '2026-08-06', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Upacara Latihan & Peraturan Baris-Berbaris (PBB) Dasar', jumlahSiswa: 32, status: 'Hadir' },
-        { id: 'esch-2', tanggal: '2026-08-13', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Tali Temali (Simpul Mati, Simpul Pangkal & Simpul Jangkar)', jumlahSiswa: 34, status: 'Hadir' },
-        { id: 'esch-3', tanggal: '2026-08-20', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Pengenalan Sandi Pramuka, Morse & Semaphore', jumlahSiswa: 33, status: 'Hadir' },
-        { id: 'esch-4', tanggal: '2026-08-27', hari: 'Kamis', waktu: '14.00 - 16.00', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Pionering Tongkat & Kerja Sama Regu / Barung', jumlahSiswa: 34, status: 'Hadir' }
+        { id: 'esch-1', tanggal: '2026-08-06', hari: 'Kamis', waktu: '12.30 - 13.30', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Upacara Latihan & Peraturan Baris-Berbaris (PBB) Dasar', jumlahSiswa: 32, status: 'Hadir' },
+        { id: 'esch-2', tanggal: '2026-08-13', hari: 'Kamis', waktu: '12.30 - 13.30', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Tali Temali (Simpul Mati, Simpul Pangkal & Simpul Jangkar)', jumlahSiswa: 34, status: 'Hadir' },
+        { id: 'esch-3', tanggal: '2026-08-20', hari: 'Kamis', waktu: '12.30 - 13.30', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Pengenalan Sandi Pramuka, Morse & Semaphore', jumlahSiswa: 33, status: 'Hadir' },
+        { id: 'esch-4', tanggal: '2026-08-27', hari: 'Kamis', waktu: '12.30 - 13.30', bidang: 'Pramuka', pembinaNama: 'AGUS SYARIF HIDAYAT', materi: 'Pionering Tongkat & Kerja Sama Regu / Barung', jumlahSiswa: 34, status: 'Hadir' }
     ];
     return {
+        _isDefaultSeed: true,
+        _diskSavedAt: 0,
         paperSize: 'F4',
         activeMonth: 'all',
         activeTxIndex: 0,
@@ -437,6 +439,7 @@ function getDefaultState() {
         honorSkConfig: typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj('2026') : { activeRecipientKey: '', tanggalIso: '2026-01-02', masaBerlakuSampaiIso: '2026-12-31', nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11, showPihakKeduaSig: false, profiles: {} },
         schoolSiplahPrefs: {},
         customArkasRules: typeof getDefaultCustomArkasRules === 'function' ? getDefaultCustomArkasRules() : [],
+        completedBnuKeys: {},
         fiscalWorkspaces: {}
     };
 }
@@ -577,9 +580,10 @@ function sanitizeState(parsed) {
         };
     });
     const empHadirCount = (Array.isArray(parsed?.employees) ? parsed.employees : def.employees).filter(e => e.hadir !== false).length || 10;
+    const parsedYearRef = String(parsed?.school?.tahun || def.school.tahun || '2026').trim();
     const meetings = (Array.isArray(parsed?.meetings) ? parsed.meetings : def.meetings).map(m => {
         const smart = typeof inferSmartKonsumsiFromNominal === 'function'
-            ? inferSmartKonsumsiFromNominal(m?.nominal, m?.agenda, m?.kodeKegiatan, empHadirCount, m?.program)
+            ? inferSmartKonsumsiFromNominal(m?.nominal, m?.agenda, m?.kodeKegiatan, empHadirCount, m?.program, parsedYearRef)
             : { hargaSatuan: 30000, totalPorsi: 10, jumlahPeserta: 10, volumePerOrang: 1, ketTamu: 'Narasumber / Pengawas Pembina', isSnack: false, isKonsumsiTamu: false };
         const nomVal = Number(m?.nominal) || 0;
         const curQty = Number(m?.jumlahPeserta) || 0;
@@ -685,6 +689,15 @@ function sanitizeState(parsed) {
         if (!spjGroupsByKey[k]) spjGroupsByKey[k] = [];
         spjGroupsByKey[k].push(d);
     });
+    // Dual-Dokumen Klop BNU: sertakan rincian Pulsa/Kuota yang satu Nomor Bukti dengan WiFi/Internet
+    // agar Workplan/PBJ utuh sesuai nominal BKU (mis. WiFi 500rb + Paket Data 300rb = 800rb)
+    const kuotaGroupsByKey = {};
+    drafts.filter(d => d.kategori === 'kuota').forEach(d => {
+        const k = `${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`;
+        if (!kuotaGroupsByKey[k]) kuotaGroupsByKey[k] = [];
+        kuotaGroupsByKey[k].push(d);
+        if (spjGroupsByKey[k]) spjGroupsByKey[k].push(d);
+    });
     const konsGroupsByKey = {};
     drafts.filter(d => d.kategori === 'konsumsi').forEach(d => {
         const k = `${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`;
@@ -699,12 +712,15 @@ function sanitizeState(parsed) {
         const mBnu = `${mk}||${bnu}`;
         const isSpjDraft = validCatBnuSet.has(`spj||${mBnu}`) || validCatBnuSet.has(`non_siplah||${mBnu}`);
         const isKonsDraft = validCatBnuSet.has(`konsumsi||${mBnu}`);
+        const isKuotaDraft = validCatBnuSet.has(`kuota||${mBnu}`);
         const isKonsPbjTx = Boolean(t.isKonsumsiPbj) || (isKonsDraft && /^5\.1\.02\.01\.01\.005[2-8]$/.test(String(t.rekening || '').replace(/\s+/g, '')));
-        if (draftMonthsSet.has(mk) && /^(BNU|BPU)/i.test(bnu) && !isSpjDraft && !isKonsPbjTx) return false;
+        const isKuotaPbjTx = Boolean(t.isKuotaPbj) && isKuotaDraft && !isSpjDraft;
+        if (draftMonthsSet.has(mk) && /^(BNU|BPU)/i.test(bnu) && !isSpjDraft && !isKonsPbjTx && !isKuotaPbjTx) return false;
         if (seenTxBnu.has(mBnu)) return false;
         seenTxBnu.add(mBnu);
         const gRows = spjGroupsByKey[mBnu];
         const kRows = isKonsPbjTx ? konsGroupsByKey[mBnu] : null;
+        const qRows = isKuotaPbjTx ? kuotaGroupsByKey[mBnu] : null;
         if (gRows && gRows.length > 0) {
             const nextJalur = gRows.some(r => r.kategori === 'non_siplah' || r.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah';
             t.jalurPengadaan = nextJalur;
@@ -721,7 +737,9 @@ function sanitizeState(parsed) {
                 t.rekening = gRows[0].rekening || t.rekening;
                 t.jenis = gRows[0].jenis || t.jenis;
                 t.uraian = gRows.length === 1 ? gRows[0].uraian : gRows.map(r => r.uraian).slice(0, 3).join(', ') + (gRows.length > 3 ? `, dkk (${gRows.length} item)` : '');
-                t.items = gRows.map(r => ({ nama: r.uraian, vol: 1, satuan: 'paket', harga: r.jumlah }));
+                t.items = gRows.map(r => typeof inferSpjItemVolumeFromRkas === 'function'
+                    ? inferSpjItemVolumeFromRkas(r.uraian, r.jumlah, r.program, r.rekening)
+                    : { nama: r.uraian, vol: 1, satuan: 'paket', harga: r.jumlah });
             }
         } else if (kRows && kRows.length > 0) {
             t.isKonsumsiPbj = true;
@@ -732,6 +750,9 @@ function sanitizeState(parsed) {
             } else if (nextJalur === 'siplah' && t.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
                 t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
             }
+        } else if (qRows && qRows.length > 0) {
+            t.isKuotaPbj = true;
+            t.jalurPengadaan = qRows.some(r => r.jalurPengadaan === 'non_siplah') ? 'non_siplah' : (t.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'siplah');
         } else {
             t.jalurPengadaan = t.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'siplah';
         }
@@ -997,6 +1018,8 @@ function sanitizeState(parsed) {
     }
 
     return {
+        _isDefaultSeed: parsed?._isDefaultSeed === true,
+        _diskSavedAt: Number(parsed?._diskSavedAt) || 0,
         paperSize: PAPER_DIMENSIONS[parsed?.paperSize] ? parsed.paperSize : 'F4',
         activeMonth: (isOldSampleOnly ? 'all' : (parsed?.activeMonth || 'all')),
         activeTxIndex: typeof parsed?.activeTxIndex === 'number' ? Math.max(0, Math.min(parsed.activeTxIndex, Math.max(0, transactionsClean.length - 1))) : 0,
@@ -1083,6 +1106,25 @@ function sanitizeState(parsed) {
         })(),
         schoolSiplahPrefs,
         customArkasRules,
+        completedBnuKeys: (() => {
+            const src = (parsed?.completedBnuKeys && typeof parsed.completedBnuKeys === 'object' && !Array.isArray(parsed.completedBnuKeys))
+                ? parsed.completedBnuKeys
+                : {};
+            const out = {};
+            Object.keys(src).forEach(k => {
+                const raw = String(k || '').trim();
+                const parts = raw.split('::');
+                const cleanKey = parts.length >= 2
+                    ? `${parts[0].trim()}::${parts.slice(1).join('::').trim().toUpperCase()}`
+                    : raw.toUpperCase();
+                if (!cleanKey || !src[k]) return;
+                const v = src[k];
+                out[cleanKey] = (typeof v === 'object')
+                    ? { doneAt: Number(v.doneAt) || Date.now(), source: String(v.source || 'print') }
+                    : { doneAt: Date.now(), source: 'print' };
+            });
+            return out;
+        })(),
         fiscalWorkspaces
     };
 }
@@ -1134,7 +1176,8 @@ function loadAiConfig() {
     }
 }
 
-let appState = loadState();
+let appState = null;
+appState = loadState();
 let aiConfig = loadAiConfig();
 let selectedBkuFile = null;
 let editingTxId = null;
@@ -1180,14 +1223,325 @@ function serializeAppStateForStorage(src = appState) {
     return JSON.stringify(buildPersistableState(src));
 }
 
+// ==================== PERLINDUNGAN KELENGKAPAN DATA & ANTI-RESET ====================
+function computeStateRichness(obj) {
+    if (!obj || typeof obj !== 'object') {
+        return { isDefaultSeed: true, logoCount: 0, empCount: 0, customEmpDetails: 0, vendorCount: 0, draftCount: 0, txCount: 0, photoCount: 0, ntpnCount: 0, score: 0 };
+    }
+    const sc = obj.school || {};
+    const hasLogoKiri = Boolean(String(sc.logoKiri || '').trim());
+    const hasLogoKanan = Boolean(String(sc.logoKanan || '').trim());
+    const logoCount = (hasLogoKiri ? 1 : 0) + (hasLogoKanan ? 1 : 0);
+    const emps = Array.isArray(obj.employees) ? obj.employees : [];
+    const customEmpDetails = emps.reduce((acc, e) => {
+        return acc + (String(e?.ttl || '').trim() ? 1 : 0) + (String(e?.alamat || '').trim() ? 1 : 0) + (String(e?.tugasMengajar || '').trim() ? 1 : 0);
+    }, 0);
+    const vendors = Array.isArray(obj.vendors) ? obj.vendors : [];
+    const drafts = Array.isArray(obj.drafts) ? obj.drafts : [];
+    const txs = Array.isArray(obj.transactions) ? obj.transactions : [];
+    let photoCount = 0;
+    txs.forEach(t => {
+        if (Array.isArray(t?.photos)) photoCount += t.photos.length;
+        if (t?.pembandingan?.p1?.gambar) photoCount++;
+        if (t?.pembandingan?.p2?.gambar) photoCount++;
+    });
+    (Array.isArray(obj.meetings) ? obj.meetings : []).forEach(m => {
+        (Array.isArray(m?.photoGrid) ? m.photoGrid : []).forEach(sl => {
+            if (sl && String(sl.dataUrl || '').trim()) photoCount++;
+        });
+    });
+    (Array.isArray(obj.ekskulPeriods) ? obj.ekskulPeriods : []).forEach(p => {
+        if (Array.isArray(p?.photos)) photoCount += p.photos.length;
+        if (Array.isArray(p?.certificates)) photoCount += p.certificates.length;
+    });
+    (Array.isArray(obj.maintenancePackages) ? obj.maintenancePackages : []).forEach(pkg => {
+        if (Array.isArray(pkg?.photos)) photoCount += pkg.photos.length;
+    });
+    (Array.isArray(obj.transporItems) ? obj.transporItems : []).forEach(tr => {
+        if (String(tr?.visumStamp || '').trim()) photoCount++;
+        (Array.isArray(tr?.sppdTrips) ? tr.sppdTrips : []).forEach(st => {
+            if (String(st?.visumStamp || '').trim()) photoCount++;
+        });
+    });
+    const ntpnCount = (Array.isArray(obj.pajakItems) ? obj.pajakItems : []).filter(p => String(p?.ntpn || '').trim().length >= 6).length;
+    const completedCount = (obj.completedBnuKeys && typeof obj.completedBnuKeys === 'object') ? Object.keys(obj.completedBnuKeys).length : 0;
+    const isDefaultSeed = obj._isDefaultSeed === true || (
+        logoCount === 0 &&
+        emps.length <= 10 &&
+        vendors.length <= 3 &&
+        photoCount === 0 &&
+        ntpnCount === 0 &&
+        completedCount === 0 &&
+        String(sc.sumberDana || '') === 'Bantuan Operasional Sekolah (BOS)' &&
+        Number(sc.logoOffset ?? 4) === 4 &&
+        txs.length <= 1
+    );
+    const score = (logoCount * 60) + (Math.max(0, emps.length - 10) * 35) + (Math.max(0, vendors.length - 3) * 35) + (customEmpDetails * 2) + (photoCount * 20) + (ntpnCount * 10) + (completedCount * 5) + (txs.length * 2) + (drafts.length > 0 ? 10 : 0);
+    return { isDefaultSeed, logoCount, empCount: emps.length, customEmpDetails, vendorCount: vendors.length, draftCount: drafts.length, txCount: txs.length, photoCount, ntpnCount, completedCount, score };
+}
+
+// ==================== STATUS CEKLIS PERMANEN BNU (TERSIMPAN DI DATABASE) ====================
+function normalizeBnuCompletedKey(bulanKey, noBukti) {
+    const bnu = String(noBukti || '').trim().toUpperCase();
+    const mk = String(bulanKey || '').trim();
+    if (!bnu) return '';
+    return mk ? `${mk}::${bnu}` : bnu;
+}
+
+function isBnuCompleted(bulanKey, noBukti) {
+    const map = appState?.completedBnuKeys;
+    if (!map || typeof map !== 'object') return false;
+    const exact = normalizeBnuCompletedKey(bulanKey, noBukti);
+    if (exact && map[exact]) return true;
+    const bnuOnly = String(noBukti || '').trim().toUpperCase();
+    if (!bulanKey && bnuOnly) {
+        return Object.keys(map).some(k => k === bnuOnly || k.endsWith(`::${bnuOnly}`));
+    }
+    return false;
+}
+
+function markBnuCompletedList(entries, source = 'print') {
+    if (!appState || !Array.isArray(entries) || entries.length === 0) return [];
+    if (!appState.completedBnuKeys || typeof appState.completedBnuKeys !== 'object') {
+        appState.completedBnuKeys = {};
+    }
+    const marked = [];
+    const now = Date.now();
+    entries.forEach(item => {
+        const key = normalizeBnuCompletedKey(item?.bulanKey, item?.noBukti);
+        if (!key) return;
+        appState.completedBnuKeys[key] = { doneAt: now, source };
+        marked.push(key);
+    });
+    if (marked.length > 0) {
+        saveState({ immediate: true });
+        if (typeof renderDraftsTable === 'function') {
+            try { renderDraftsTable(); } catch (e) {}
+        }
+        if (typeof renderAuditKelengkapanBnuView === 'function') {
+            try { renderAuditKelengkapanBnuView(); } catch (e) {}
+        }
+    }
+    return marked;
+}
+
+function toggleBnuCompletedStatus(bulanKey, noBukti) {
+    if (!appState) return false;
+    if (!appState.completedBnuKeys || typeof appState.completedBnuKeys !== 'object') {
+        appState.completedBnuKeys = {};
+    }
+    const key = normalizeBnuCompletedKey(bulanKey, noBukti);
+    const bnu = String(noBukti || '').trim().toUpperCase();
+    if (!key) return false;
+    let isNowDone = false;
+    if (appState.completedBnuKeys[key]) {
+        delete appState.completedBnuKeys[key];
+        isNowDone = false;
+        if (typeof toast === 'function') toast(`Tanda selesai ${bnu} dibatalkan.`, 'info');
+    } else {
+        appState.completedBnuKeys[key] = { doneAt: Date.now(), source: 'manual' };
+        isNowDone = true;
+        if (typeof toast === 'function') toast(`${bnu} ditandai selesai dikerjakan (tersimpan permanen).`, 'success');
+    }
+    saveState({ immediate: true });
+    if (typeof renderDraftsTable === 'function') {
+        try { renderDraftsTable(); } catch (e) {}
+    }
+    if (typeof renderAuditKelengkapanBnuView === 'function') {
+        try { renderAuditKelengkapanBnuView(); } catch (e) {}
+    }
+    return isNowDone;
+}
+
+function autoMarkCompletedBnuFromPrint(htmlContent = '', title = '') {
+    const tStr = String(title || '');
+    if (/checklist_kelengkapan_bnu|rekap_pajak|laporan_realisasi|buku_pembantu|12_komponen|rkas_12|sisa_rkas|sk_honor/i.test(tStr)) {
+        return [];
+    }
+    const isVis = (id) => {
+        if (typeof document === 'undefined') return false;
+        const el = document.getElementById(id);
+        return Boolean(el && !el.classList.contains('hidden'));
+    };
+    const collected = [];
+    const seen = new Set();
+    const pushEntry = (mk, bnu) => {
+        const cleanBnu = String(bnu || '').trim().toUpperCase();
+        if (!cleanBnu || cleanBnu === '-' || cleanBnu === 'PAJAK') return;
+        let resolvedMk = String(mk || '').trim();
+        if (!resolvedMk || resolvedMk === 'all') {
+            const matchDraft = (appState?.drafts || []).find(d => String(d?.noBukti || '').trim().toUpperCase() === cleanBnu);
+            resolvedMk = matchDraft ? (typeof getDraftMonthKey === 'function' ? getDraftMonthKey(matchDraft) : (matchDraft.bulanKey || '')) : '';
+        }
+        const key = normalizeBnuCompletedKey(resolvedMk, cleanBnu);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        collected.push({ bulanKey: resolvedMk, noBukti: cleanBnu });
+    };
+
+    // 1. Batch Konsumsi
+    if (isVis('modal-konsumsi-batch') || /cetak banyak konsumsi/i.test(tStr)) {
+        const fromIdx = parseInt(document.getElementById('kbatch-from')?.value, 10);
+        const toIdx = parseInt(document.getElementById('kbatch-to')?.value, 10);
+        if (typeof getFilteredMeetings === 'function' && Number.isFinite(fromIdx) && Number.isFinite(toIdx)) {
+            const lo = Math.min(fromIdx, toIdx);
+            const hi = Math.max(fromIdx, toIdx);
+            const list = getFilteredMeetings();
+            for (let i = lo; i <= hi; i++) {
+                const m = list[i];
+                if (m?.nomorBnu) pushEntry(typeof getMeetingMonthKey === 'function' ? getMeetingMonthKey(m) : m.bulanKey, m.nomorBnu);
+            }
+        }
+    }
+
+    // 2. Batch Honor / Tukang / Ekskul / Kuota
+    if (isVis('modal-honor-batch') || /cetak banyak (honor|upah tukang|pulsa)/i.test(tStr)) {
+        const fromIdx = parseInt(document.getElementById('hbatch-from')?.value, 10);
+        const toIdx = parseInt(document.getElementById('hbatch-to')?.value, 10);
+        if (typeof getPayModeConfig === 'function' && typeof getFilteredPeriodsByMode === 'function' && Number.isFinite(fromIdx) && Number.isFinite(toIdx)) {
+            const cfg = getPayModeConfig();
+            const lo = Math.min(fromIdx, toIdx);
+            const hi = Math.max(fromIdx, toIdx);
+            const list = getFilteredPeriodsByMode(cfg.mode);
+            for (let i = lo; i <= hi; i++) {
+                const per = list[i];
+                if (per?.nomorBnu) pushEntry(typeof getHonorPeriodMonthKey === 'function' ? getHonorPeriodMonthKey(per) : per.bulanKey, per.nomorBnu);
+            }
+        }
+    }
+
+    // 3. Modul aktif (Cetak Lembar Ini / Cetak Paket)
+    if (collected.length === 0) {
+        if (isVis('mod-spj') && isVis('spj-pane-transaksi') && typeof getActiveTransaction === 'function') {
+            const tx = getActiveTransaction();
+            if (tx?.noBukti) pushEntry(typeof getTxMonthKey === 'function' ? getTxMonthKey(tx) : tx.bulanKey, tx.noBukti);
+        } else if (isVis('mod-konsumsi') && typeof getActiveMeeting === 'function') {
+            const m = getActiveMeeting();
+            if (m?.nomorBnu) pushEntry(typeof getMeetingMonthKey === 'function' ? getMeetingMonthKey(m) : m.bulanKey, m.nomorBnu);
+        } else if (isVis('mod-honor') && typeof getPayModeConfig === 'function' && typeof getActivePeriodByMode === 'function') {
+            const cfg = getPayModeConfig();
+            const per = getActivePeriodByMode(cfg.mode);
+            if (per?.nomorBnu) pushEntry(typeof getHonorPeriodMonthKey === 'function' ? getHonorPeriodMonthKey(per) : per.bulanKey, per.nomorBnu);
+        } else if (isVis('mod-transpor') && typeof getActiveTranspor === 'function') {
+            const tr = getActiveTranspor();
+            if (tr?.noBukti) pushEntry(typeof getTransporMonthKey === 'function' ? getTransporMonthKey(tr) : tr.bulanKey, tr.noBukti);
+        } else if (isVis('mod-pemeliharaan') && typeof getActiveMaintPkg === 'function') {
+            const pkg = getActiveMaintPkg();
+            if (pkg?.noBukti) pushEntry(pkg.bulanKey, pkg.noBukti);
+            if (Array.isArray(pkg?.sourceDraftBnus)) {
+                pkg.sourceDraftBnus.forEach(b => pushEntry(pkg.bulanKey, b));
+            }
+        }
+    }
+
+    // 4. Fallback dari konteks navigasi Buka SPJ atau judul dokumen (mis. BNU164)
+    if (collected.length === 0 && typeof window !== 'undefined' && window._spjReturnContext?.noBukti) {
+        pushEntry(window._spjReturnContext.bulanKey, window._spjReturnContext.noBukti);
+    }
+    if (collected.length === 0) {
+        const mBnu = tStr.match(/\b(B[NP]U\d+[A-Z0-9-]*)\b/gi) || String(htmlContent || '').match(/\b(B[NP]U\d+)\b/g) || [];
+        Array.from(new Set(mBnu.map(x => x.toUpperCase()))).slice(0, 12).forEach(code => {
+            pushEntry(appState?.activeMonth && appState.activeMonth !== 'all' ? appState.activeMonth : '', code);
+        });
+    }
+
+    return markBnuCompletedList(collected, 'print');
+}
+
+function mergeProtectedMasterData(targetState, fallbackSource) {
+    if (!targetState || !fallbackSource) return { merged: false, restoredParts: [] };
+    const restoredParts = [];
+    if (targetState.school && fallbackSource.school) {
+        if (!String(targetState.school.logoKiri || '').trim() && String(fallbackSource.school.logoKiri || '').trim()) {
+            targetState.school.logoKiri = fallbackSource.school.logoKiri;
+            restoredParts.push('Logo Kiri');
+        }
+        if (!String(targetState.school.logoKanan || '').trim() && String(fallbackSource.school.logoKanan || '').trim()) {
+            targetState.school.logoKanan = fallbackSource.school.logoKanan;
+            restoredParts.push('Logo Kanan');
+        }
+    }
+    if (Array.isArray(fallbackSource.vendors) && fallbackSource.vendors.length > 3 && Array.isArray(targetState.vendors) && targetState.vendors.length <= 3) {
+        const existingNames = new Set(targetState.vendors.map(v => String(v?.nama || '').trim().toUpperCase()));
+        let addedV = 0;
+        fallbackSource.vendors.forEach(v => {
+            const key = String(v?.nama || '').trim().toUpperCase();
+            if (key && !existingNames.has(key)) {
+                targetState.vendors.push(JSON.parse(JSON.stringify(v)));
+                existingNames.add(key);
+                addedV++;
+            }
+        });
+        if (addedV > 0) restoredParts.push(`${addedV} Penyedia/Toko`);
+    }
+    if (Array.isArray(fallbackSource.employees) && fallbackSource.employees.length > 10 && Array.isArray(targetState.employees) && targetState.employees.length <= 10) {
+        const existingEmps = new Set(targetState.employees.map(e => String(e?.nama || '').trim().toUpperCase()));
+        let addedE = 0;
+        fallbackSource.employees.forEach(e => {
+            const key = String(e?.nama || '').trim().toUpperCase();
+            if (key && !existingEmps.has(key)) {
+                targetState.employees.push(JSON.parse(JSON.stringify(e)));
+                existingEmps.add(key);
+                addedE++;
+            }
+        });
+        if (addedE > 0) restoredParts.push(`${addedE} Pegawai`);
+    }
+    if (fallbackSource.completedBnuKeys && typeof fallbackSource.completedBnuKeys === 'object') {
+        if (!targetState.completedBnuKeys || typeof targetState.completedBnuKeys !== 'object') {
+            targetState.completedBnuKeys = {};
+        }
+        let addedDone = 0;
+        Object.keys(fallbackSource.completedBnuKeys).forEach(k => {
+            if (!targetState.completedBnuKeys[k] && fallbackSource.completedBnuKeys[k]) {
+                targetState.completedBnuKeys[k] = fallbackSource.completedBnuKeys[k];
+                addedDone++;
+            }
+        });
+        if (addedDone > 0) restoredParts.push(`${addedDone} Status Ceklis BNU`);
+    }
+    return { merged: restoredParts.length > 0, restoredParts };
+}
+
+function decideBootStorageResolution(localParsed, remoteObj) {
+    if (!remoteObj || typeof remoteObj !== 'object') return 'keep_equal';
+    if (!localParsed || typeof localParsed !== 'object') return 'adopt_remote';
+
+    const locRich = computeStateRichness(localParsed);
+    const remRich = computeStateRichness(remoteObj);
+    const remoteTs = Number(remoteObj._diskSavedAt) || 0;
+    const localTs = Number(localParsed._diskSavedAt) || 0;
+
+    if (locRich.isDefaultSeed && !remRich.isDefaultSeed) return 'adopt_remote';
+    if (remRich.isDefaultSeed && !locRich.isDefaultSeed) return 'push_local';
+    if (remoteTs > localTs) return 'adopt_remote';
+
+    if (localTs > remoteTs) {
+        const lostLogos = remRich.logoCount > 0 && locRich.logoCount === 0;
+        const lostVendors = remRich.vendorCount > 3 && locRich.vendorCount <= 3;
+        const lostEmployees = remRich.empCount > 10 && locRich.empCount <= 10;
+        const severeShrink = remRich.score >= 60 && locRich.score < remRich.score * 0.55;
+        if (severeShrink || (lostLogos && (lostVendors || lostEmployees))) {
+            return 'adopt_remote';
+        }
+        if (lostLogos || lostVendors || lostEmployees) {
+            return 'merge_remote_master_then_push';
+        }
+        return 'push_local';
+    }
+
+    if (remRich.score > locRich.score) return 'adopt_remote';
+    return 'keep_equal';
+}
+
 const _statePersistQueue = {
     timer: null,
     dirty: false,
-    delayMs: 220,
+    delayMs: 120,
     listenersAttached: false
 };
 
-function _commitSerializedStateToLocal(serialized) {
+function _commitSerializedStateToLocal(serialized, opts = null) {
     if (typeof isSecurityVaultEnabled === 'function' && isSecurityVaultEnabled()) {
         if (!secVaultRuntime.unlocked || !secVaultRuntime.dekKey) return;
         enqueueEncryptedStateSave(serialized);
@@ -1214,20 +1568,27 @@ function _commitSerializedStateToLocal(serialized) {
             }
         }
     }
-    if (typeof scheduleDiskAutoSave === 'function') {
+    if (opts && (opts.immediate === true || opts.useBeacon === true) && typeof flushDiskAutoSaveNow === 'function') {
+        flushDiskAutoSaveNow(serialized, opts);
+    } else if (typeof scheduleDiskAutoSave === 'function') {
         scheduleDiskAutoSave(serialized);
     }
 }
 
-function flushStatePersistNow() {
+function flushStatePersistNow(opts = null) {
     if (_statePersistQueue.timer) {
         clearTimeout(_statePersistQueue.timer);
         _statePersistQueue.timer = null;
     }
-    if (!_statePersistQueue.dirty) return '';
+    if (!_statePersistQueue.dirty) {
+        if (opts && (opts.immediate === true || opts.useBeacon === true) && typeof flushDiskAutoSaveNow === 'function') {
+            flushDiskAutoSaveNow(null, opts);
+        }
+        return '';
+    }
     _statePersistQueue.dirty = false;
     const serialized = serializeAppStateForStorage(appState);
-    _commitSerializedStateToLocal(serialized);
+    _commitSerializedStateToLocal(serialized, opts);
     return serialized;
 }
 
@@ -1235,7 +1596,7 @@ function _attachStatePersistLifecycleGuards() {
     if (_statePersistQueue.listenersAttached || typeof window === 'undefined') return;
     _statePersistQueue.listenersAttached = true;
     const flushSafe = () => {
-        try { flushStatePersistNow(); } catch (e) {}
+        try { flushStatePersistNow({ immediate: true, useBeacon: true }); } catch (e) {}
     };
     window.addEventListener('beforeunload', flushSafe);
     window.addEventListener('pagehide', flushSafe);
@@ -1247,11 +1608,20 @@ function _attachStatePersistLifecycleGuards() {
 }
 
 function saveState(opts = null) {
+    const isBootGuard = (typeof window !== 'undefined' && window._isBootInitializing === true)
+        || (typeof globalThis !== 'undefined' && globalThis._isBootInitializing === true);
+    if (isBootGuard && !(opts && opts.forceDuringBoot === true)) {
+        refreshDashboardStats();
+        return;
+    }
     _attachStatePersistLifecycleGuards();
+    if (appState && appState._isDefaultSeed) {
+        appState._isDefaultSeed = false;
+    }
     appState._diskSavedAt = Date.now();
     _statePersistQueue.dirty = true;
     if (opts && opts.immediate === true) {
-        flushStatePersistNow();
+        flushStatePersistNow({ immediate: true });
         refreshDashboardStats();
         return;
     }

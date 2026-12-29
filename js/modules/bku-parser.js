@@ -1049,7 +1049,7 @@ function renderDraftsTable() {
                 ? 'bg-violet-50 text-violet-900 border-violet-300'
                 : 'bg-blue-50 text-[#0d5da6] border-blue-200';
             const kuotaPill = extraKuotaTag
-                ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openSpjFromReferensiBku('${esc(mk)}', '${esc(bnuUp)}', 'kuota')" title="Buka Bukti Penerima Pulsa &amp; Kuota untuk ${esc(bnuUp)}" class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-800 text-[9.5px] font-bold cursor-pointer transition whitespace-nowrap"><i class="fa-solid fa-wifi text-[8px]"></i><span>+ Pulsa/Kuota</span></button></div>`
+                ? `<div class="mt-0.5"><button type="button" onclick="event.stopPropagation(); openSpjFromReferensiBku('${esc(mk)}', '${esc(bnuUp)}', 'kuota')" title="Workplan/PBJ ${esc(bnuUp)} sudah mencakup total penuh BKU (WiFi + Paket Data). Klik tombol ini untuk mencetak lampiran Bukti Penerima Pulsa &amp; Kuota." class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-800 text-[9.5px] font-bold cursor-pointer transition whitespace-nowrap"><i class="fa-solid fa-wifi text-[8px]"></i><span>+ Pulsa/Kuota</span></button></div>`
                 : '';
             return `<div class="inline-flex flex-col items-center"><select onclick="event.stopPropagation()" onchange="updateProcurementJalurFromBku('${esc(bnuUp)}', '${esc(mk)}', this.value)" title="${esc(tip)}" class="max-w-[122px] px-1.5 py-0.5 rounded-md border font-bold text-[10px] outline-none cursor-pointer ${selCls}">` +
                 `<option value="spj" ${!isNon ? 'selected' : ''}>SIPLah</option>` +
@@ -1105,7 +1105,7 @@ function renderDraftsTable() {
         const mk = r.bulanKey || getMonthKeyFromIso(r.tanggal);
         const bnuUp = String(r.noBukti || '').trim().toUpperCase();
         const rowKey = `${mk}::${bnuUp}`;
-        const wasVisited = bnuUp && window._spjVisitedBnuKeys && window._spjVisitedBnuKeys.has(rowKey);
+        const isDone = bnuUp && typeof isBnuCompleted === 'function' && isBnuCompleted(mk, bnuUp);
         const canOpenSpj = r.rowType === 'belanja' && Boolean(bnuUp);
         const canOpenPajak = r.rowType === 'pajak' && (pen > 0 || peng > 0) && !/pajak\s+bunga/i.test(String(r.uraian || ''));
         if (canOpenSpj && !isChild) pushRefQueueItem(mk, bnuUp, r.kategori || 'spj', r.uraian || '');
@@ -1141,10 +1141,13 @@ function renderDraftsTable() {
                         : '<span class="px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#0d5da6] font-bold text-[9.5px] whitespace-nowrap">SIPLah</span>'))
                 : '<span class="text-slate-300">-</span>')
             : buildTypeBadgeHtml(r);
-        const stickyActionBg = isChild ? 'bg-[#f4f8ff]' : 'bg-white';
+        const stickyActionBg = isChild ? 'bg-[#f4f8ff]' : (isDone ? 'bg-emerald-50/70' : 'bg-white');
+        const singleCheckBtn = (!isChild && canOpenSpj)
+            ? `<button type="button" onclick="event.stopPropagation(); toggleBnuCompletedStatus('${esc(mk)}', '${esc(bnuUp)}')" class="ml-1 inline-flex items-center align-middle cursor-pointer transition hover:scale-110" title="${isDone ? 'Selesai dikerjakan / sudah dicetak (tersimpan permanen). Klik untuk batalkan tanda.' : 'Belum dicetak/selesai. Otomatis terceklis saat dicetak, atau klik untuk tandai selesai.'}"><i class="${isDone ? 'fa-solid fa-circle-check text-emerald-600 text-[11px]' : 'fa-regular fa-circle text-slate-300 hover:text-emerald-500 text-[10px]'}"></i></button>`
+            : '';
 
         return `
-        <tr ${(!isChild && bnuUp) ? `data-bnu-row-key="${esc(rowKey)}"` : ''} class="${isChild ? 'bg-blue-50/25 hover:bg-blue-50/60' : 'bg-white hover:bg-slate-50/90'} transition">
+        <tr ${(!isChild && bnuUp) ? `data-bnu-row-key="${esc(rowKey)}"` : ''} class="${isChild ? 'bg-blue-50/25 hover:bg-blue-50/60' : (isDone ? 'bg-emerald-50/45 hover:bg-emerald-50/80' : 'bg-white hover:bg-slate-50/90')} transition">
             <td class="py-2 px-1.5 text-center font-mono text-[11px] whitespace-nowrap ${isChild ? 'text-blue-600 font-bold pl-3' : 'text-slate-400 font-semibold'}">${esc(displayNo)}</td>
             <td class="py-2 px-2 whitespace-nowrap font-medium text-slate-700 text-[11px]">${esc(fmtTanggalDash(r.tanggal))}</td>
             <td class="py-2 px-2.5 ${isChild ? 'pl-5' : ''}"> <div class="font-semibold text-slate-800 leading-snug">${esc(r.uraian)}</div>
@@ -1152,7 +1155,7 @@ function renderDraftsTable() {
                 ${(typeof isKonsumsiTamuEntry === 'function' && isKonsumsiTamuEntry(r.rekening, r.uraian)) ? '<div class="text-[10px] font-bold text-slate-600 mt-0.5"><i class="fa-solid fa-user-tie mr-1 text-[9px] text-amber-700"></i>Konsumsi Tamu (' + esc(r.rekening || 'Jamuan Tamu') + ')</div>' : ''}
                 ${(r.program || actInfo?.kegiatan) ? `<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1"><i class="fa-regular fa-folder-open text-[9px]"></i><span class="truncate max-w-[260px] xl:max-w-[340px]">${esc(actInfo?.kegiatan || r.program)}</span></div>` : ''}
             </td>
-            <td class="py-2 px-1.5 text-center font-mono text-[11px] font-bold whitespace-nowrap ${r.noBukti ? 'text-slate-700' : 'text-slate-300'}">${esc(r.noBukti || '-')}${wasVisited && !isChild ? ' <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Sudah dibuka pada sesi ini"></i>' : ''}</td>
+            <td class="py-2 px-1.5 text-center font-mono text-[11px] font-bold whitespace-nowrap ${r.noBukti ? 'text-slate-700' : 'text-slate-300'}">${esc(r.noBukti || '-')}${singleCheckBtn}</td>
             <td class="py-2 px-2">
                 ${r.rekening ? `<div class="font-mono text-[10.5px] text-slate-700 whitespace-nowrap">${esc(r.rekening)}</div>${actInfo?.rekeningNama ? `<div class="text-[10px] text-slate-400 truncate max-w-[116px]" title="${esc(actInfo.rekeningNama)}">${esc(actInfo.rekeningNama)}</div>` : ''}` : '<span class="text-slate-300">-</span>'}
             </td> <td class="py-2 px-1.5 text-center">${tipeCellHtml}</td>
@@ -1214,7 +1217,7 @@ function renderDraftsTable() {
             const grpMk = grp.bulanKey;
             const grpBnu = grp.noBukti;
             const grpKey = `${grpMk}::${grpBnu}`;
-            const grpVisited = window._spjVisitedBnuKeys && window._spjVisitedBnuKeys.has(grpKey);
+            const grpDone = typeof isBnuCompleted === 'function' && isBnuCompleted(grpMk, grpBnu);
             const grpUraian = groupItems.length > 1
                 ? `${primaryIt.uraian || ''} (+${groupItems.length - 1} rincian)`
                 : (primaryIt.uraian || '');
@@ -1240,8 +1243,10 @@ function renderDraftsTable() {
                       : (actInfo?.rekeningNama ? `<div class="text-[10px] text-slate-400 truncate max-w-[116px]" title="${esc(actInfo.rekeningNama)}">${esc(actInfo.rekeningNama)}</div>` : ''))
                 : '<span class="text-slate-300">-</span>';
 
+            const grpCheckBtn = `<button type="button" onclick="event.stopPropagation(); toggleBnuCompletedStatus('${esc(grpMk)}', '${esc(grpBnu)}')" class="ml-1 inline-flex items-center align-middle cursor-pointer transition hover:scale-110" title="${grpDone ? 'Selesai dikerjakan / sudah dicetak (tersimpan permanen). Klik untuk batalkan tanda.' : 'Belum dicetak/selesai. Otomatis terceklis saat dicetak, atau klik untuk tandai selesai.'}"><i class="${grpDone ? 'fa-solid fa-circle-check text-emerald-600 text-[11px]' : 'fa-regular fa-circle text-slate-300 hover:text-emerald-500 text-[10px]'}"></i></button>`;
+
             htmlRows.push(`
-            <tr data-bnu-row-key="${esc(grpKey)}" onclick="toggleBkuGroupExpand('${esc(gk)}')" class="bg-slate-50/95 hover:bg-blue-50/60 border-y border-slate-200/90 cursor-pointer transition select-none">
+            <tr data-bnu-row-key="${esc(grpKey)}" onclick="toggleBkuGroupExpand('${esc(gk)}')" class="${grpDone ? 'bg-emerald-50/55 hover:bg-emerald-50/85' : 'bg-slate-50/95 hover:bg-blue-50/60'} border-y border-slate-200/90 cursor-pointer transition select-none">
                 <td class="py-2 px-1.5 text-center font-mono text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                     <span class="inline-flex items-center justify-center gap-1">
                         <i class="fa-solid ${isExpanded ? 'fa-chevron-down text-[#0d5da6]' : 'fa-chevron-right text-slate-400'} text-[10px] w-2.5"></i>
@@ -1250,13 +1255,13 @@ function renderDraftsTable() {
                 </td>
                 <td class="py-2 px-2 whitespace-nowrap font-medium text-slate-700 text-[11px]">${esc(fmtTanggalDash(firstIt.tanggal))}</td>
                 <td class="py-2 px-2.5">${uraianPrimaryHtml}${subMetaHtml}</td>
-                <td class="py-2 px-1.5 text-center font-mono text-[11px] font-extrabold text-slate-900 whitespace-nowrap">${esc(grpBnu)}${grpVisited ? ' <i class="fa-solid fa-circle-check text-emerald-600 text-[10px]" title="Sudah dibuka pada sesi ini"></i>' : ''}</td>
+                <td class="py-2 px-1.5 text-center font-mono text-[11px] font-extrabold text-slate-900 whitespace-nowrap">${esc(grpBnu)}${grpCheckBtn}</td>
                 <td class="py-2 px-2">${kodeCellHtml}</td>
                 <td class="py-2 px-1.5 text-center">${buildSpecificCategoryControlHtml(groupItems, true, grpBnu, grpMk, isMixedKuotaGroup)}</td>
                 <td class="py-2 px-1.5 text-right font-bold whitespace-nowrap text-[11px] ${groupDebit > 0 ? 'text-emerald-600' : 'text-slate-300'}">${groupDebit > 0 ? fmtRp(groupDebit, false) : '-'}</td>
                 <td class="py-2 px-1.5 text-right font-bold whitespace-nowrap text-[11px] ${groupTotal > 0 ? 'text-rose-600' : 'text-slate-300'}">${groupTotal > 0 ? fmtRp(groupTotal, false) : '-'}</td>
                 <td class="py-2 px-2 text-right font-extrabold text-slate-900 whitespace-nowrap text-[11px]">${fmtRp(lastIt.saldo, false)}</td>
-                <td class="py-2 px-2 text-center whitespace-nowrap sticky right-0 z-10 bg-slate-50 border-l border-slate-200/80 shadow-[-4px_0_8px_-6px_rgba(15,23,42,0.12)]">
+                <td class="py-2 px-2 text-center whitespace-nowrap sticky right-0 z-10 ${grpDone ? 'bg-emerald-50/80' : 'bg-slate-50'} border-l border-slate-200/80 shadow-[-4px_0_8px_-6px_rgba(15,23,42,0.12)]">
                     <button type="button" onclick="event.stopPropagation(); openSpjFromReferensiBku('${esc(grpMk)}', '${esc(grpBnu)}', '${esc(primaryKat)}')" class="px-2 py-1 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 shadow-2xs transition" title="Buka langsung ${esc(grpBnu)} pada modul SPJ terkait">
                         <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i><span>Buka SPJ</span>
                     </button>

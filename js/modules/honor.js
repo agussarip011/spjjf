@@ -381,6 +381,7 @@ function applyHonorModeUI() {
     if (ribbonTitle) {
         ribbonTitle.textContent = isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet' : 'Honorarium Guru & Tendik'));
     }
+    document.getElementById('btn-honor-open-kuota-pbj')?.classList.toggle('hidden', !isKuota);
 }
 
 function switchHonorMode(mode) {
@@ -955,4 +956,104 @@ function fillKuotaOperatorBendahara() {
     } else {
         toast('Operator & Bendahara sudah ada pada daftar penerima kuota periode ini.', 'info');
     }
+}
+
+function openActiveKuotaPbjDoc() {
+    const per = typeof getActivePeriodByMode === 'function' ? getActivePeriodByMode('kuota') : null;
+    if (!per) { toast('Pilih periode Pulsa & Kuota terlebih dahulu.', 'error'); return; }
+    const mk = typeof getHonorPeriodMonthKey === 'function' ? getHonorPeriodMonthKey(per) : (per.bulanKey || '');
+    const bnuUp = String(per.nomorBnu || '').split(/[\/,]/)[0].trim().toUpperCase();
+    if (!bnuUp) { toast('Nomor BNU periode kuota belum diisi.', 'error'); return; }
+
+    let tx = (appState.transactions || []).find(t =>
+        getTxMonthKey(t) === mk && String(t.noBukti || '').trim().toUpperCase() === bnuUp
+    );
+    if (!tx) {
+        const kDrafts = (appState.drafts || []).filter(d =>
+            (d.kategori === 'kuota' || d.kategori === 'spj' || d.kategori === 'non_siplah') &&
+            getDraftMonthKey(d) === mk &&
+            String(d.noBukti || '').trim().toUpperCase() === bnuUp
+        );
+        const tgl = per.tanggalLunas || per.tanggal || (kDrafts[0]?.tanggal) || new Date().toISOString().slice(0, 10);
+        const idxStr = String((appState.transactions || []).length + 1).padStart(2, '0');
+        const yr = tgl.slice(0, 4) || appState.school?.tahun || '2026';
+        const rom = typeof toRomanMonth === 'function' ? toRomanMonth(tgl) : 'I';
+        const tahapInfo = typeof getBosTahapFromIso === 'function' ? getBosTahapFromIso(tgl) : { label: 'Tahap I', kode: 'BOS-I' };
+        const items = kDrafts.length > 0
+            ? kDrafts.map(d => ({ nama: d.uraian, vol: 1, satuan: 'paket', harga: Number(d.jumlah) || 0 }))
+            : [{ nama: per.uraian || 'Pembelian Pulsa / Paket Data Internet', vol: 1, satuan: 'paket', harga: getActiveHonorTotals(per.recipients || appState.kuotaRecipients).netto }];
+        tx = {
+            id: 'tx-kuota-' + Date.now(),
+            bulanKey: mk,
+            isKuotaPbj: true,
+            jalurPengadaan: 'siplah',
+            kategoriSiplah: 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah',
+            jenis: 'Belanja Jasa',
+            noBukti: bnuUp,
+            program: per.program || '06.07.05.',
+            tanggal: tgl,
+            sumberDana: appState.school?.sumberDana || 'Bantuan Operasional Sekolah (BOS)',
+            tahapLabel: tahapInfo.label,
+            rekening: per.kodeRekening || '5.1.02.02.01.0063',
+            vendorId: appState.vendors?.[0]?.id || '',
+            uraian: items.map(it => it.nama).slice(0, 2).join(', '),
+            uraianKwitansi: '',
+            noUrut: idxStr,
+            kodeKategori: 'jasa',
+            kodeTahap: tahapInfo.kode,
+            lamaPengerjaan: '1 Hari',
+            tglPesanan: tgl,
+            noPesanan: `${idxStr}/jasa/${tahapInfo.kode}/${rom}/${yr}`,
+            tglBast: tgl,
+            noBast: `${idxStr}//BAST/jasa/${tahapInfo.kode}/${rom}/${yr}`,
+            noShp: `${idxStr}//SHP/jasa/${tahapInfo.kode}/${rom}/${yr}`,
+            tglKwitansi: tgl,
+            noKwitansi: `${idxStr}/KW/BOS/${yr}`,
+            biayaKirim: 0,
+            cetakLampiranGambar: true,
+            photoLayout: '2',
+            photos: [],
+            items,
+            taxes: []
+        };
+        appState.transactions.push(tx);
+        saveState();
+    }
+
+    if (typeof pushSpjNavFrame === 'function') {
+        pushSpjNavFrame({
+            kind: 'kuota_to_pbj',
+            source: 'kuota',
+            originMod: 'honor',
+            originSub: '',
+            originLabel: 'Pulsa & Kuota',
+            targetMod: 'spj',
+            targetSub: 'transaksi',
+            prevMonth: appState.activeMonth || 'all',
+            originHonorSheet: appState.activeHonorSheet || 'master',
+            bulanKey: mk,
+            noBukti: bnuUp,
+            kategori: tx.jalurPengadaan === 'non_siplah' ? 'non_siplah' : 'spj',
+            uraian: tx.uraian || '',
+            focusOnly: true,
+            queue: [],
+            queueIndex: -1
+        }, { replaceTopIfSameKind: true });
+    }
+    window._isJumpingToBnu = true;
+    try {
+        if (mk && appState.activeMonth !== 'all' && appState.activeMonth !== mk) {
+            appState.activeMonth = mk;
+            if (typeof renderAllMonthBars === 'function') renderAllMonthBars();
+        }
+        const txIdx = appState.transactions.findIndex(t => t.id === tx.id);
+        if (txIdx >= 0) appState.activeTxIndex = txIdx;
+        switchMainModule('spj', { preserveFocus: true });
+        switchSpjTab('transaksi');
+        switchSpjSheet('workplan');
+    } finally {
+        window._isJumpingToBnu = false;
+    }
+    if (typeof renderSpjReturnBanner === 'function') renderSpjReturnBanner();
+    toast(`Membuka Workplan / PBJ ${bnuUp} (${fmtRp(calcTxTotals(tx).bruto)} — klop BKU).`, 'info');
 }

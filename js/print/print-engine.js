@@ -56,6 +56,14 @@ const PRINT_PURE_CSS = `
     .doc-page .doc-photo-slot { width: 100%; padding: 6px 8px; background: #ffffff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
     .doc-page .doc-photo-slot img.fit-contain { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
     .doc-page .doc-photo-slot img.fit-cover { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 2px; }
+    .doc-page.kons-hadir-compact { padding: 5mm 11mm; }
+    .doc-page.kons-hadir-compact .kop-wrap.kons-kop { padding-bottom: 3px; margin-bottom: 4px; }
+    .doc-page.kons-hadir-compact .kop-logo { width: 48px; height: 48px; }
+    .doc-page.kons-hadir-compact .kop-logo img { max-width: 48px; max-height: 48px; }
+    .doc-page.kons-hadir-compact table.plain td { padding: 1px 3px; line-height: 1.18; }
+    .doc-page.kons-hadir-compact table.tbl { margin-bottom: 4px; }
+    .doc-page.kons-hadir-compact table.tbl th, .doc-page.kons-hadir-compact table.tbl td { padding: 2px 5px; line-height: 1.2; }
+    .doc-page.kons-hadir-compact .ttd-l, .doc-page.kons-hadir-compact .ttd-r { padding: 1px 5px !important; }
 `;
 
 function ensureScreenDocCss() {
@@ -101,6 +109,9 @@ function executeUniversalPrint() {
 }
 
 function executePrintDirect(htmlContent, mode = 'portrait', title = 'Cetak SPJ') {
+    if (typeof autoMarkCompletedBnuFromPrint === 'function') {
+        try { autoMarkCompletedBnuFromPrint(htmlContent, title); } catch (e) {}
+    }
     const dim = PAPER_DIMENSIONS[appState.paperSize] || PAPER_DIMENSIONS.F4;
     let pageRules = '';
     if (mode === 'landscape') {

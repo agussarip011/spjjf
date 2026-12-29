@@ -630,7 +630,15 @@ function refreshDashboardStats() {
     const transporTotal = transporList.reduce((s, tr) => s + calcTransporTotals(tr).total, 0);
     const draftsTotal = drafts.reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
 
-    const grandTotal = spjTotal + konsTotal + honorCombined + transporTotal;
+    // Pengaman anti-hitung-ganda pada total lintas modul untuk BNU Dual-Dokumen (WiFi+Kuota & Konsumsi PBJ)
+    const txBnuKeySet = new Set(txs.map(tx => `${getTxMonthKey(tx)}||${String(tx.noBukti || '').trim().toUpperCase()}`));
+    const dualKuotaOverlap = drafts
+        .filter(d => d.kategori === 'kuota' && txBnuKeySet.has(`${getDraftMonthKey(d)}||${String(d.noBukti || '').trim().toUpperCase()}`))
+        .reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
+    const dualKonsOverlap = txs
+        .filter(tx => Boolean(tx.isKonsumsiPbj))
+        .reduce((s, tx) => s + calcTxTotals(tx).bruto, 0);
+    const grandTotal = Math.max(0, spjTotal + konsTotal + honorCombined + transporTotal - dualKuotaOverlap - dualKonsOverlap);
     const shareOf = (val) => grandTotal > 0 ? Math.round((val / grandTotal) * 100) : 0;
 
     setTxt('sb-badge-spj', String(txs.length));

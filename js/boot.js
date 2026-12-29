@@ -1,5 +1,8 @@
 // ==================== INISIALISASI APLIKASI TERPADU ====================
 function initAllViews() {
+    const prevBootGuard = typeof window !== 'undefined' ? Boolean(window._isBootInitializing) : false;
+    if (typeof window !== 'undefined') window._isBootInitializing = true;
+    try {
     ensureScreenDocCss();
     populateArkasRekeningDatalist();
     updatePaperSelectControls();
@@ -58,38 +61,163 @@ function initAllViews() {
         navBtn.classList.toggle('open', isOpenNow);
         navBtn.setAttribute('aria-expanded', isOpenNow ? 'true' : 'false');
     }
+    } finally {
+        if (typeof window !== 'undefined') window._isBootInitializing = prevBootGuard;
+    }
+}
+
+// ==================== PINTASAN CETAK PINTAR (CTRL + P) ====================
+function handleSmartCtrlPShortcut(e) {
+    const isVisible = (id) => {
+        const el = document.getElementById(id);
+        return Boolean(el && !el.classList.contains('hidden'));
+    };
+    const isShift = Boolean(e && e.shiftKey);
+
+    // 1. Jika modal pratinjau / cetak banyak sedang terbuka → langsung cetak isinya
+    if (isVisible('modal-doc-preview') && typeof executeUniversalPrint === 'function') {
+        executeUniversalPrint();
+        return 'modal-doc-preview';
+    }
+    if (isVisible('modal-konsumsi-batch') && typeof executeKonsumsiBatchPrint === 'function') {
+        executeKonsumsiBatchPrint('all');
+        return 'modal-konsumsi-batch';
+    }
+    if (isVisible('modal-honor-batch') && typeof executeHonorBatchPrint === 'function') {
+        executeHonorBatchPrint('all');
+        return 'modal-honor-batch';
+    }
+    if (isVisible('modal-print-select') && typeof openSpjPreviewFromSelected === 'function') {
+        openSpjPreviewFromSelected();
+        return 'modal-print-select';
+    }
+
+    // 2. Modul yang memiliki tombol "Cetak Banyak" (Konsumsi & Honor) → arahkan ke Cetak Banyak
+    //    (Tekan Ctrl + Shift + P bila ingin langsung Cetak Lembar Ini)
+    if (isVisible('mod-konsumsi')) {
+        if (isShift && typeof printCurrentKonsumsiSheet === 'function') {
+            printCurrentKonsumsiSheet();
+            return 'konsumsi-single';
+        }
+        if (typeof openKonsumsiBatchModal === 'function') {
+            openKonsumsiBatchModal();
+            return 'konsumsi-batch';
+        }
+        if (typeof printCurrentKonsumsiSheet === 'function') {
+            printCurrentKonsumsiSheet();
+            return 'konsumsi-single';
+        }
+    }
+    if (isVisible('mod-honor')) {
+        if (isShift && typeof printCurrentHonorSheet === 'function') {
+            printCurrentHonorSheet();
+            return 'honor-single';
+        }
+        if (typeof openHonorBatchModal === 'function') {
+            openHonorBatchModal();
+            return 'honor-batch';
+        }
+        if (typeof printCurrentHonorSheet === 'function') {
+            printCurrentHonorSheet();
+            return 'honor-single';
+        }
+    }
+
+    // 3. Modul dokumen lainnya → langsung ke "Cetak Lembar Ini"
+    if (isVisible('mod-spj')) {
+        if (isVisible('spj-pane-transaksi')) {
+            if (isShift && typeof printActiveTxPaket5 === 'function') {
+                printActiveTxPaket5();
+                return 'spj-paket';
+            }
+            if (typeof printCurrentSpjSheet === 'function') {
+                printCurrentSpjSheet();
+                return 'spj-single';
+            }
+        }
+        if (isVisible('spj-pane-rekonsiliasi') && typeof printRkasReconcileReport === 'function') {
+            printRkasReconcileReport();
+            return 'spj-rekonsiliasi';
+        }
+        if (typeof toast === 'function') {
+            toast('Buka lembar dokumen (Data Pendukung SIPLah / Cek Sisa RKAS) terlebih dahulu untuk mencetak via Ctrl+P.', 'info');
+        }
+        return 'spj-non-printable';
+    }
+    if (isVisible('mod-transpor')) {
+        if (isShift && typeof printActiveTransporPaket === 'function') {
+            printActiveTransporPaket();
+            return 'transpor-paket';
+        }
+        if (typeof printCurrentTransporSheet === 'function') {
+            printCurrentTransporSheet();
+            return 'transpor-single';
+        }
+    }
+    if (isVisible('mod-pemeliharaan')) {
+        if (isShift && typeof printFullMaintPackage === 'function') {
+            printFullMaintPackage();
+            return 'maint-paket';
+        }
+        if (typeof printCurrentMaintSheet === 'function') {
+            printCurrentMaintSheet();
+            return 'maint-single';
+        }
+    }
+    if (isVisible('mod-pendukung') && typeof printCurrentPendukungSheet === 'function') {
+        printCurrentPendukungSheet();
+        return 'pendukung-single';
+    }
+
+    if (typeof toast === 'function') {
+        toast('Buka modul dokumen (SPJ, Konsumsi, Honor, Transpor, Pemeliharaan, atau Data Pendukung) untuk mencetak via Ctrl+P.', 'info');
+    }
+    return 'none';
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const viewsLoaded = typeof loadAppViews === 'function' ? await loadAppViews() : true;
-    if (!viewsLoaded) return;
-    if (typeof initDocumentPreviewStages === 'function') {
-        initDocumentPreviewStages();
+    window._isBootInitializing = true;
+    try {
+        const viewsLoaded = typeof loadAppViews === 'function' ? await loadAppViews() : true;
+        if (!viewsLoaded) return;
+        if (typeof initDocumentPreviewStages === 'function') {
+            initDocumentPreviewStages();
+        }
+        if (typeof initSidebarHoverPeek === 'function') {
+            initSidebarHoverPeek();
+        }
+        if (typeof tryRestoreFromLocalDiskOnBoot === 'function') {
+            await tryRestoreFromLocalDiskOnBoot();
+        }
+        setupBkuDropzone();
+        if (typeof setupRkasMainDropzone === 'function') setupRkasMainDropzone();
+        if (typeof ensureDailyBootSnapshot === 'function') ensureDailyBootSnapshot();
+        if (!document.body.classList.contains('vault-locked') && (appState.drafts || []).length >= 300 && ((appState.transactions || []).length <= 1 || (appState.meetings || []).length <= 2) && typeof autoDistributeAllDrafts === 'function') {
+            autoDistributeAllDrafts(true);
+            if (typeof recalculateAllMeetingsSmartKonsumsi === 'function') recalculateAllMeetingsSmartKonsumsi(true);
+            if (!appState._isDefaultSeed) {
+                saveState({ forceDuringBoot: true });
+            }
+        }
+        if (!document.body.classList.contains('vault-locked') && typeof syncPajakRekapToTransactions === 'function') {
+            syncPajakRekapToTransactions();
+        }
+        initAllViews();
+        if (typeof syncAriaTabsState === 'function') syncAriaTabsState();
+        if (typeof refreshSpjDocFitZoom === 'function') refreshSpjDocFitZoom();
+        initSecurityVaultOnBoot();
+    } finally {
+        window._isBootInitializing = false;
     }
-    if (typeof initSidebarHoverPeek === 'function') {
-        initSidebarHoverPeek();
-    }
-    if (typeof tryRestoreFromLocalDiskOnBoot === 'function') {
-        await tryRestoreFromLocalDiskOnBoot();
-    }
-    setupBkuDropzone();
-    if (typeof setupRkasMainDropzone === 'function') setupRkasMainDropzone();
-    if (typeof ensureDailyBootSnapshot === 'function') ensureDailyBootSnapshot();
-    if (!document.body.classList.contains('vault-locked') && (appState.drafts || []).length >= 300 && ((appState.transactions || []).length <= 1 || (appState.meetings || []).length <= 2) && typeof autoDistributeAllDrafts === 'function') {
-        autoDistributeAllDrafts(true);
-        if (typeof recalculateAllMeetingsSmartKonsumsi === 'function') recalculateAllMeetingsSmartKonsumsi(true);
-        saveState();
-    }
-    if (!document.body.classList.contains('vault-locked') && typeof syncPajakRekapToTransactions === 'function') {
-        syncPajakRekapToTransactions();
-    }
-    initAllViews();
-    if (typeof syncAriaTabsState === 'function') syncAriaTabsState();
-    if (typeof refreshSpjDocFitZoom === 'function') refreshSpjDocFitZoom();
-    initSecurityVaultOnBoot();
 
     document.addEventListener('keydown', (e) => {
         if (document.body.classList.contains('vault-locked')) return;
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key || '').toLowerCase() === 'p') {
+            e.preventDefault();
+            e.stopPropagation();
+            handleSmartCtrlPShortcut(e);
+            return;
+        }
         if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
             e.preventDefault();
             if (typeof openSmartCommandPalette === 'function') openSmartCommandPalette();

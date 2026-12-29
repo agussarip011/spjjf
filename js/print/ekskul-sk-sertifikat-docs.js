@@ -99,7 +99,7 @@ function _buildEkskulSkAssignees(per) {
 
         const isPramuka = /pramuka|ekstra|ekskul/i.test(bidang);
         const jadwal = _composeEkskulJadwalFromSchedules(schedules, nama, bidang)
-            || (isPramuka ? 'Kamis, 14.00 - 16.00' : '1x / Minggu (Sesuai Jadwal)');
+            || (isPramuka ? 'Kamis, 12.30 - 13.30' : '1x / Minggu (Sesuai Jadwal)');
 
         return { nama, nip, bidang, jadwal };
     });

@@ -21,15 +21,31 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
         if (!groups[key]) groups[key] = { mKey, bnu, rows: [] };
         groups[key].rows.push(d);
     });
+    // Dual-Dokumen Klop BNU: jika dalam 1 BNU yang sama ada baris WiFi/Internet (spj/non_siplah)
+    // DAN baris Paket Data/Pulsa (kuota), gabungkan rincian kuota ke transaksi Workplan/PBJ
+    // agar nominal Workplan 100% klop dengan BKU, sementara Bukti Penerima Kuota tetap tercetak terpisah!
+    sourceDrafts.filter(d => d.kategori === 'kuota').forEach(d => {
+        const mKey = getDraftMonthKey(d);
+        const bnu = (d.noBukti || '').trim();
+        if (!bnu) return;
+        const key = `${mKey}||${bnu.toUpperCase()}`;
+        if (groups[key]) groups[key].rows.push(d);
+    });
 
     // Bersihkan transaksi SPJ pada bulan terkait yang BNU-nya sudah pindah kategori atau duplikat
-    // Pertahankan transaksi PBJ Konsumsi (isKonsumsiPbj) milik BNU konsumsi yang masih ada!
+    // Pertahankan transaksi PBJ Konsumsi (isKonsumsiPbj) & PBJ Kuota (isKuotaPbj) yang BNU-nya masih ada!
     const allScopeMonths = new Set(sourceDrafts.map(d => getDraftMonthKey(d)));
     const konsDraftMap = new Map();
     sourceDrafts.filter(d => d.kategori === 'konsumsi').forEach(d => {
         const k = `${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`;
         if (!konsDraftMap.has(k)) konsDraftMap.set(k, []);
         konsDraftMap.get(k).push(d);
+    });
+    const kuotaDraftMap = new Map();
+    sourceDrafts.filter(d => d.kategori === 'kuota').forEach(d => {
+        const k = `${getDraftMonthKey(d)}||${(d.noBukti || '').trim().toUpperCase()}`;
+        if (!kuotaDraftMap.has(k)) kuotaDraftMap.set(k, []);
+        kuotaDraftMap.get(k).push(d);
     });
     const seenTxKeys = new Set();
     appState.transactions = (appState.transactions || []).filter(t => {
@@ -47,6 +63,12 @@ function autoGroupDraftsToSpj(silent = false, targetMonths = null) {
             } else if (kJalur === 'siplah' && t.kategoriSiplah === 'Pengadaan Barang/Jasa di Sekolah (Non-SIPLah)') {
                 t.kategoriSiplah = 'Pengadaan Barang/Jasa di Sekolah melalui SIPLah';
             }
+            if (seenTxKeys.has(key)) return false;
+            seenTxKeys.add(key);
+            return true;
+        }
+        const kuotaRows = kuotaDraftMap.get(key);
+        if (Boolean(t.isKuotaPbj) && kuotaRows && !validSpjKeys.has(key)) {
             if (seenTxKeys.has(key)) return false;
             seenTxKeys.add(key);
             return true;
@@ -178,7 +200,9 @@ function createMeetingObjectsFromDraftList(draftRows, defaultNotulis, defaultQty
             kodeKegiatan: d.rekening,
             tanggal: d.tanggal,
             tanggalLunas: d.tanggal,
-            waktu: isSnack ? '10.00 s/d Selesai' : '12.30 s/d Selesai',
+            waktu: (/\b(komunitas\s+belajar|kombel)\b/i.test(String(d.uraian || '')) || String(d.program || '').startsWith('04.06'))
+                ? '12.30 s/d Selesai'
+                : (isSnack ? '10.00 s/d Selesai' : '12.30 s/d Selesai'),
             tempat: 'Ruang Guru ' + (appState.school.sekolah || 'Sekolah'),
             agenda: d.uraian,
             jumlahPeserta: smart.jumlahPeserta,

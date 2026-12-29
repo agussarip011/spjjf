@@ -12,6 +12,7 @@ $RootFull = [System.IO.Path]::GetFullPath($AppDir).TrimEnd('\') + '\'
 $MainHtmlFile = 'aplikasi_pembantu_keuangan_bos_spj_arkas_terpadu.html'
 $Prefix = "http://localhost:$Port/"
 $DataDir = Join-Path $AppDir 'data_lokal'
+$SnapshotsDir = Join-Path $DataDir 'snapshots'
 $DbFilePath = Join-Path $DataDir 'database_spj_bos.json'
 $DbBakFilePath = Join-Path $DataDir 'database_spj_bos.bak.json'
 $SecMetaFilePath = Join-Path $DataDir 'vault_meta_spj_bos.json'
@@ -87,6 +88,38 @@ function Resolve-SafeFilePath {
     return @{ Status = 404; Path = $null }
 }
 
+function Save-AutoGuardSnapshotIfNeeded {
+    param(
+        [string]$TargetPath,
+        [byte[]]$IncomingBytes
+    )
+    if ($null -eq $IncomingBytes -or -not (Test-Path -LiteralPath $TargetPath -PathType Leaf)) { return }
+    try {
+        $oldBytes = [System.IO.File]::ReadAllBytes($TargetPath)
+        if ($oldBytes.Length -lt 50000) { return }
+        $isShrink = ($IncomingBytes.Length * 100) -lt ($oldBytes.Length * 75)
+        $oldText = [System.Text.Encoding]::UTF8.GetString($oldBytes)
+        $newText = [System.Text.Encoding]::UTF8.GetString($IncomingBytes)
+        $lostLogoKiri = ($oldText.Contains('"logoKiri":"data:') -or $oldText.Contains('"logoKiri":"data_lokal/')) -and $newText.Contains('"logoKiri":""')
+        $lostLogoKanan = ($oldText.Contains('"logoKanan":"data:') -or $oldText.Contains('"logoKanan":"data_lokal/')) -and $newText.Contains('"logoKanan":""')
+        if (-not ($isShrink -or $lostLogoKiri -or $lostLogoKanan)) { return }
+
+        if (-not (Test-Path -LiteralPath $SnapshotsDir -PathType Container)) {
+            New-Item -ItemType Directory -Path $SnapshotsDir -Force | Out-Null
+        }
+        $nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+        $snapName = "snap_${nowMs}_auto_guard_sebelum_timpa.json"
+        $snapPath = Join-Path $SnapshotsDir $snapName
+        [System.IO.File]::WriteAllBytes($snapPath, $oldBytes)
+
+        # Jaga maksimal 30 snapshot terbaru
+        $oldSnaps = Get-ChildItem -LiteralPath $SnapshotsDir -Filter '*.json' -File | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip 30
+        foreach ($f in $oldSnaps) {
+            try { Remove-Item -LiteralPath $f.FullName -Force } catch {}
+        }
+    } catch {}
+}
+
 function Save-AtomicJsonBytes {
     param(
         [string]$TargetPath,
@@ -155,6 +188,7 @@ function Build-RoutePayload {
         }
         if ($Method -eq 'POST') {
             try {
+                Save-AutoGuardSnapshotIfNeeded -TargetPath $DbFilePath -IncomingBytes $BodyBytes
                 $resSave = Save-AtomicJsonBytes -TargetPath $DbFilePath -BackupPath $DbBakFilePath -Bytes $BodyBytes
                 if (-not $resSave.Ok) {
                     $errJson = [System.Text.Encoding]::UTF8.GetBytes("{`"ok`":false,`"error`":`"$($resSave.Error)`"}")

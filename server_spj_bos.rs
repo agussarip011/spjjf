@@ -310,6 +310,29 @@ fn prune_old_snapshots(snapshots_dir: &Path) {
     }
 }
 
+fn maybe_auto_guard_snapshot_before_overwrite(paths: &AppPaths, incoming: &[u8]) {
+    if !paths.db_file.is_file() {
+        return;
+    }
+    let old_bytes = match fs::read(&paths.db_file) {
+        Ok(b) => b,
+        Err(_) => return,
+    };
+    if old_bytes.len() < 50_000 {
+        return;
+    }
+    let is_shrink = incoming.len().saturating_mul(100) < old_bytes.len().saturating_mul(75);
+    let old_text = String::from_utf8_lossy(&old_bytes);
+    let new_text = String::from_utf8_lossy(incoming);
+    let lost_logo_kiri = (old_text.contains(r#""logoKiri":"data:"#) || old_text.contains(r#""logoKiri":"data_lokal/"#))
+        && new_text.contains(r#""logoKiri":"""#);
+    let lost_logo_kanan = (old_text.contains(r#""logoKanan":"data:"#) || old_text.contains(r#""logoKanan":"data_lokal/"#))
+        && new_text.contains(r#""logoKanan":"""#);
+    if is_shrink || lost_logo_kiri || lost_logo_kanan {
+        let _ = create_db_snapshot(paths, "auto_guard_sebelum_timpa");
+    }
+}
+
 fn create_db_snapshot(paths: &AppPaths, label: &str) -> Result<(String, usize), String> {
     if !paths.db_file.is_file() {
         return Err("Belum ada database_spj_bos.json untuk dicadangkan.".to_string());
@@ -625,6 +648,7 @@ fn handle_client(mut stream: TcpStream, paths: Arc<AppPaths>) {
             }
             let is_db = clean_path.eq_ignore_ascii_case("/api/db");
             let res = if is_db {
+                maybe_auto_guard_snapshot_before_overwrite(&paths, &body);
                 save_atomic_json(&paths, &paths.db_file, Some(&paths.db_bak_file), &body)
             } else {
                 save_atomic_json(&paths, &paths.sec_meta_file, None, &body)
