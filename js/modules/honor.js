@@ -1,7 +1,48 @@
 // ==================== MODUL HONORARIUM, UPAH TUKANG & PEMBINA EKSTRAKURIKULER (TERPISAH LENGKAP) ====================
 function getPayModeConfig(modeOverride = null) {
     const raw = modeOverride || appState.activeHonorMode;
-    const mode = ['guru', 'tukang', 'ekskul', 'kuota'].includes(raw) ? raw : 'guru';
+    const mode = ['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].includes(raw) ? raw : 'guru';
+    if (mode === 'listrik') {
+        return {
+            mode: 'listrik',
+            periodKey: 'listrikPeriods',
+            recKey: 'listrikRecipients',
+            activeIdxKey: 'activeListrikPeriodIndex',
+            periodTbodyId: 'listrik-periods-tbody',
+            recTbodyId: 'listrik-recipients-tbody',
+            recTfootId: 'listrik-recipients-tfoot',
+            rowPrefix: 'lst',
+            perPrefix: 'lper',
+            idPfx: 'lrec',
+            accentClass: 'accent-amber-600',
+            textAccent: 'text-amber-700',
+            bgActiveRow: 'bg-amber-50/90',
+            bgBtnActive: 'bg-amber-600 text-white',
+            bgTfoot: 'bg-amber-50',
+            badgeCls: 'bg-amber-100 text-amber-800',
+            shortLabel: 'LISTRIK (PLN)',
+            defaultProgram: '06.07.01.',
+            defaultRekening: '5.1.02.02.01.0061',
+            defaultBnuPrefix: 'BNU-PLN',
+            defaultJabatan: 'Pascabayar',
+            defaultSatuan: 'Bulan',
+            defaultNama: 'Tagihan Listrik PLN',
+            defaultTarif: 120000,
+            satuanOptions: ['Bulan', 'Token', 'kWh', 'Tagihan'],
+            uraianPrefix: 'Pembayaran Tagihan Listrik PLN',
+            docTitleDaftar: 'BUKTI PEMBAYARAN TAGIHAN LISTRIK (PLN)',
+            docTitleRekap: 'REKAPITULASI PEMBAYARAN TAGIHAN LISTRIK (PLN)',
+            docTitleRekapPlain: 'REKAPITULASI PEMBAYARAN TAGIHAN LISTRIK (PLN)',
+            excelPrefix: 'Pembayaran_Listrik_PLN',
+            colNama: 'Uraian / Bulan Tagihan',
+            colId: 'ID Pel / No. Token',
+            colJabatan: 'Layanan / Pemakaian (kWh)',
+            colVol: 'Vol',
+            colTarif: 'Tagihan (Rp)',
+            colPenerimaUnit: 'Tagihan',
+            emptyPerMsg: 'Belum ada periode pembayaran listrik PLN pada bulan ini. Upload BKU kode 5.1.02.02.01.0061 atau klik "+ Tambah Periode Listrik".'
+        };
+    }
     if (mode === 'tukang') {
         return {
             mode: 'tukang',
@@ -170,6 +211,7 @@ function syncStateByPayMode(mode) {
     if (mode === 'tukang') syncStateTukangRecipientsToActivePeriod();
     else if (mode === 'ekskul') syncStateEkskulRecipientsToActivePeriod();
     else if (mode === 'kuota') syncStateKuotaRecipientsToActivePeriod();
+    else if (mode === 'listrik') syncStateListrikRecipientsToActivePeriod();
     else syncStateRecipientsToActivePeriod();
 }
 
@@ -177,6 +219,7 @@ function syncActiveByPayMode(mode) {
     if (mode === 'tukang') syncActiveTukangPeriodRecipientsToState();
     else if (mode === 'ekskul') syncActiveEkskulPeriodRecipientsToState();
     else if (mode === 'kuota') syncActiveKuotaPeriodRecipientsToState();
+    else if (mode === 'listrik') syncActiveListrikPeriodRecipientsToState();
     else syncActivePeriodRecipientsToState();
 }
 
@@ -212,6 +255,7 @@ function getActiveHonorPeriod() { return getActivePeriodByMode('guru'); }
 function getActiveTukangPeriod() { return getActivePeriodByMode('tukang'); }
 function getActiveEkskulPeriod() { return getActivePeriodByMode('ekskul'); }
 function getActiveKuotaPeriod() { return getActivePeriodByMode('kuota'); }
+function getActiveListrikPeriod() { return getActivePeriodByMode('listrik'); }
 function getActivePayPeriod() { return getActivePeriodByMode(appState.activeHonorMode); }
 
 function closeHonorModeDropdown() {
@@ -232,30 +276,36 @@ function toggleHonorModeDropdown(ev = null) {
 }
 
 function applyHonorModeUI() {
-    const mode = ['guru', 'tukang', 'ekskul', 'kuota'].includes(appState.activeHonorMode) ? appState.activeHonorMode : 'guru';
+    const mode = ['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].includes(appState.activeHonorMode) ? appState.activeHonorMode : 'guru';
     const isGuru = mode === 'guru';
     const isTukang = mode === 'tukang';
     const isEkskul = mode === 'ekskul';
     const isKuota = mode === 'kuota';
+    const isListrik = mode === 'listrik';
 
     const btnGuru = document.getElementById('btn-honor-mode-guru');
     const btnTukang = document.getElementById('btn-honor-mode-tukang');
     const btnEkskul = document.getElementById('btn-honor-mode-ekskul');
     const btnKuota = document.getElementById('btn-honor-mode-kuota');
+    const btnListrik = document.getElementById('btn-honor-mode-listrik');
     const badgeGuru = document.getElementById('badge-active-mode-guru');
     const badgeTukang = document.getElementById('badge-active-mode-tukang');
     const badgeEkskul = document.getElementById('badge-active-mode-ekskul');
     const badgeKuota = document.getElementById('badge-active-mode-kuota');
+    const badgeListrik = document.getElementById('badge-active-mode-listrik');
     const secGuru = document.getElementById('master-guru-section');
     const secTukang = document.getElementById('master-tukang-section');
     const secEkskul = document.getElementById('master-ekskul-section');
     const secKuota = document.getElementById('master-kuota-section');
+    const secListrik = document.getElementById('master-listrik-section');
+    const tabMasterLbl = document.getElementById('honor-tab-master-label');
     const tabDaftarLbl = document.getElementById('honor-tab-daftar-label');
     const tabSkHonor = document.getElementById('honor-tab-sk_honor');
     const tabSk = document.getElementById('honor-tab-sk');
     const tabJadwal = document.getElementById('honor-tab-jadwal');
     const tabFoto = document.getElementById('honor-tab-foto');
     const tabSertifikat = document.getElementById('honor-tab-sertifikat');
+    const tabStrukListrik = document.getElementById('honor-tab-struk_listrik');
     const ribbonTitle = document.getElementById('honor-ribbon-title');
 
     const guruPer = getActiveHonorPeriod();
@@ -343,6 +393,25 @@ function applyHonorModeUI() {
             badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-600 text-white',
             iconColorCls: 'text-cyan-600',
             hint: 'Menampilkan khusus Data Master Bukti Penerimaan / Pengisian Pulsa & Kuota Internet.'
+        },
+        listrik: {
+            active: isListrik,
+            sec: secListrik,
+            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
+            btn: btnListrik,
+            iconEl: document.getElementById('icon-mode-listrik'),
+            iconInactive: 'fa-bolt',
+            badge: badgeListrik,
+            countEl: document.getElementById('badge-mode-listrik-count'),
+            countText: `${(appState.listrikPeriods || []).length} Bln`,
+            fullLabel: 'Pembayaran Listrik (PLN)',
+            triggerCls: 'px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-amber-800/20 transition',
+            caretCls: 'fa-solid fa-chevron-down text-[10px] text-amber-200 ml-0.5',
+            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 cursor-pointer bg-amber-50/90 text-amber-800 font-bold',
+            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
+            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-600 text-white',
+            iconColorCls: 'text-amber-600',
+            hint: 'Menampilkan khusus pencatatan tagihan listrik PLN, ID pelanggan & lampiran bukti struk pembayaran.'
         }
     };
 
@@ -374,23 +443,31 @@ function applyHonorModeUI() {
     tabJadwal?.classList.toggle('hidden', !isEkskul);
     tabFoto?.classList.toggle('hidden', !isEkskul);
     tabSertifikat?.classList.toggle('hidden', !isEkskul);
+    tabStrukListrik?.classList.toggle('hidden', !isListrik);
 
+    if (tabMasterLbl) {
+        tabMasterLbl.textContent = isListrik ? 'Data Pembayaran Listrik' : (isKuota ? 'Data Penerima Kuota' : (isTukang ? 'Data Pekerja / Tukang' : 'Data Penerima'));
+    }
     if (tabDaftarLbl) {
-        tabDaftarLbl.textContent = isTukang ? 'Daftar Upah Tukang' : (isEkskul ? 'Daftar Honor Ekskul' : (isKuota ? 'Bukti Penerima Kuota' : 'Daftar Penerimaan Honor'));
+        tabDaftarLbl.textContent = isListrik ? 'Bukti Pembayaran Listrik' : (isTukang ? 'Daftar Upah Tukang' : (isEkskul ? 'Daftar Honor Ekskul' : (isKuota ? 'Bukti Penerima Kuota' : 'Daftar Penerimaan Honor')));
     }
     if (ribbonTitle) {
-        ribbonTitle.textContent = isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet' : 'Honorarium Guru & Tendik'));
+        ribbonTitle.textContent = isListrik ? 'Pembayaran Tagihan Listrik (PLN)' : (isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet' : 'Honorarium Guru & Tendik')));
     }
     document.getElementById('btn-honor-open-kuota-pbj')?.classList.toggle('hidden', !isKuota);
+    if (typeof syncHonorSidebarSubmenuUI === 'function') syncHonorSidebarSubmenuUI(mode);
 }
 
 function switchHonorMode(mode) {
-    appState.activeHonorMode = ['guru', 'tukang', 'ekskul', 'kuota'].includes(mode) ? mode : 'guru';
+    appState.activeHonorMode = ['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].includes(mode) ? mode : 'guru';
     closeHonorModeDropdown();
     if (appState.activeHonorMode !== 'ekskul' && ['sk', 'jadwal', 'foto', 'sertifikat'].includes(appState.activeHonorSheet)) {
         appState.activeHonorSheet = 'master';
     }
     if (appState.activeHonorMode !== 'guru' && appState.activeHonorSheet === 'sk_honor') {
+        appState.activeHonorSheet = 'master';
+    }
+    if (appState.activeHonorMode !== 'listrik' && appState.activeHonorSheet === 'struk_listrik') {
         appState.activeHonorSheet = 'master';
     }
     saveState();
@@ -400,12 +477,17 @@ function switchHonorMode(mode) {
     if (appState.activeHonorMode === 'ekskul') {
         renderEkskulScheduleTable();
         renderEkskulPhotosList();
+    } else if (appState.activeHonorMode === 'listrik') {
+        renderListrikConfigFields();
+        renderListrikPeriodsTable();
+        renderListrikRecipientsTable();
+        renderListrikStrukPhotosList();
     }
     renderHonorActivePrintSheets();
 }
 
 function switchHonorSheet(sheetName) {
-    const valid = ['master', 'daftar', 'sk_honor', 'sk', 'jadwal', 'foto', 'sertifikat'];
+    const valid = ['master', 'daftar', 'sk_honor', 'sk', 'jadwal', 'foto', 'sertifikat', 'struk_listrik'];
     if (!valid.includes(sheetName)) sheetName = 'master';
     if (sheetName === 'sk_honor' && appState.activeHonorMode !== 'guru') {
         appState.activeHonorMode = 'guru';
@@ -413,6 +495,10 @@ function switchHonorSheet(sheetName) {
     }
     if (['sk', 'jadwal', 'foto', 'sertifikat'].includes(sheetName) && appState.activeHonorMode !== 'ekskul') {
         appState.activeHonorMode = 'ekskul';
+        applyHonorModeUI();
+    }
+    if (sheetName === 'struk_listrik' && appState.activeHonorMode !== 'listrik') {
+        appState.activeHonorMode = 'listrik';
         applyHonorModeUI();
     }
     appState.activeHonorSheet = sheetName;
@@ -436,7 +522,7 @@ function updateHonorHeaderAndFormula() {
     const totals = getActiveHonorTotals(per?.recipients || appState[cfg.recKey]);
 
     applyHonorModeUI();
-    const navLabelMap = { tukang: 'Upah', ekskul: 'Ekskul', kuota: 'Kuota', guru: 'Honor' };
+    const navLabelMap = { tukang: 'Upah', ekskul: 'Ekskul', kuota: 'Kuota', listrik: 'Listrik', guru: 'Honor' };
     if (lbl) lbl.textContent = `${navLabelMap[cfg.mode] || 'Honor'} #${idx} / ${total}`;
     if (sum) {
         if (!per) sum.textContent = `Belum ada data periode (${formatMonthKeyLabel(appState.activeMonth || 'all')}).`;
@@ -446,12 +532,13 @@ function updateHonorHeaderAndFormula() {
             const datePart = (tglDok && tglLunas && tglDok !== tglLunas)
                 ? `Tgl: ${esc(fmtDateId(tglDok))} &bull; Lunas Bayar: ${esc(fmtDateId(tglLunas))}`
                 : `Lunas Bayar: ${esc(fmtDateId(tglLunas))}`;
+            const totVerb = cfg.mode === 'listrik' ? 'Total Dibayar' : 'Total Diterima';
             sum.innerHTML = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold mr-1 ${cfg.badgeCls}">${cfg.shortLabel}</span>` +
                 `<span class="font-bold ${cfg.textAccent}">[${esc(per.nomorBnu || '-')}]</span> ` +
                 `<span class="font-semibold">${esc(per.bulanTahun || '-')}</span> &bull; ` +
                 `<span class="text-slate-600">${datePart}</span> &bull; ` +
                 `<span>${esc(per.uraian || '-')}</span> &bull; ` +
-                `<span class="font-bold text-slate-900">Total Diterima: ${esc(fmtRp(totals.netto))} (${totals.count} ${cfg.colPenerimaUnit} Aktif)</span>`;
+                `<span class="font-bold text-slate-900">${totVerb}: ${esc(fmtRp(totals.netto))} (${totals.count} ${cfg.colPenerimaUnit})</span>`;
         }
     }
 }
@@ -472,6 +559,8 @@ function selectPeriodByIdByMode(mode, id) {
     if (cfg.mode === 'ekskul') {
         renderEkskulScheduleTable();
         renderEkskulPhotosList();
+    } else if (cfg.mode === 'listrik') {
+        renderListrikStrukPhotosList();
     }
     renderHonorActivePrintSheets();
 }
@@ -480,6 +569,7 @@ function selectHonorPeriodById(id) { selectPeriodByIdByMode('guru', id); }
 function selectTukangPeriodById(id) { selectPeriodByIdByMode('tukang', id); }
 function selectEkskulPeriodById(id) { selectPeriodByIdByMode('ekskul', id); }
 function selectKuotaPeriodById(id) { selectPeriodByIdByMode('kuota', id); }
+function selectListrikPeriodById(id) { selectPeriodByIdByMode('listrik', id); }
 
 function selectHonorPeriodIndex(idx) {
     const filtered = getFilteredPeriodsByMode(appState.activeHonorMode);
@@ -520,7 +610,8 @@ function renderPeriodsTableByMode(mode) {
         guru: ['selectHonorPeriodById', 'updateHonorPeriod', 'deleteHonorPeriod'],
         tukang: ['selectTukangPeriodById', 'updateTukangPeriod', 'deleteTukangPeriod'],
         ekskul: ['selectEkskulPeriodById', 'updateEkskulPeriod', 'deleteEkskulPeriod'],
-        kuota: ['selectKuotaPeriodById', 'updateKuotaPeriod', 'deleteKuotaPeriod']
+        kuota: ['selectKuotaPeriodById', 'updateKuotaPeriod', 'deleteKuotaPeriod'],
+        listrik: ['selectListrikPeriodById', 'updateListrikPeriod', 'deleteListrikPeriod']
     };
     const [selFn, updFn, delFn] = fnMap[cfg.mode] || fnMap.guru;
     tbody.innerHTML = filtered.map((p, idx) => {
@@ -528,7 +619,9 @@ function renderPeriodsTableByMode(mode) {
         const pTot = getActiveHonorTotals(p.recipients || appState[cfg.recKey]);
         const extraInfo = cfg.mode === 'ekskul'
             ? `<span class="block text-[9px] text-slate-500">${(p.schedules || []).length} Jdw / ${(p.photos || []).length} Foto</span>`
-            : '';
+            : (cfg.mode === 'listrik'
+                ? `<span class="block text-[9px] text-amber-700">${(p.strukPhotos || []).length} Struk</span>`
+                : '');
         return `
         <tr class="${isSel ? cfg.bgActiveRow : 'bg-white hover:bg-slate-50'}">
             <td class="p-1.5 text-center">
@@ -559,6 +652,7 @@ function renderHonorPeriodsTable() { renderPeriodsTableByMode('guru'); }
 function renderTukangPeriodsTable() { renderPeriodsTableByMode('tukang'); }
 function renderEkskulPeriodsTable() { renderPeriodsTableByMode('ekskul'); }
 function renderKuotaPeriodsTable() { renderPeriodsTableByMode('kuota'); }
+function renderListrikPeriodsTable() { renderPeriodsTableByMode('listrik'); }
 
 function updatePeriodByMode(mode, id, field, val) {
     const cfg = getPayModeConfig(mode);
@@ -583,6 +677,7 @@ function updateHonorPeriod(id, field, val) { updatePeriodByMode('guru', id, fiel
 function updateTukangPeriod(id, field, val) { updatePeriodByMode('tukang', id, field, val); }
 function updateEkskulPeriod(id, field, val) { updatePeriodByMode('ekskul', id, field, val); }
 function updateKuotaPeriod(id, field, val) { updatePeriodByMode('kuota', id, field, val); }
+function updateListrikPeriod(id, field, val) { updatePeriodByMode('listrik', id, field, val); }
 
 function addPeriodByMode(mode) {
     if (typeof clearActiveBnuFocus === 'function') clearActiveBnuFocus(false);
@@ -620,6 +715,23 @@ function addPeriodByMode(mode) {
         newPer.certificates = [];
         newPer.certLayout = '1';
         newPer.sk = null;
+    } else if (cfg.mode === 'listrik') {
+        const lCfg = appState.listrikConfig || {};
+        newPer.strukLayout = '2';
+        newPer.strukPhotos = [];
+        if (!newPer.recipients || newPer.recipients.length === 0) {
+            newPer.recipients = [{
+                id: `lst-${Date.now()}`,
+                aktif: true,
+                nama: `Tagihan Listrik PLN Bulan ${bln} ${yr}`,
+                nuptk: lCfg.idPelanggan || '-',
+                jabatan: lCfg.jenisLayanan || 'Pascabayar',
+                volume: 1,
+                satuan: 'Bulan',
+                tarif: 120000,
+                pphPersen: 0
+            }];
+        }
     }
     list.push(newPer);
     appState[cfg.activeIdxKey] = list.length - 1;
@@ -632,9 +744,11 @@ function addPeriodByMode(mode) {
     if (cfg.mode === 'ekskul') {
         renderEkskulScheduleTable();
         renderEkskulPhotosList();
+    } else if (cfg.mode === 'listrik') {
+        renderListrikStrukPhotosList();
     }
     renderHonorActivePrintSheets();
-    const labelMode = cfg.mode === 'tukang' ? 'Upah Tukang' : (cfg.mode === 'ekskul' ? 'Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Pulsa / Kuota Internet' : 'Honorarium'));
+    const labelMode = cfg.mode === 'listrik' ? 'Pembayaran Listrik (PLN)' : (cfg.mode === 'tukang' ? 'Upah Tukang' : (cfg.mode === 'ekskul' ? 'Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Pulsa / Kuota Internet' : 'Honorarium')));
     toast(`Periode ${labelMode} ${bln} ${yr} ditambahkan!`, 'success');
 }
 
@@ -642,6 +756,7 @@ function addHonorPeriod() { addPeriodByMode('guru'); }
 function addTukangPeriod() { addPeriodByMode('tukang'); }
 function addEkskulPeriod() { addPeriodByMode('ekskul'); }
 function addKuotaPeriod() { addPeriodByMode('kuota'); }
+function addListrikPeriod() { addPeriodByMode('listrik'); }
 
 function generate12MonthsByMode(mode) {
     const cfg = getPayModeConfig(mode);
@@ -710,6 +825,8 @@ function deletePeriodByMode(mode, id) {
     if (cfg.mode === 'ekskul') {
         renderEkskulScheduleTable();
         renderEkskulPhotosList();
+    } else if (cfg.mode === 'listrik') {
+        renderListrikStrukPhotosList();
     }
     renderHonorActivePrintSheets();
 }
@@ -718,16 +835,18 @@ function deleteHonorPeriod(id) { deletePeriodByMode('guru', id); }
 function deleteTukangPeriod(id) { deletePeriodByMode('tukang', id); }
 function deleteEkskulPeriod(id) { deletePeriodByMode('ekskul', id); }
 function deleteKuotaPeriod(id) { deletePeriodByMode('kuota', id); }
+function deleteListrikPeriod(id) { deletePeriodByMode('listrik', id); }
 
 function renderRecipientsFooterByMode(mode) {
     const cfg = getPayModeConfig(mode);
     const tfoot = document.getElementById(cfg.recTfootId);
     if (!tfoot) return;
     const t = getActiveHonorTotals(appState[cfg.recKey]);
-    const labelMap = { tukang: 'Tukang/Pekerja', ekskul: 'Pembina Ekskul', kuota: 'Penerima Kuota', guru: 'Penerima' };
+    const labelMap = { tukang: 'Tukang/Pekerja', ekskul: 'Pembina Ekskul', kuota: 'Penerima Kuota', listrik: 'Tagihan Listrik', guru: 'Penerima' };
+    const unitLabel = cfg.mode === 'listrik' ? 'Item' : 'Orang';
     tfoot.innerHTML = `
         <tr class="${cfg.bgTfoot} font-bold text-slate-800">
-            <td colspan="9" class="py-2 px-3 text-right uppercase">Total ${labelMap[cfg.mode] || 'Penerima'} Aktif (${t.count} Orang)</td>
+            <td colspan="9" class="py-2 px-3 text-right uppercase">Total ${labelMap[cfg.mode] || 'Penerima'} Aktif (${t.count} ${unitLabel})</td>
             <td class="py-2 px-2 text-right font-mono">${fmtRp(t.bruto, false)}</td>
             <td class="py-2 px-2 text-right font-mono text-rose-700">${fmtRp(t.pajak, false)}</td>
             <td class="py-2 px-2 text-right font-mono ${cfg.textAccent}">${fmtRp(t.netto, false)}</td>
@@ -744,7 +863,8 @@ function renderRecipientsTableByMode(mode) {
         guru: ['updateHonorRec', 'deleteHonorRec'],
         tukang: ['updateTukangRec', 'deleteTukangRec'],
         ekskul: ['updateEkskulRec', 'deleteEkskulRec'],
-        kuota: ['updateKuotaRec', 'deleteKuotaRec']
+        kuota: ['updateKuotaRec', 'deleteKuotaRec'],
+        listrik: ['updateListrikRec', 'deleteListrikRec']
     };
     const [updFn, delFn] = fnMap[cfg.mode] || fnMap.guru;
     const idPfx = cfg.idPfx;
@@ -778,6 +898,7 @@ function renderHonorRecipientsTable() { renderRecipientsTableByMode('guru'); }
 function renderTukangRecipientsTable() { renderRecipientsTableByMode('tukang'); }
 function renderEkskulRecipientsTable() { renderRecipientsTableByMode('ekskul'); }
 function renderKuotaRecipientsTable() { renderRecipientsTableByMode('kuota'); }
+function renderListrikRecipientsTable() { renderRecipientsTableByMode('listrik'); }
 
 function updateRecByMode(modeName, id, field, val, mode = false) {
     const cfg = getPayModeConfig(modeName);
@@ -808,6 +929,7 @@ function updateHonorRec(id, field, val, mode = false) { updateRecByMode('guru', 
 function updateTukangRec(id, field, val, mode = false) { updateRecByMode('tukang', id, field, val, mode); }
 function updateEkskulRec(id, field, val, mode = false) { updateRecByMode('ekskul', id, field, val, mode); }
 function updateKuotaRec(id, field, val, mode = false) { updateRecByMode('kuota', id, field, val, mode); }
+function updateListrikRec(id, field, val, mode = false) { updateRecByMode('listrik', id, field, val, mode); }
 
 function toggleAllRecipientsByMode(mode, checked) {
     const cfg = getPayModeConfig(mode);
@@ -825,16 +947,18 @@ function toggleAllHonorRecipients(checked) { toggleAllRecipientsByMode('guru', c
 function toggleAllTukangRecipients(checked) { toggleAllRecipientsByMode('tukang', checked); }
 function toggleAllEkskulRecipients(checked) { toggleAllRecipientsByMode('ekskul', checked); }
 function toggleAllKuotaRecipients(checked) { toggleAllRecipientsByMode('kuota', checked); }
+function toggleAllListrikRecipients(checked) { toggleAllRecipientsByMode('listrik', checked); }
 
 function addRecipientByMode(mode) {
     const cfg = getPayModeConfig(mode);
     if (!Array.isArray(appState[cfg.recKey])) appState[cfg.recKey] = [];
+    const lCfg = appState.listrikConfig || {};
     appState[cfg.recKey].push({
         id: `${cfg.rowPrefix}-${Date.now()}`,
         aktif: true,
         nama: cfg.defaultNama,
-        nuptk: cfg.mode === 'kuota' ? '08xx-xxxx-xxxx' : '-',
-        jabatan: cfg.defaultJabatan,
+        nuptk: cfg.mode === 'kuota' ? '08xx-xxxx-xxxx' : (cfg.mode === 'listrik' ? (lCfg.idPelanggan || '-') : '-'),
+        jabatan: cfg.mode === 'listrik' ? (lCfg.jenisLayanan || cfg.defaultJabatan) : cfg.defaultJabatan,
         volume: 1,
         satuan: cfg.defaultSatuan,
         tarif: cfg.defaultTarif,
@@ -852,6 +976,7 @@ function addHonorRecipient() { addRecipientByMode('guru'); }
 function addTukangRecipient() { addRecipientByMode('tukang'); }
 function addEkskulRecipient() { addRecipientByMode('ekskul'); }
 function addKuotaRecipient() { addRecipientByMode('kuota'); }
+function addListrikRecipient() { addRecipientByMode('listrik'); }
 
 function deleteRecByMode(mode, id) {
     const cfg = getPayModeConfig(mode);
@@ -870,6 +995,7 @@ function deleteHonorRec(id) { deleteRecByMode('guru', id); }
 function deleteTukangRec(id) { deleteRecByMode('tukang', id); }
 function deleteEkskulRec(id) { deleteRecByMode('ekskul', id); }
 function deleteKuotaRec(id) { deleteRecByMode('kuota', id); }
+function deleteListrikRec(id) { deleteRecByMode('listrik', id); }
 
 // --- HELPER PENERIMA PULSA & KUOTA INTERNET (OPERATOR & BENDAHARA) ---
 function renderKuotaEmpPickDropdown() {
@@ -1056,4 +1182,163 @@ function openActiveKuotaPbjDoc() {
     }
     if (typeof renderSpjReturnBanner === 'function') renderSpjReturnBanner();
     toast(`Membuka Workplan / PBJ ${bnuUp} (${fmtRp(calcTxTotals(tx).bruto)} — klop BKU).`, 'info');
+}
+
+// ==================== IDENTITAS METERAN & STRUK PEMBAYARAN LISTRIK (PLN) ====================
+function renderListrikConfigFields() {
+    const cfg = appState.listrikConfig || (appState.listrikConfig = {
+        idPelanggan: '',
+        namaPelanggan: appState.school?.sekolah || '',
+        tarifDaya: 'S-2 / 2200 VA',
+        jenisLayanan: 'Pascabayar',
+        kanalBayar: 'Bank BJB / Loket Pembayaran PLN'
+    });
+    const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = v || '';
+    };
+    setVal('listrik-cfg-idpel', cfg.idPelanggan || '');
+    setVal('listrik-cfg-nama', cfg.namaPelanggan || appState.school?.sekolah || '');
+    setVal('listrik-cfg-daya', cfg.tarifDaya || 'S-2 / 2200 VA');
+    setVal('listrik-cfg-jenis', cfg.jenisLayanan || 'Pascabayar');
+    setVal('listrik-cfg-kanal', cfg.kanalBayar || 'Bank BJB / Loket Pembayaran PLN');
+}
+
+function saveListrikConfigField(field, val) {
+    if (!appState.listrikConfig || typeof appState.listrikConfig !== 'object') {
+        appState.listrikConfig = {
+            idPelanggan: '',
+            namaPelanggan: appState.school?.sekolah || '',
+            tarifDaya: 'S-2 / 2200 VA',
+            jenisLayanan: 'Pascabayar',
+            kanalBayar: 'Bank BJB / Loket Pembayaran PLN'
+        };
+    }
+    appState.listrikConfig[field] = String(val || '').trim();
+    saveState({ immediate: true });
+    renderHonorActivePrintSheets();
+}
+
+function applyListrikConfigToAllPeriods() {
+    const cfg = appState.listrikConfig || {};
+    const idPel = String(cfg.idPelanggan || '').trim();
+    const jenis = String(cfg.jenisLayanan || 'Pascabayar').trim();
+    let updated = 0;
+    (appState.listrikPeriods || []).forEach(p => {
+        (p.recipients || []).forEach(r => {
+            if (idPel) { r.nuptk = idPel; updated++; }
+            if (jenis && (!r.jabatan || /^(pascabayar|prabayar|pln|listrik|-)$/i.test(String(r.jabatan).trim()))) {
+                r.jabatan = jenis;
+            }
+        });
+    });
+    syncActiveListrikPeriodRecipientsToState();
+    saveState({ immediate: true });
+    renderListrikRecipientsTable();
+    renderHonorActivePrintSheets();
+    toast(idPel
+        ? `ID Pelanggan PLN (${idPel}) & jenis layanan diterapkan ke seluruh periode listrik (${updated} baris).`
+        : 'Isi ID Pelanggan / No. Meter PLN terlebih dahulu sebelum menerapkan ke semua bulan.', idPel ? 'success' : 'info');
+}
+
+function renderListrikStrukPhotosList() {
+    const container = document.getElementById('listrik-struk-photos-list');
+    const layEl = document.getElementById('listrik-struk-layout');
+    const per = getActiveListrikPeriod();
+    if (layEl) layEl.value = per?.strukLayout || '2';
+    if (!container) return;
+    const photos = Array.isArray(per?.strukPhotos) ? per.strukPhotos : [];
+    if (!per || photos.length === 0) {
+        container.innerHTML = `<div class="col-span-full py-6 px-4 text-center rounded-xl border border-dashed border-amber-300 bg-amber-50/40 text-xs text-amber-900/75">
+            Belum ada foto struk / resi PLN pada periode ini. Klik <strong>+ Upload Struk PLN</strong> di kanan atas untuk melampirkan bukti pembayaran listrik.
+        </div>`;
+        return;
+    }
+    container.innerHTML = photos.map((ph, idx) => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2 flex flex-col justify-between">
+            <div class="relative rounded-lg overflow-hidden bg-white border border-slate-200 h-36 flex items-center justify-center">
+                <img src="${esc(ph.dataUrl)}" alt="Struk PLN ${idx + 1}" class="max-w-full max-h-full object-contain">
+                <button type="button" onclick="deleteListrikStrukPhoto(${idx})" title="Hapus foto struk ini" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-rose-600/90 hover:bg-rose-700 text-white text-[11px] flex items-center justify-center cursor-pointer shadow">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Keterangan Struk #${idx + 1}</label>
+                <input type="text" value="${esc(ph.caption || '')}" oninput="updateListrikStrukCaption(${idx}, this.value)" placeholder="Mis. Struk Pembayaran Listrik PLN ${esc(per.bulanTahun || '')}" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-800 outline-none focus:border-amber-500">
+            </div>
+        </div>`).join('');
+}
+
+async function handleListrikStrukUpload(inputEl) {
+    const files = Array.from(inputEl?.files || []);
+    if (!files.length) return;
+    const per = getActiveListrikPeriod();
+    if (!per) { toast('Pilih periode Pembayaran Listrik terlebih dahulu.', 'error'); inputEl.value = ''; return; }
+    if (!Array.isArray(per.strukPhotos)) per.strukPhotos = [];
+    let added = 0;
+    for (const file of files) {
+        if (per.strukPhotos.length >= 4) {
+            toast('Maksimal 4 foto struk / resi per periode BNU listrik.', 'info');
+            break;
+        }
+        try {
+            let dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+            if (typeof compressTxPhotoDataUrl === 'function') {
+                dataUrl = await compressTxPhotoDataUrl(dataUrl, 1280, 0.86);
+            }
+            if (typeof offloadDataUrlToLocalMedia === 'function') {
+                const bnuSlug = String(per.nomorBnu || 'listrik').replace(/[^a-zA-Z0-9_-]/g, '');
+                dataUrl = await offloadDataUrlToLocalMedia(dataUrl, `listrik_struk_${bnuSlug}_${Date.now()}_${added}`);
+            }
+            const defaultCap = `Bukti Struk Pembayaran Listrik (PLN) ${per.bulanTahun || ''} — ${per.nomorBnu || ''}`.trim();
+            per.strukPhotos.push({
+                id: `lst-ph-${Date.now()}-${added}`,
+                dataUrl,
+                caption: defaultCap
+            });
+            added++;
+        } catch (err) {
+            toast('Gagal memuat foto struk: ' + (err?.message || err), 'error');
+        }
+    }
+    inputEl.value = '';
+    if (added > 0) {
+        saveState({ immediate: true });
+        renderListrikPeriodsTable();
+        renderListrikStrukPhotosList();
+        renderHonorActivePrintSheets();
+        toast(`${added} foto struk / resi PLN berhasil ditambahkan ke ${per.nomorBnu || 'periode aktif'}!`, 'success');
+    }
+}
+
+function deleteListrikStrukPhoto(idx) {
+    const per = getActiveListrikPeriod();
+    if (!per || !Array.isArray(per.strukPhotos)) return;
+    per.strukPhotos.splice(idx, 1);
+    saveState({ immediate: true });
+    renderListrikPeriodsTable();
+    renderListrikStrukPhotosList();
+    renderHonorActivePrintSheets();
+    toast('Foto struk PLN dihapus.', 'info');
+}
+
+function updateListrikStrukCaption(idx, val) {
+    const per = getActiveListrikPeriod();
+    if (!per || !Array.isArray(per.strukPhotos) || !per.strukPhotos[idx]) return;
+    per.strukPhotos[idx].caption = val;
+    saveState();
+    renderHonorActivePrintSheets();
+}
+
+function updateListrikStrukLayout(val) {
+    const per = getActiveListrikPeriod();
+    if (!per) return;
+    per.strukLayout = ['1', '2', '4'].includes(String(val)) ? String(val) : '2';
+    saveState({ immediate: true });
+    renderHonorActivePrintSheets();
 }

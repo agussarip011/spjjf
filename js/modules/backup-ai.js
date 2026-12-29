@@ -259,6 +259,7 @@ function computeBnuCompletenessAudit() {
         tukang: { label: 'Upah Tukang', badgeCls: 'bg-amber-100 text-amber-800' },
         ekskul: { label: 'Honor Ekskul', badgeCls: 'bg-indigo-100 text-indigo-800' },
         kuota: { label: 'Pulsa / Kuota', badgeCls: 'bg-cyan-100 text-cyan-800' },
+        listrik: { label: 'Listrik (PLN)', badgeCls: 'bg-amber-100 text-amber-900' },
         transpor: { label: 'Transpor & SPPD', badgeCls: 'bg-teal-100 text-teal-800' }
     };
 
@@ -292,20 +293,25 @@ function computeBnuCompletenessAudit() {
                 inModule = true;
                 nominalModul = mtgs.reduce((s, m) => s + (Number(m.nominal) || 0), 0);
             }
-        } else if (kat === 'honor' || kat === 'tukang' || kat === 'ekskul' || kat === 'kuota') {
+        } else if (kat === 'honor' || kat === 'tukang' || kat === 'ekskul' || kat === 'kuota' || kat === 'listrik') {
             const modeKey = kat === 'honor' ? 'guru' : kat;
             const cfgM = typeof getPayModeConfig === 'function' ? getPayModeConfig(modeKey) : null;
             const pool = cfgM ? (appState[cfgM.periodKey] || []) : [];
-            const per = pool.find(p => getHonorPeriodMonthKey(p) === mk && periodHasBnuToken(p.nomorBnu, bnu)) || pool.find(p => getHonorPeriodMonthKey(p) === mk);
+            const per = pool.find(p => getHonorPeriodMonthKey(p) === mk && periodHasBnuToken(p.nomorBnu, bnu)) || (kat === 'listrik' ? null : pool.find(p => getHonorPeriodMonthKey(p) === mk));
             if (per) {
                 inModule = true;
                 const fallbackRecs = cfgM ? (appState[cfgM.recKey] || []) : [];
                 nominalModul = typeof getActiveHonorTotals === 'function' ? getActiveHonorTotals(per.recipients || fallbackRecs).bruto : 0;
-                nominalCompareBku = drafts.filter(d => getDraftMonthKey(d) === mk && (d.kategori || 'spj') === kat && (periodHasBnuToken(per.nomorBnu, d.noBukti) || pool.filter(x => getHonorPeriodMonthKey(x) === mk).length === 1))
-                    .reduce((s, d) => s + Math.round(Number(d.jumlah) || 0), 0) || g.nominalBku;
+                nominalCompareBku = kat === 'listrik'
+                    ? g.nominalBku
+                    : (drafts.filter(d => getDraftMonthKey(d) === mk && (d.kategori || 'spj') === kat && (periodHasBnuToken(per.nomorBnu, d.noBukti) || pool.filter(x => getHonorPeriodMonthKey(x) === mk).length === 1))
+                        .reduce((s, d) => s + Math.round(Number(d.jumlah) || 0), 0) || g.nominalBku);
                 if (kat === 'ekskul') {
                     hasPhoto = Array.isArray(per.photos) && per.photos.length > 0;
                     if (!hasPhoto) notes.push('Belum foto ekskul');
+                } else if (kat === 'listrik') {
+                    hasPhoto = Array.isArray(per.strukPhotos) && per.strukPhotos.length > 0;
+                    if (!hasPhoto) notes.push('Belum struk PLN');
                 }
             }
         } else if (kat === 'transpor') {
@@ -378,6 +384,7 @@ const SPJ_JUMP_CAT_LABEL = {
     tukang: 'Upah Tukang',
     ekskul: 'Honor Pembina Ekskul',
     kuota: 'Pulsa & Kuota Internet',
+    listrik: 'Pembayaran Listrik (PLN)',
     transpor: 'Transpor & SPPD',
     pemeliharaan: 'Paket Pemeliharaan',
     pajak: 'Rekap Pajak & NTPN'
@@ -445,7 +452,7 @@ function _resolveTargetModSubForKategori(kat) {
     if (kat === 'pajak') return { mod: 'pendukung', sub: 'pajak' };
     if (kat === 'spj' || kat === 'non_siplah') return { mod: 'spj', sub: 'transaksi' };
     if (kat === 'konsumsi') return { mod: 'konsumsi', sub: '' };
-    if (kat === 'honor' || kat === 'tukang' || kat === 'ekskul' || kat === 'kuota') return { mod: 'honor', sub: '' };
+    if (kat === 'honor' || kat === 'tukang' || kat === 'ekskul' || kat === 'kuota' || kat === 'listrik') return { mod: 'honor', sub: '' };
     if (kat === 'transpor') return { mod: 'transpor', sub: '' };
     if (kat === 'pemeliharaan') return { mod: 'pemeliharaan', sub: '' };
     return { mod: 'spj', sub: 'transaksi' };
@@ -502,11 +509,13 @@ function refreshActiveModuleAfterFocusChange(kategoriHint = '') {
         if (typeof renderActiveTransporToMaster === 'function') renderActiveTransporToMaster();
         if (typeof renderTransporActivePrintSheets === 'function') renderTransporActivePrintSheets();
     }
-    if (['guru', 'tukang', 'ekskul', 'kuota'].includes(fk) || !fk) {
+    if (['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].includes(fk) || !fk) {
         if (typeof renderHonorPeriodsTable === 'function') renderHonorPeriodsTable();
         if (typeof renderTukangPeriodsTable === 'function') renderTukangPeriodsTable();
         if (typeof renderEkskulPeriodsTable === 'function') renderEkskulPeriodsTable();
         if (typeof renderKuotaPeriodsTable === 'function') renderKuotaPeriodsTable();
+        if (typeof renderListrikPeriodsTable === 'function') renderListrikPeriodsTable();
+        if (typeof renderListrikStrukPhotosList === 'function') renderListrikStrukPhotosList();
         if (typeof renderHonorActivePrintSheets === 'function') renderHonorActivePrintSheets();
     }
     if (fk === 'pemeliharaan' || !fk) {
@@ -1079,7 +1088,7 @@ function jumpToBnuModuleItem(bulanKey, noBukti, kategori, originOpts = null) {
             } else {
                 foundTarget = false;
             }
-        } else if (kategori === 'honor' || kategori === 'tukang' || kategori === 'ekskul' || kategori === 'kuota') {
+        } else if (kategori === 'honor' || kategori === 'tukang' || kategori === 'ekskul' || kategori === 'kuota' || kategori === 'listrik') {
             const modeKey = kategori === 'honor' ? 'guru' : kategori;
             appState.activeHonorMode = modeKey;
             const cfgM = typeof getPayModeConfig === 'function' ? getPayModeConfig(modeKey) : null;
@@ -1087,8 +1096,8 @@ function jumpToBnuModuleItem(bulanKey, noBukti, kategori, originOpts = null) {
             if (cfgM) {
                 const pool = appState[cfgM.periodKey] || [];
                 matchedPer = pool.find(p => getHonorPeriodMonthKey(p) === bulanKey && periodHasBnuToken(p.nomorBnu, bnu))
-                    || pool.find(p => getHonorPeriodMonthKey(p) === bulanKey)
-                    || pool.find(p => periodHasBnuToken(p.nomorBnu, bnu));
+                    || pool.find(p => periodHasBnuToken(p.nomorBnu, bnu))
+                    || (modeKey === 'listrik' ? null : pool.find(p => getHonorPeriodMonthKey(p) === bulanKey));
                 if (matchedPer) {
                     const idx = pool.findIndex(p => p.id === matchedPer.id);
                     if (idx >= 0) appState[cfgM.activeIdxKey] = idx;

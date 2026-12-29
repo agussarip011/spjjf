@@ -102,8 +102,10 @@ function buildPenerimaKonsumsiHtml(m, extraClass = '') {
         </tr>`;
     }).join('');
 
+    const dayDates = typeof getKonsumsiMultiDayDates === 'function' ? getKonsumsiMultiDayDates(m, totalDays) : [m.tanggal];
     const pagesHtml = [];
     for (let day = 1; day <= totalDays; day++) {
+        const dayIso = dayDates[day - 1] || m.tanggal;
         const dayTitle = totalDays > 1 ? `${baseTitle} ${getHariKeLabel(day)}` : baseTitle;
         const pageBreakCls = (day < totalDays && !extraClass.includes('print-page-break'))
             ? `${extraClass} print-page-break mb-6`
@@ -116,7 +118,7 @@ function buildPenerimaKonsumsiHtml(m, extraClass = '') {
                 <div class="kop-text">
                     <div class="kop-l1">DAFTAR BUKTI PENERIMA KONSUMSI KEGIATAN</div>
                     <div class="kop-l2" style="max-width:94%; margin:2px auto;">${esc(dayTitle)}</div>
-                    <div style="font-size:9.5pt; font-weight:bold;">${esc(fmtBulanTahun(m.tanggal))}</div>
+                    <div style="font-size:9.5pt; font-weight:bold;">${esc(fmtBulanTahun(dayIso))}</div>
                 </div>
                 <div class="kop-logo">${kr}</div>
             </div>
@@ -164,7 +166,7 @@ function buildPenerimaKonsumsiHtml(m, extraClass = '') {
                     <div class="bold">${esc(ks.nip)}</div>
                 </div>
                 <div style="text-align:center;">
-                    <div>${esc(sc.kecamatan)}, ${esc(fmtDateId(m.tanggal, true))}</div>
+                    <div>${esc(sc.kecamatan)}, ${esc(fmtDateId(dayIso, true))}</div>
                     <div>Dibayar Lunas Tgl. ${esc(fmtDateId(m.tanggalLunas || m.tanggal, true))}</div>
                     <div>Bendahara BOS,</div>
                     <div class="sig-space" style="height:${Math.max(32, effSigSpace - 12)}px;"></div>
@@ -205,8 +207,11 @@ function buildDaftarHadirKegiatanHtml(m, extraClass = '') {
         </tr>`;
     }).join('');
 
+    const sc = appState.school || {};
+    const dayDates = typeof getKonsumsiMultiDayDates === 'function' ? getKonsumsiMultiDayDates(m, totalDays) : [m.tanggal];
     const pagesHtml = [];
     for (let day = 1; day <= totalDays; day++) {
+        const dayIso = dayDates[day - 1] || m.tanggal;
         const dayAgenda = totalDays > 1 ? `${m.agenda} ${getHariKeLabel(day)}` : m.agenda;
         const pageBreakCls = (day < totalDays && !extraClass.includes('print-page-break'))
             ? `${extraClass} print-page-break mb-6`
@@ -218,8 +223,8 @@ function buildDaftarHadirKegiatanHtml(m, extraClass = '') {
             <div class="doc-title" style="margin-bottom:10px; text-decoration:none;">DAFTAR HADIR KEGIATAN</div>
             <table class="tbl" style="width:${cfg.tableW || 100}%; margin:0 auto 10px auto; font-size:${cfg.font || 9.5}pt;">
                 <tr><td style="width:28%;">Jenis Kegiatan</td><td class="bold">${esc(dayAgenda)}</td></tr>
-                <tr><td>Hari</td><td>${esc(fmtHariId(m.tanggal))}</td></tr>
-                <tr><td>Tanggal</td><td>${esc(fmtDateId(m.tanggal, false))}</td></tr>
+                <tr><td>Hari</td><td>${esc(fmtHariId(dayIso))}</td></tr>
+                <tr><td>Tanggal</td><td>${esc(fmtDateId(dayIso, false))}</td></tr>
                 <tr><td>Waktu</td><td>${esc(m.waktu)}</td></tr>
                 <tr><td>Acara</td><td>${esc(dayAgenda)}</td></tr>
             </table>
@@ -236,7 +241,13 @@ function buildDaftarHadirKegiatanHtml(m, extraClass = '') {
                 <tbody>${rows}</tbody>
             </table>
             <div class="sig-right" style="width:${cfg.tableW || 100}%; margin:14px auto 0 auto; font-size:${cfg.font || 9.5}pt;">
-                <div><div>Kepala Sekolah,</div><div class="sig-space"></div><div class="bold underline">${esc(ks.nama)}</div><div>${esc(ks.nip)}</div></div>
+                <div style="text-align:center;">
+                    <div>${esc(sc.kecamatan || '')}${sc.kecamatan ? ', ' : ''}${esc(fmtDateId(dayIso, false))}</div>
+                    <div>Kepala Sekolah,</div>
+                    <div class="sig-space"></div>
+                    <div class="bold underline">${esc(ks.nama)}</div>
+                    <div>${esc(ks.nip)}</div>
+                </div>
             </div>
         </div>`);
     }
@@ -259,13 +270,17 @@ function buildResumeRapatHtml(m, extraClass = '', showSkipNotice = false) {
            </div>`
         : '';
 
+    const dateRange = typeof formatKonsumsiDateRange === 'function'
+        ? formatKonsumsiDateRange(m)
+        : { hariTanggalLabel: fmtDateId(m.tanggal, true), lastIso: m.tanggal };
+
     return `
     <div class="doc-page is-portrait ${extraClass}" style="font-size:${cfg.font || 10.5}pt;">
         ${skipNotice}
         ${buildKopHtml()}
         <div class="doc-title" style="margin-bottom:12px;">NOTULEN / RESUME RAPAT</div>
         <table class="plain" style="margin-bottom:12px; font-size:${cfg.font || 10.5}pt;">
-            <tr><td style="width:140px;">Hari / Tanggal</td><td style="width:12px;">:</td><td class="bold">${esc(fmtDateId(m.tanggal, true))}</td></tr>
+            <tr><td style="width:140px;">Hari / Tanggal</td><td style="width:12px;">:</td><td class="bold">${esc(dateRange.hariTanggalLabel)}</td></tr>
             <tr><td>Waktu</td><td>:</td><td>${esc(m.waktu)}</td></tr>
             <tr><td>Tempat</td><td>:</td><td>${esc(m.tempat)}</td></tr>
             <tr><td>Pimpinan Rapat</td><td>:</td><td>${esc(ks.nama)} (Kepala Sekolah)</td></tr>
@@ -277,7 +292,7 @@ function buildResumeRapatHtml(m, extraClass = '', showSkipNotice = false) {
         <div class="resume-box" style="min-height:${cfg.boxH || 240}px; font-size:${cfg.font || 10.5}pt;">${esc(m.resume || '(Belum ada uraian notulen. Klik "Buat Resume Otomatis" di atas.)')}</div>
         <div class="sig-grid-2" style="font-size:${cfg.font || 10.5}pt;">
             <div><div>Mengetahui,</div><div>Kepala Sekolah,</div><div class="sig-space"></div><div class="bold underline">${esc(ks.nama)}</div><div>${esc(ks.nip)}</div></div>
-            <div><div>${esc(sc.kecamatan)}, ${esc(fmtDateId(m.tanggal, false))}</div><div>Notulis Rapat,</div><div class="sig-space"></div><div class="bold underline">${esc(notulis.nama)}</div><div>${esc(notulis.nip)}</div></div>
+            <div><div>${esc(sc.kecamatan)}, ${esc(fmtDateId(dateRange.lastIso, false))}</div><div>Notulis Rapat,</div><div class="sig-space"></div><div class="bold underline">${esc(notulis.nama)}</div><div>${esc(notulis.nip)}</div></div>
         </div>
     </div>`;
 }
@@ -609,6 +624,10 @@ function buildDokumentasiKonsumsiHtml(m, extraClass = '') {
             ? 'display:flex; flex-direction:column; gap:10px; width:76%; max-width:460px; margin:0 auto 10px auto;'
             : 'display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; width:100%; margin-bottom:10px;');
 
+    const fotoDateRange = typeof formatKonsumsiDateRange === 'function'
+        ? formatKonsumsiDateRange(m)
+        : { hariTanggalLabel: fmtDateId(m.tanggal, true), lastIso: m.tanggal };
+
     return `
     <div class="doc-page is-portrait ${extraClass}" style="font-size:9.3pt;">
         ${buildKopHtml()}
@@ -616,7 +635,7 @@ function buildDokumentasiKonsumsiHtml(m, extraClass = '') {
         <div class="doc-subtitle" style="margin-bottom:8px; font-weight:bold;">${esc(cleanAcara.toUpperCase())}</div>
         <table class="tbl" style="width:100%; margin:0 auto 8px auto; font-size:8.8pt;">
             <tr><td style="width:24%;" class="bold">Nama Kegiatan</td><td class="bold">${esc(cleanAcara)}</td></tr>
-            <tr><td class="bold">Hari / Tanggal</td><td>${esc(fmtDateId(m.tanggal, true))} &nbsp;&bull;&nbsp; Waktu: ${esc(m.waktu || '-')}</td></tr>
+            <tr><td class="bold">Hari / Tanggal</td><td>${esc(fotoDateRange.hariTanggalLabel)} &nbsp;&bull;&nbsp; Waktu: ${esc(m.waktu || '-')}</td></tr>
             <tr><td class="bold">Tempat / Nomor Bukti</td><td>${esc(m.tempat || ('Ruang Guru ' + (sc.sekolah || 'Sekolah')))} &nbsp;&bull;&nbsp; No. BNU: <strong>${esc(m.nomorBnu || '-')}</strong></td></tr>
             <tr><td class="bold">Peserta Kegiatan</td><td>${peserta.length} Orang (${esc(compSummary)})</td></tr>
         </table>
@@ -625,7 +644,7 @@ function buildDokumentasiKonsumsiHtml(m, extraClass = '') {
         </div>
         <div class="sig-right" style="width:100%; margin:8px auto 0 auto; font-size:9.2pt;">
             <div>
-                <div>${esc(sc.kecamatan)}, ${esc(fmtDateId(m.tanggal, false))}</div>
+                <div>${esc(sc.kecamatan)}, ${esc(fmtDateId(fotoDateRange.lastIso, false))}</div>
                 <div>Kepala Sekolah,</div>
                 <div class="sig-space" style="height:44px;"></div>
                 <div class="bold underline">${esc(ks.nama)}</div>

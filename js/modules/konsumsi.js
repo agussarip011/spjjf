@@ -278,6 +278,117 @@ const KONSUMSI_NATIONAL_HOLIDAYS = new Set([
     '2027-06-06', '2027-08-14', '2027-08-17', '2027-12-25'
 ]);
 
+function _formatIsoLocalDate(dt) {
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function getKonsumsiMultiDayDates(m, explicitDays = null) {
+    const startIso = String(m?.tanggal || '').trim();
+    const meta = (typeof getSmartMeetingMeta === 'function' && m) ? getSmartMeetingMeta(m) : null;
+    const totalDays = Math.max(1, Number(explicitDays) || Number(meta?.volumePerOrang) || Number(m?.volumePerOrang) || 1);
+    const startDt = parseIsoDateLocal(startIso);
+    if (!startDt || totalDays <= 1) return [startIso || ''];
+
+    const isCamping = /\b(perkemahan|persami|kemah)\b/i.test(String(m?.agenda || ''));
+    const dates = [_formatIsoLocalDate(startDt)];
+    const cur = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate(), 12, 0, 0);
+    let safety = 0;
+    while (dates.length < totalDays && safety < 35) {
+        safety++;
+        cur.setDate(cur.getDate() + 1);
+        const dow = cur.getDay();
+        const iso = _formatIsoLocalDate(cur);
+        if (KONSUMSI_NATIONAL_HOLIDAYS.has(iso)) continue;
+        if (!isCamping && (dow === 0 || dow === 6)) continue;
+        dates.push(iso);
+    }
+    return dates;
+}
+
+function _multiDayCountWordsId(n) {
+    const w = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh'];
+    return w[n] || String(n);
+}
+
+function formatKonsumsiDateRange(m, explicitDays = null) {
+    const dates = getKonsumsiMultiDayDates(m, explicitDays);
+    const totalDays = dates.length;
+    const firstIso = dates[0] || String(m?.tanggal || '');
+    const lastIso = dates[dates.length - 1] || firstIso;
+    if (totalDays <= 1) {
+        const hari = fmtHariId(firstIso);
+        const tgl = fmtDateId(firstIso, false);
+        return {
+            dates,
+            totalDays: 1,
+            firstIso,
+            lastIso,
+            hariLabel: hari,
+            tanggalLabel: tgl,
+            hariTanggalLabel: fmtDateId(firstIso, true),
+            durasiWords: '1 (satu) hari'
+        };
+    }
+
+    const parsed = dates.map(iso => parseIsoDateLocal(iso)).filter(Boolean);
+    const firstDt = parsed[0];
+    const lastDt = parsed[parsed.length - 1];
+    let isStrictlyConsecutive = parsed.length === totalDays;
+    for (let i = 1; i < parsed.length; i++) {
+        const diffDays = Math.round((parsed[i].getTime() - parsed[i - 1].getTime()) / 86400000);
+        if (diffDays !== 1) {
+            isStrictlyConsecutive = false;
+            break;
+        }
+    }
+
+    const sameMonthYear = firstDt && lastDt
+        && firstDt.getFullYear() === lastDt.getFullYear()
+        && firstDt.getMonth() === lastDt.getMonth();
+    const blnFirst = firstDt ? (NAMA_BULAN[firstDt.getMonth()] || '') : '';
+    const blnLast = lastDt ? (NAMA_BULAN[lastDt.getMonth()] || '') : '';
+    const yrLast = lastDt ? lastDt.getFullYear() : '';
+
+    const hariFirst = fmtHariId(firstIso);
+    const hariLast = fmtHariId(lastIso);
+    const hariLabel = isStrictlyConsecutive
+        ? `${hariFirst} s.d. ${hariLast} (${totalDays} Hari)`
+        : `${dates.map(d => fmtHariId(d)).join(', ')} (${totalDays} Hari)`;
+
+    let tanggalLabel = '';
+    if (isStrictlyConsecutive) {
+        if (sameMonthYear) {
+            const d1 = String(firstDt.getDate()).padStart(2, '0');
+            const d2 = String(lastDt.getDate()).padStart(2, '0');
+            tanggalLabel = `${d1} s.d. ${d2} ${blnLast} ${yrLast}`;
+        } else {
+            const d1 = String(firstDt.getDate()).padStart(2, '0');
+            const d2 = String(lastDt.getDate()).padStart(2, '0');
+            tanggalLabel = `${d1} ${blnFirst} s.d. ${d2} ${blnLast} ${yrLast}`;
+        }
+    } else if (sameMonthYear) {
+        const dayNums = parsed.map(d => String(d.getDate()).padStart(2, '0'));
+        tanggalLabel = `${dayNums.join(', ')} ${blnLast} ${yrLast}`;
+    } else {
+        tanggalLabel = parsed.map(d => `${String(d.getDate()).padStart(2, '0')} ${NAMA_BULAN[d.getMonth()] || ''}`).join(', ') + ` ${yrLast}`;
+    }
+
+    const hariRangeShort = isStrictlyConsecutive
+        ? `${hariFirst} s.d. ${hariLast}`
+        : dates.map(d => fmtHariId(d)).join(', ');
+
+    return {
+        dates,
+        totalDays,
+        firstIso,
+        lastIso,
+        hariLabel,
+        tanggalLabel,
+        hariTanggalLabel: `${hariRangeShort}, ${tanggalLabel} (${totalDays} Hari)`,
+        durasiWords: `${totalDays} (${_multiDayCountWordsId(totalDays)}) hari`
+    };
+}
+
 function _getKonsumsiWorkingDays(year, month) {
     const yr = parseInt(year, 10) || 2026;
     const mo = Math.max(1, Math.min(12, parseInt(month, 10) || 1));
@@ -568,15 +679,11 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
             if (!chosenIso) return;
             globalUsedDates.add(chosenIso);
 
-            // Jika kegiatan multi-hari (mis. MPLS 3 hari atau Perkemahan 3 hari), cadangkan rentang harinya agar BNU lain tidak menabrak
-            const maxSpan = Math.min(4, Math.max(1, ...u.rows.map(r => Number(r.volumePerOrang) || 1)));
+            // Jika kegiatan multi-hari (mis. MPLS 3-4 hari, TKA 3 hari, Perkemahan 3 hari), cadangkan rentang harinya agar BNU lain tidak menabrak
+            const maxSpan = Math.min(6, Math.max(1, ...u.rows.map(r => Number(r.volumePerOrang) || 1)));
             if (maxSpan > 1) {
-                const startIdx = workDays.findIndex(w => w.iso === chosenIso);
-                if (startIdx >= 0) {
-                    for (let sp = 1; sp < maxSpan && (startIdx + sp) < workDays.length; sp++) {
-                        globalUsedDates.add(workDays[startIdx + sp].iso);
-                    }
-                }
+                const spanDates = getKonsumsiMultiDayDates({ tanggal: chosenIso, agenda: u.agendaJoined, volumePerOrang: maxSpan }, maxSpan);
+                spanDates.forEach(dIso => { if (dIso) globalUsedDates.add(dIso); });
             }
 
             let changedUnit = false;

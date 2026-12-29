@@ -14,6 +14,7 @@ function initAllViews() {
     syncActiveTukangPeriodRecipientsToState();
     syncActiveEkskulPeriodRecipientsToState();
     syncActiveKuotaPeriodRecipientsToState();
+    if (typeof syncActiveListrikPeriodRecipientsToState === 'function') syncActiveListrikPeriodRecipientsToState();
     renderAllMonthBars();
     renderSchoolProfileFields();
     renderEmployeesTable();
@@ -39,6 +40,10 @@ function initAllViews() {
     renderKuotaEmpPickDropdown();
     renderKuotaPeriodsTable();
     renderKuotaRecipientsTable();
+    if (typeof renderListrikConfigFields === 'function') renderListrikConfigFields();
+    if (typeof renderListrikPeriodsTable === 'function') renderListrikPeriodsTable();
+    if (typeof renderListrikRecipientsTable === 'function') renderListrikRecipientsTable();
+    if (typeof renderListrikStrukPhotosList === 'function') renderListrikStrukPhotosList();
     switchHonorSheet(appState.activeHonorSheet || 'master');
     renderTransporTable();
     renderActiveTransporToMaster();

@@ -267,10 +267,16 @@ function ensureKonsumsiPbjTransaction(bulanKey, noBukti) {
         noUrut: idxStr,
         kodeKategori: 'konsumsi',
         kodeTahap: tahapInfo.kode,
-        lamaPengerjaan: '1 Hari',
+        lamaPengerjaan: (() => {
+            const rg = (typeof formatKonsumsiDateRange === 'function' && rows[0]) ? formatKonsumsiDateRange(rows[0]) : null;
+            return `${rg ? rg.totalDays : 1} Hari`;
+        })(),
         tglPesanan: tglKeg,
         noPesanan: `${idxStr}/konsumsi/${tahapInfo.kode}/${rom}/${yr}`,
-        tglBast: tglKeg,
+        tglBast: (() => {
+            const rg = (typeof formatKonsumsiDateRange === 'function' && rows[0]) ? formatKonsumsiDateRange(rows[0]) : null;
+            return (rg && rg.lastIso) ? rg.lastIso : tglKeg;
+        })(),
         noBast: `${idxStr}//BAST/konsumsi/${tahapInfo.kode}/${rom}/${yr}`,
         noShp: `${idxStr}//SHP/konsumsi/${tahapInfo.kode}/${rom}/${yr}`,
         tglKwitansi: tglBayar,
@@ -618,7 +624,10 @@ async function exportKonsumsiToExcel() {
         wsK.mergeCells('A6:F6'); wsK.getCell('A6').value = 'DAFTAR HADIR KEGIATAN'; wsK.getCell('A6').font = { name: 'Times New Roman', size: 12, bold: true }; wsK.getCell('A6').alignment = { horizontal: 'center' };
         const kFont = { name: 'Times New Roman', size: cfgK.font || 9.5 };
         const kBold = { name: 'Times New Roman', size: cfgK.font || 9.5, bold: true };
-        [[8, 'Jenis Kegiatan', activeMtg?.agenda || '-', true], [9, 'Hari', fmtHariId(activeMtg?.tanggal), false], [10, 'Tanggal', fmtDateId(activeMtg?.tanggal, false), false], [11, 'Waktu', activeMtg?.waktu || '-', false], [12, 'Acara', activeMtg?.agenda || '-', false]].forEach(([r, lbl, val, bld]) => {
+        const activeDateRangeExcel = typeof formatKonsumsiDateRange === 'function'
+            ? formatKonsumsiDateRange(activeMtg)
+            : { hariLabel: fmtHariId(activeMtg?.tanggal), tanggalLabel: fmtDateId(activeMtg?.tanggal, false), hariTanggalLabel: fmtDateId(activeMtg?.tanggal, true), lastIso: activeMtg?.tanggal };
+        [[8, 'Jenis Kegiatan', activeMtg?.agenda || '-', true], [9, 'Hari', activeDateRangeExcel.hariLabel, false], [10, 'Tanggal', activeDateRangeExcel.tanggalLabel, false], [11, 'Waktu', activeMtg?.waktu || '-', false], [12, 'Acara', activeMtg?.agenda || '-', false]].forEach(([r, lbl, val, bld]) => {
             wsK.mergeCells(r, 1, r, 2); wsK.mergeCells(r, 3, r, 6);
             wsK.getCell(r, 1).value = lbl; wsK.getCell(r, 1).font = kFont;
             wsK.getCell(r, 3).value = val; wsK.getCell(r, 3).font = bld ? kBold : kFont; wsK.getCell(r, 3).alignment = { wrapText: true };
@@ -674,7 +683,7 @@ async function exportKonsumsiToExcel() {
         const rFont = { name: 'Times New Roman', size: cfgR.font || 10.5 };
         const rBold = { name: 'Times New Roman', size: cfgR.font || 10.5, bold: true };
         [
-            [8, 'Hari / Tanggal', fmtDateId(activeMtg?.tanggal, true), true],
+            [8, 'Hari / Tanggal', activeDateRangeExcel.hariTanggalLabel, true],
             [9, 'Waktu', activeMtg?.waktu || '-', false],
             [10, 'Tempat', activeMtg?.tempat || '-', false],
             [11, 'Pimpinan Rapat', `${ks.nama} (Kepala Sekolah)`, false],
@@ -698,7 +707,7 @@ async function exportKonsumsiToExcel() {
 
         const sigR = 26;
         wsR.mergeCells(sigR, 1, sigR, 2); wsR.getCell(sigR, 1).value = 'Mengetahui,'; wsR.getCell(sigR, 1).font = rFont; wsR.getCell(sigR, 1).alignment = { horizontal: 'center' };
-        wsR.getCell(sigR, 4).value = `${appState.school.kecamatan || '-'}, ${fmtDateId(activeMtg?.tanggal, false)}`; wsR.getCell(sigR, 4).font = rFont; wsR.getCell(sigR, 4).alignment = { horizontal: 'center' };
+        wsR.getCell(sigR, 4).value = `${appState.school.kecamatan || '-'}, ${fmtDateId(activeDateRangeExcel.lastIso, false)}`; wsR.getCell(sigR, 4).font = rFont; wsR.getCell(sigR, 4).alignment = { horizontal: 'center' };
         wsR.mergeCells(sigR + 1, 1, sigR + 1, 2); wsR.getCell(sigR + 1, 1).value = 'Kepala Sekolah,'; wsR.getCell(sigR + 1, 1).font = rFont; wsR.getCell(sigR + 1, 1).alignment = { horizontal: 'center' };
         wsR.getCell(sigR + 1, 4).value = 'Notulis Rapat,'; wsR.getCell(sigR + 1, 4).font = rFont; wsR.getCell(sigR + 1, 4).alignment = { horizontal: 'center' };
         wsR.getRow(sigR + 2).height = 22; wsR.getRow(sigR + 3).height = 22;

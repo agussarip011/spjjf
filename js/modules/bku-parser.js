@@ -35,6 +35,8 @@ function classifyBkuItem(rekening, uraian, program = '') {
         kategori = 'tukang'; jenis = rek.startsWith('5.1.02.03.') ? 'Belanja Pemeliharaan' : 'Belanja Jasa';
     } else if (/^5\.1\.02\.02\.01\.0029$/.test(rek) || /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(u) || ((hasPembinaKw || (hasEkskulKw && (!isGoodsOrAssetRek || hasHonorCue))) && !/\bpendaftaran\b/i.test(u))) {
         kategori = 'ekskul'; jenis = 'Honor Pembina Ekskul';
+    } else if (/^5\.1\.02\.02\.01\.0061$/.test(rek) || (!isGoodsOrAssetRek && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(u))) {
+        kategori = 'listrik'; jenis = 'Belanja Jasa';
     } else if (/\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa)|kuota\s*internet|pulsa\s*internet)\b/i.test(u)) {
         kategori = 'kuota'; jenis = 'Belanja Jasa';
     } else if (/^5\.1\.02\.02\.01\.0013$/.test(rek) || /\bhonor(arium)?\b/i.test(u)) {
@@ -402,7 +404,7 @@ function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
     appState.transactions = (appState.transactions || []).filter(t => !impSet.has(getTxMonthKey(t)));
     appState.meetings = (appState.meetings || []).filter(m => !impSet.has(getMeetingMonthKey(m)));
     appState.transporItems = (appState.transporItems || []).filter(tr => !impSet.has(getTransporMonthKey(tr)));
-    ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods'].forEach(pk => {
+    ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods', 'listrikPeriods'].forEach(pk => {
         appState[pk] = (appState[pk] || []).filter(p => !impSet.has(getHonorPeriodMonthKey(p)));
     });
     appState.activeMonth = importedMonths.length > 1 ? 'all' : (importedMonths[0] || appState.activeMonth || 'all');
@@ -498,10 +500,12 @@ function clearDrafts() {
     appState.tukangPeriods = []; appState.tukangRecipients = [];
     appState.ekskulPeriods = []; appState.ekskulRecipients = [];
     appState.kuotaPeriods = []; appState.kuotaRecipients = [];
+    appState.listrikPeriods = []; appState.listrikRecipients = [];
     appState.transporItems = []; appState.pajakItems = []; appState.activeMonth = 'all';
     appState.activeTxIndex = 0; appState.activeMeetingIndex = 0;
     appState.activeHonorPeriodIndex = 0; appState.activeTukangPeriodIndex = 0;
     appState.activeEkskulPeriodIndex = 0; appState.activeKuotaPeriodIndex = 0;
+    appState.activeListrikPeriodIndex = 0;
     appState.activeTransporIndex = 0; bkuExpandedGroups.clear();
     selectedBkuFile = null;
     const lbl = document.getElementById('lbl-file-bku');
@@ -513,7 +517,7 @@ function clearDrafts() {
     toast('Seluruh data Impor BKU, SPJ, Konsumsi, Honor, Tukang, Ekskul, Kuota & Transpor/SPPD berhasil dibersihkan!', 'info'); }
 function applyCategoryToDraftObj(d, cat) {
     d.kategori = cat; if (cat === 'ekskul') d.jenis = 'Honor Pembina Ekskul';
-    else if (cat === 'honor' || cat === 'kuota') d.jenis = 'Belanja Jasa';
+    else if (cat === 'honor' || cat === 'kuota' || cat === 'listrik') d.jenis = 'Belanja Jasa';
     else if (cat === 'tukang') d.jenis = 'Belanja Pemeliharaan'; else if (cat === 'transpor') d.jenis = 'Perjalanan Dinas';
     else if (cat === 'konsumsi') d.jenis = 'Belanja Barang';
     else if ((cat === 'spj' || cat === 'non_siplah') && !d.jenis) d.jenis = 'Belanja Barang';

@@ -3,7 +3,7 @@ const MAIN_NAV_META = {
     dashboard: { label: 'Dashboard', icon: 'fa-table-columns', subtitle: 'Ringkasan eksekutif realisasi BKU, pajak & kesiapan SPJ ARKAS' },
     spj: { label: 'Import BKU & SPJ', icon: 'fa-file-invoice-dollar', subtitle: 'Pindai BKU ARKAS, kelola Data Utama & cetak paket 5 SPJ' },
     konsumsi: { label: 'Konsumsi & Rapat', icon: 'fa-utensils', subtitle: 'Daftar Hadir, Konsumsi Makan/Snack, Notulen & Kolase 4 Grid' },
-    honor: { label: 'Honor, Tukang, Ekskul & Kuota', icon: 'fa-money-check-dollar', subtitle: 'Honor Guru/Tendik, Upah Tukang, Pembina Ekskul & Pulsa/Kuota Internet' },
+    honor: { label: 'Honor, Jasa & Daya', icon: 'fa-money-check-dollar', subtitle: 'Honor Guru/Tendik, Upah Tukang, Pembina Ekskul, Pulsa/Internet & Pembayaran Listrik PLN' },
     transpor: { label: 'Transpor & SPPD', icon: 'fa-route', subtitle: 'Bukti Transpor, SPT & SPPD Visum Otomatis' },
     pemeliharaan: { label: 'Paket Pemeliharaan', icon: 'fa-screwdriver-wrench', subtitle: 'Rincian per paket: Upah Tukang, Tabel Barjas, Tabel Modal & Lampiran Foto' },
     pendukung: { label: 'Data Pendukung & Penutupan Kas', icon: 'fa-file-invoice', subtitle: 'Rekap Pajak NTPN, Realisasi 8 Standar, Buku Pembantu, Audit BNU & 12 Komponen BOSP' },
@@ -261,6 +261,77 @@ function openSpjSubmenu(tab) {
     if (window.innerWidth < 1024) toggleMainNavMenu(null, false);
 }
 
+const HONOR_SUBMENU_META = {
+    guru: { title: 'Honor Guru & Tendik', icon: 'fa-chalkboard-user', sub: 'Daftar penerimaan honorarium Guru/Tendik Honorer & SK Honor (1 Tahun)' },
+    tukang: { title: 'Upah Tukang / Pekerja', icon: 'fa-hammer', sub: 'Daftar pembayaran upah tukang & pekerja pemeliharaan sekolah' },
+    ekskul: { title: 'Honor Pembina Ekskul', icon: 'fa-medal', sub: 'Daftar honorarium pembina ekstrakurikuler, SK/Surat Tugas, jadwal, foto & sertifikat' },
+    kuota: { title: 'Pulsa & Kuota Internet', icon: 'fa-wifi', sub: 'Bukti penerimaan & pengisian paket data / pulsa internet sekolah' },
+    listrik: { title: 'Pembayaran Listrik (PLN)', icon: 'fa-bolt', sub: 'Tagihan listrik PLN (Pascabayar/Token), rincian kWh & lampiran bukti struk resmi' }
+};
+
+function setHonorSidebarSubmenuOpen(open) {
+    const sub = document.getElementById('sidebar-honor-submenu');
+    const btn = document.getElementById('main-nav-honor');
+    const caret = document.getElementById('icon-honor-submenu-caret');
+    if (sub) sub.classList.toggle('hidden', !open);
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (caret) caret.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+}
+
+function syncHonorSidebarSubmenuUI(modeOverride = null) {
+    const mode = ['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].includes(modeOverride || appState?.activeHonorMode)
+        ? (modeOverride || appState.activeHonorMode)
+        : 'guru';
+    ['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].forEach(k => {
+        document.getElementById('honor-subnav-' + k)?.classList.toggle('active', k === mode);
+    });
+    const honorSec = document.getElementById('mod-honor');
+    if (honorSec && !honorSec.classList.contains('hidden')) {
+        const meta = HONOR_SUBMENU_META[mode] || HONOR_SUBMENU_META.guru;
+        const curLbl = document.getElementById('nav-cur-mod-label');
+        const curSub = document.getElementById('nav-cur-mod-subtitle');
+        const curIcon = document.getElementById('nav-cur-mod-icon');
+        if (curLbl) curLbl.textContent = meta.title;
+        if (curSub) curSub.textContent = meta.sub;
+        if (curIcon) curIcon.className = `fa-solid ${meta.icon} text-sm`;
+    }
+}
+
+function toggleHonorSidebarMenu(ev = null) {
+    if (ev) ev.stopPropagation();
+    const honorSec = document.getElementById('mod-honor');
+    const sub = document.getElementById('sidebar-honor-submenu');
+    const isHonorVisible = Boolean(honorSec && !honorSec.classList.contains('hidden'));
+    const isSubOpen = Boolean(sub && !sub.classList.contains('hidden'));
+    if (!isHonorVisible) {
+        setHonorSidebarSubmenuOpen(true);
+        switchMainModule('honor');
+        syncHonorSidebarSubmenuUI(appState.activeHonorMode || 'guru');
+    } else {
+        setHonorSidebarSubmenuOpen(!isSubOpen);
+    }
+}
+
+function openHonorSubmenu(mode) {
+    if (!window._isJumpingToBnu && typeof clearActiveBnuFocus === 'function') {
+        clearActiveBnuFocus(false);
+    }
+    const valid = ['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].includes(mode) ? mode : 'guru';
+    setHonorSidebarSubmenuOpen(true);
+    const honorSec = document.getElementById('mod-honor');
+    const isHonorVisible = Boolean(honorSec && !honorSec.classList.contains('hidden'));
+    appState.activeHonorMode = valid;
+    if (!isHonorVisible) {
+        switchMainModule('honor');
+    }
+    if (typeof switchHonorMode === 'function') {
+        switchHonorMode(valid);
+    } else {
+        syncHonorSidebarSubmenuUI(valid);
+    }
+    if (window.innerWidth < 1024) toggleMainNavMenu(null, false);
+}
+
 function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
     if (!preserveFocus && !window._isJumpingToBnu && typeof clearActiveBnuFocus === 'function') {
         clearActiveBnuFocus(false);
@@ -269,19 +340,16 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
         document.getElementById('mod-' + m)?.classList.toggle('hidden', m !== mod);
         const navBtn = document.getElementById('main-nav-' + m);
         if (navBtn) {
-            if (m === 'spj') {
+            if (m === 'spj' || m === 'honor') {
                 navBtn.classList.remove('active');
-                navBtn.classList.toggle('spj-parent-active', mod === 'spj');
+                navBtn.classList.toggle('spj-parent-active', mod === m);
             } else {
                 navBtn.classList.toggle('active', m === mod);
             }
         }
     });
-    if (mod === 'spj') {
-        setSpjSidebarSubmenuOpen(true);
-    } else {
-        setSpjSidebarSubmenuOpen(false);
-    }
+    setSpjSidebarSubmenuOpen(mod === 'spj');
+    setHonorSidebarSubmenuOpen(mod === 'honor');
     const meta = MAIN_NAV_META[mod] || MAIN_NAV_META.dashboard;
     const curLbl = document.getElementById('nav-cur-mod-label');
     const curSub = document.getElementById('nav-cur-mod-subtitle');
@@ -289,7 +357,7 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
     if (curLbl) curLbl.textContent = meta.label;
     if (curSub) curSub.textContent = meta.subtitle || '';
     if (curIcon) curIcon.className = `fa-solid ${meta.icon} text-sm`;
-    if (window.innerWidth < 1024 && mod !== 'spj') toggleMainNavMenu(null, false);
+    if (window.innerWidth < 1024 && mod !== 'spj' && mod !== 'honor') toggleMainNavMenu(null, false);
     renderAllMonthBars();
     syncHeaderMonthPillUI();
 
@@ -312,9 +380,11 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
         syncActiveTukangPeriodRecipientsToState();
         syncActiveEkskulPeriodRecipientsToState();
         syncActiveKuotaPeriodRecipientsToState();
+        if (typeof syncActiveListrikPeriodRecipientsToState === 'function') syncActiveListrikPeriodRecipientsToState();
         renderEkskulEmpPickDropdown();
         renderKuotaEmpPickDropdown();
         applyHonorModeUI();
+        syncHonorSidebarSubmenuUI();
         updateHonorHeaderAndFormula();
         renderHonorPeriodsTable();
         renderHonorRecipientsTable();
@@ -326,6 +396,10 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
         renderEkskulPhotosList();
         renderKuotaPeriodsTable();
         renderKuotaRecipientsTable();
+        if (typeof renderListrikConfigFields === 'function') renderListrikConfigFields();
+        if (typeof renderListrikPeriodsTable === 'function') renderListrikPeriodsTable();
+        if (typeof renderListrikRecipientsTable === 'function') renderListrikRecipientsTable();
+        if (typeof renderListrikStrukPhotosList === 'function') renderListrikStrukPhotosList();
         renderHonorActivePrintSheets();
     } else if (mod === 'transpor') {
         renderTransporTable();

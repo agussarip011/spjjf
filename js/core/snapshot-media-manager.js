@@ -52,6 +52,10 @@ function countInlineBase64PhotosInState(stateObj = appState) {
     });
     (stateObj.ekskulPeriods || []).forEach(per => {
         (per.photos || []).forEach(ph => inspectUrl(ph?.dataUrl));
+        (per.certificates || []).forEach(ph => inspectUrl(ph?.dataUrl));
+    });
+    (stateObj.listrikPeriods || []).forEach(per => {
+        (per.strukPhotos || []).forEach(ph => inspectUrl(ph?.dataUrl));
     });
     (stateObj.maintenancePackages || []).forEach(pkg => {
         (pkg.photos || []).forEach(ph => inspectUrl(ph?.dataUrl));
@@ -98,6 +102,10 @@ async function migrateInlinePhotosToMediaFolder(silent = false) {
         }
         for (const per of (ws.ekskulPeriods || [])) {
             for (const ph of (per.photos || [])) await convertField(ph, 'dataUrl');
+            for (const ph of (per.certificates || [])) await convertField(ph, 'dataUrl');
+        }
+        for (const per of (ws.listrikPeriods || [])) {
+            for (const ph of (per.strukPhotos || [])) await convertField(ph, 'dataUrl');
         }
         for (const pkg of (ws.maintenancePackages || [])) {
             for (const ph of (pkg.photos || [])) await convertField(ph, 'dataUrl');

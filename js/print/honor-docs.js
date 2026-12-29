@@ -1,6 +1,201 @@
+// --- DOKUMEN PEMBAYARAN TAGIHAN LISTRIK (PLN) & LAMPIRAN STRUK RESMI (TERPISAH DARI HONOR) ---
+function buildListrikBuktiDocHtml(per, extraClass = '') {
+    const sc = appState.school || {};
+    const lCfg = appState.listrikConfig || {};
+    const ks = getKepalaSekolahForPrint();
+    const bend = getBendaharaForPrint();
+    const recs = (Array.isArray(per?.recipients) && per.recipients.length > 0 ? per.recipients : (appState.listrikRecipients || [])).filter(r => r.aktif !== false);
+    const totals = getActiveHonorTotals(recs);
+    const tglDok = per?.tanggal || per?.tanggalLunas || '';
+    const tglLunas = per?.tanggalLunas || per?.tanggal || '';
+    const idPel = (lCfg.idPelanggan || '').trim() || (recs[0]?.nuptk && recs[0].nuptk !== '-' ? recs[0].nuptk : '-');
+    const namaPel = (lCfg.namaPelanggan || sc.sekolah || '-').trim();
+    const tarifDaya = (lCfg.tarifDaya || 'S-2 / 2200 VA').trim();
+    const jenisLayanan = (lCfg.jenisLayanan || 'Pascabayar').trim();
+    const kanalBayar = (lCfg.kanalBayar || 'Bank BJB / Loket Resmi PLN').trim();
+    const terbilangStr = typeof terbilangId === 'function' ? `${terbilangId(totals.netto)} Rupiah` : fmtRp(totals.netto);
+
+    const rowsHtml = recs.map((r, idx) => {
+        const c = calcHonorRecipient(r);
+        return `
+        <tr>
+            <td class="text-center">${idx + 1}</td>
+            <td class="bold" style="padding:5px 6px;">${esc(r.nama || 'Tagihan Listrik PLN')}</td>
+            <td class="text-center font-mono" style="padding:5px 5px; overflow-wrap:anywhere;">${esc((r.nuptk && r.nuptk !== '-') ? r.nuptk : idPel)}</td>
+            <td class="text-center" style="padding:5px 5px;">${esc(r.jabatan || jenisLayanan)}</td>
+            <td class="text-center">${esc(r.volume || 1)} ${esc(r.satuan || 'Bulan')}</td>
+            <td class="text-right bold" style="padding:5px 6px;">${fmtRp(c.netto, false)}</td>
+        </tr>`;
+    }).join('');
+
+    return `
+    <div class="doc-page is-portrait ${extraClass}" style="font-size:9.8pt;">
+        ${buildKopHtml()}
+        <div class="doc-title" style="font-size:12.5pt; margin-bottom:2px;">BUKTI PEMBAYARAN TAGIHAN LISTRIK (PLN)</div>
+        <div class="doc-subtitle" style="margin-bottom:10px; font-weight:bold;">BELANJA LANGGANAN DAYA DAN JASA LISTRIK &bull; ${esc((per?.bulanTahun || '-').toUpperCase())}</div>
+
+        <table class="plain" style="margin-bottom:8px; font-size:9.4pt;">
+            <tr>
+                <td style="width:155px; padding:2px 0;">Nomor Bukti (BNU)</td><td style="width:12px;">:</td><td class="bold" style="width:36%;">${esc(per?.nomorBnu || '-')}</td>
+                <td style="width:125px; padding:2px 0;">Kode Program</td><td style="width:12px;">:</td><td>${esc(per?.program || '06.07.01.')}</td>
+            </tr>
+            <tr>
+                <td style="padding:2px 0;">Sumber Dana</td><td>:</td><td>${esc(sc.sumberDana || 'Bantuan Operasional Satuan Pendidikan (BOSP)')}</td>
+                <td style="padding:2px 0;">Kode Rekening</td><td>:</td><td class="bold font-mono">${esc(per?.kodeRekening || '5.1.02.02.01.0061')}</td>
+            </tr>
+            <tr>
+                <td style="padding:2px 0;">Tahun Anggaran</td><td>:</td><td>${esc(sc.tahun || '2026')}</td>
+                <td style="padding:2px 0;">Tanggal Bayar</td><td>:</td><td>${esc(fmtDateId(tglDok, false))}</td>
+            </tr>
+        </table>
+
+        <table class="tbl" style="margin-bottom:10px; font-size:9.2pt;">
+            <thead><tr style="background:#f1f5f9;"><th colspan="4" style="text-align:left; padding:5px 8px;">IDENTITAS PELANGGAN / METERAN LISTRIK SEKOLAH (PT. PLN PERSERO)</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td style="width:24%; background:#f8fafc;">ID Pelanggan / No. Meter</td>
+                    <td style="width:26%;" class="bold font-mono">${esc(idPel)}</td>
+                    <td style="width:22%; background:#f8fafc;">Tarif / Daya</td>
+                    <td style="width:28%;" class="bold">${esc(tarifDaya)}</td>
+                </tr>
+                <tr>
+                    <td style="background:#f8fafc;">Nama Pelanggan</td>
+                    <td class="bold">${esc(namaPel)}</td>
+                    <td style="background:#f8fafc;">Jenis Layanan</td>
+                    <td>${esc(jenisLayanan)}</td>
+                </tr>
+                <tr>
+                    <td style="background:#f8fafc;">Loket / Kanal Pembayaran</td>
+                    <td colspan="3">${esc(kanalBayar)}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="tbl" style="margin-bottom:8px; font-size:9.2pt;">
+            <thead>
+                <tr style="background:#f1f5f9;">
+                    <th style="width:6%;">No</th>
+                    <th style="width:32%;">Uraian Pembayaran Listrik</th>
+                    <th style="width:20%;">ID Pel / No. Token / Ref</th>
+                    <th style="width:16%;">Layanan / kWh</th>
+                    <th style="width:11%;">Volume</th>
+                    <th style="width:15%;">Jumlah (Rp)</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${rowsHtml || '<tr><td colspan="6" class="text-center italic">Belum ada rincian tagihan listrik aktif.</td></tr>'}
+                <tr style="background:#f8fafc;">
+                    <td colspan="5" class="text-right bold" style="padding:5px 8px;">JUMLAH TOTAL PEMBAYARAN LISTRIK (PLN)</td>
+                    <td class="text-right bold" style="padding:5px 6px;">${fmtRp(totals.netto, false)}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div style="border:1px solid #000; background:#f8fafc; padding:6px 10px; font-size:9.2pt; margin-bottom:14px;">
+            <strong>Terbilang :</strong> <em># ${esc(terbilangStr)} #</em>
+        </div>
+
+        <div style="font-size:9pt; margin-bottom:14px; line-height:1.4;">
+            Pembayaran langganan daya dan jasa listrik tersebut di atas telah dilakukan secara lunas untuk menunjang operasional kegiatan belajar mengajar di <strong>${esc(sc.sekolah || '-')}</strong>. Bukti struk/resi resmi pembayaran dari PT. PLN (Persero) / loket pembayaran terlampir sebagai bagian tak terpisahkan dari SPJ ini.
+        </div>
+
+        <div class="sig-grid-2" style="margin-top:16px; font-size:9.5pt; line-height:1.3;">
+            <div style="text-align:center;">
+                <div>Mengetahui / Menyetujui,</div>
+                <div>Kepala Sekolah,</div>
+                <div class="sig-space" style="height:58px;"></div>
+                <div class="bold underline">${esc(ks.nama)}</div>
+                <div class="bold">${esc(ks.nip)}</div>
+            </div>
+            <div style="text-align:center;">
+                <div>${esc(sc.kecamatan || '')}${sc.kecamatan ? ', ' : ''}${esc(fmtDateId(tglDok, true))}</div>
+                <div>Dibayar Lunas Tgl. ${esc(fmtDateId(tglLunas, true))}</div>
+                <div>Bendahara BOS,</div>
+                <div class="sig-space" style="height:44px;"></div>
+                <div class="bold underline">${esc(bend.nama)}</div>
+                <div class="bold">${esc(bend.nip)}</div>
+            </div>
+        </div>
+    </div>`;
+}
+
+function buildListrikStrukDocHtml(per, extraClass = '') {
+    const sc = appState.school || {};
+    const lCfg = appState.listrikConfig || {};
+    const ks = getKepalaSekolahForPrint();
+    const bend = getBendaharaForPrint();
+    const photos = Array.isArray(per?.strukPhotos) ? per.strukPhotos.filter(p => p && p.dataUrl) : [];
+    const layout = ['1', '2', '4'].includes(String(per?.strukLayout || '2')) ? String(per?.strukLayout || '2') : '2';
+    const totals = getActiveHonorTotals(per?.recipients || []);
+    const tglLunas = per?.tanggalLunas || per?.tanggal || '';
+    const idPel = (lCfg.idPelanggan || '').trim() || '-';
+
+    let gridHtml = '';
+    if (photos.length === 0) {
+        gridHtml = `<div style="border:1.5px dashed #64748b; padding:38px 18px; text-align:center; font-size:9pt; font-style:italic; color:#475569; background:#f8fafc; margin:12px 0;">Belum ada foto struk / resi pembayaran PLN yang diunggah pada periode ini.<br>Unggah foto struk atau tangkapan layar PLN Mobile / Bank BJB pada tab <strong>Data Pembayaran Listrik</strong>.</div>`;
+    } else {
+        const hPx = layout === '1' ? 420 : (layout === '2' ? 235 : 185);
+        const gridCols = layout === '4' ? 'grid-template-columns:1fr 1fr;' : 'grid-template-columns:1fr;';
+        const cards = photos.map((ph, idx) => `
+            <div style="border:1px solid #000; background:#fff; padding:6px; page-break-inside:avoid; break-inside:avoid;">
+                <div style="height:${hPx}px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fff;">
+                    <img src="${esc(ph.dataUrl)}" alt="Struk PLN ${idx + 1}" style="max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; display:block; margin:0 auto;">
+                </div>
+                <div style="border-top:1px solid #cbd5e1; margin-top:5px; padding-top:4px; font-size:8.4pt; text-align:center; font-weight:bold;">
+                    ${esc(ph.caption || `Bukti Struk Pembayaran Listrik PLN #${idx + 1} (${per?.bulanTahun || '-'})`)}
+                </div>
+            </div>`).join('');
+        gridHtml = `<div style="display:grid; ${gridCols} gap:10px; margin:10px 0;">${cards}</div>`;
+    }
+
+    return `
+    <div class="doc-page is-portrait ${extraClass}" style="font-size:9.5pt;">
+        ${buildKopHtml()}
+        <div class="doc-title" style="font-size:12pt; margin-bottom:2px;">LAMPIRAN BUKTI STRUK / RESI PEMBAYARAN LISTRIK (PLN)</div>
+        <div class="doc-subtitle" style="margin-bottom:8px; font-weight:bold;">${esc((per?.bulanTahun || '-').toUpperCase())} &bull; NO. BUKTI: ${esc(per?.nomorBnu || '-')}</div>
+
+        <table class="tbl" style="margin-bottom:8px; font-size:8.8pt;">
+            <tr>
+                <td style="width:22%; background:#f8fafc;">ID Pelanggan PLN</td>
+                <td style="width:28%;" class="bold font-mono">${esc(idPel)}</td>
+                <td style="width:22%; background:#f8fafc;">Jumlah Dibayar</td>
+                <td style="width:28%;" class="bold">${fmtRp(totals.netto)}</td>
+            </tr>
+            <tr>
+                <td style="background:#f8fafc;">Tarif / Daya</td>
+                <td>${esc(lCfg.tarifDaya || 'S-2 / 2200 VA')} (${esc(lCfg.jenisLayanan || 'Pascabayar')})</td>
+                <td style="background:#f8fafc;">Kode Rekening</td>
+                <td class="font-mono">${esc(per?.kodeRekening || '5.1.02.02.01.0061')}</td>
+            </tr>
+        </table>
+
+        ${gridHtml}
+
+        <div class="sig-grid-2" style="margin-top:12px; font-size:9.2pt; line-height:1.3;">
+            <div style="text-align:center;">
+                <div>Mengetahui,</div>
+                <div>Kepala Sekolah,</div>
+                <div class="sig-space" style="height:52px;"></div>
+                <div class="bold underline">${esc(ks.nama)}</div>
+                <div class="bold">${esc(ks.nip)}</div>
+            </div>
+            <div style="text-align:center;">
+                <div>${esc(sc.kecamatan || '')}${sc.kecamatan ? ', ' : ''}${esc(fmtDateId(tglLunas, false))}</div>
+                <div>Bendahara BOS,</div>
+                <div class="sig-space" style="height:52px;"></div>
+                <div class="bold underline">${esc(bend.nama)}</div>
+                <div class="bold">${esc(bend.nip)}</div>
+            </div>
+        </div>
+    </div>`;
+}
+
 // --- 3 DOKUMEN HONORARIUM / UPAH TUKANG (DUKUNG SLIDER TATA LETAK + LOGO OFFSET + DATA TERPISAH) ---
 function buildHonorDaftarDocHtml(per, extraClass = '', modeOverride = null) {
     const modeCfg = getPayModeConfig(modeOverride);
+    if (modeCfg.mode === 'listrik') {
+        return buildListrikBuktiDocHtml(per, extraClass);
+    }
     const sc = appState.school;
     const ks = getKepalaSekolahForPrint();
     const bend = getBendaharaForPrint();

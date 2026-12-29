@@ -342,10 +342,17 @@ function _buildSmartUndanganContent(m, c, meta, variantIdx = 0) {
     ];
     const agendaPoints = domainAgendas[v % domainAgendas.length];
 
+    const durasiClause = (typeof formatKonsumsiDateRange === 'function')
+        ? (() => {
+            const rg = formatKonsumsiDateRange(m);
+            return rg.totalDays > 1 ? ` selama ${rg.durasiWords} berturut-turut` : '';
+        })()
+        : '';
+
     const openers = [
-        `Sehubungan dengan akan dilaksanakannya kegiatan "${c.cleanAcara}" di ${c.sekolah}${c.progCode ? ` (Kode Program ${c.progCode})` : ''} dalam rangka ${c.monthCtx}, bersama ini kami mengundang Bapak/Ibu untuk hadir pada kegiatan tersebut yang insya Allah akan dilaksanakan pada waktu dan tempat sebagaimana tercantum di atas.`,
-        `Dalam rangka mendukung kelancaran pelaksanaan "${c.cleanAcara}" di lingkungan ${c.sekolah} pada periode ${c.monthCtx}, bersama ini kami mengharapkan kehadiran Bapak/Ibu pada pertemuan yang akan diselenggarakan pada jadwal di atas.`,
-        `Menindaklanjuti program kerja ${c.sekolah} Tahun Anggaran ${appState.school?.tahun || '2026'} terkait "${c.cleanAcara}", dengan ini kami mengundang Bapak/Ibu untuk berkenan hadir dan berpartisipasi aktif sesuai jadwal tersebut di atas.`
+        `Sehubungan dengan akan dilaksanakannya kegiatan "${c.cleanAcara}" di ${c.sekolah}${c.progCode ? ` (Kode Program ${c.progCode})` : ''}${durasiClause} dalam rangka ${c.monthCtx}, bersama ini kami mengundang Bapak/Ibu untuk hadir pada kegiatan tersebut yang insya Allah akan dilaksanakan pada waktu dan tempat sebagaimana tercantum di atas.`,
+        `Dalam rangka mendukung kelancaran pelaksanaan "${c.cleanAcara}" di lingkungan ${c.sekolah}${durasiClause} pada periode ${c.monthCtx}, bersama ini kami mengharapkan kehadiran Bapak/Ibu pada pertemuan yang akan diselenggarakan pada jadwal di atas.`,
+        `Menindaklanjuti program kerja ${c.sekolah} Tahun Anggaran ${appState.school?.tahun || '2026'} terkait "${c.cleanAcara}"${durasiClause}, dengan ini kami mengundang Bapak/Ibu untuk berkenan hadir dan berpartisipasi aktif sesuai jadwal tersebut di atas.`
     ];
 
     const closers = [
@@ -399,9 +406,12 @@ function _buildDefaultSptAssignees(m) {
 }
 
 function _computeMeetingSuratSignature(m) {
+    const meta = (typeof getSmartMeetingMeta === 'function' && m) ? getSmartMeetingMeta(m) : null;
+    const totalDays = Math.max(1, Number(meta?.volumePerOrang) || Number(m?.volumePerOrang) || 1);
     return [
         m?.nomorBnu || '',
         m?.tanggal || '',
+        String(totalDays),
         m?.waktu || '',
         m?.tempat || '',
         m?.agenda || '',
@@ -456,6 +466,10 @@ function buildSmartSuratDataForMeeting(m, variantIdx = 0, preserveActiveType = n
         ? '1. Peserta diharapkan membawa perangkat pembelajaran (Modul Ajar/RPP), buku penunjang, dan laptop.\n2. Jadwal dapat menyesuaikan dengan dinamika diskusi dan kondisi pelaksanaan di sekolah.'
         : '1. Peserta diharapkan membawa perangkat pembelajaran (RPP/Modul Ajar) dan laptop.\n2. Jadwal dapat menyesuaikan dengan situasi dan kondisi pelaksanaan di lapangan.';
 
+    const dateRange = typeof formatKonsumsiDateRange === 'function'
+        ? formatKonsumsiDateRange(m)
+        : { hariLabel: fmtHariId(m?.tanggal), tanggalLabel: fmtDateId(m?.tanggal, false), hariTanggalLabel: `${fmtHariId(m?.tanggal)}, ${fmtDateId(m?.tanggal, false)}` };
+
     return {
         activeType,
         recommendedType,
@@ -470,8 +484,8 @@ function buildSmartSuratDataForMeeting(m, variantIdx = 0, preserveActiveType = n
             perihal: undContent.perihal,
             kepada: undContent.kepada,
             kotaTujuan: sc.kecamatan || 'Tempat',
-            hari: fmtHariId(m?.tanggal),
-            tanggalAcara: fmtDateId(m?.tanggal, false),
+            hari: dateRange.hariLabel,
+            tanggalAcara: dateRange.tanggalLabel,
             tempat: tempatEfektif,
             waktu: waktuEfektif,
             isiPembuka: undContent.isiPembuka,
@@ -483,7 +497,7 @@ function buildSmartSuratDataForMeeting(m, variantIdx = 0, preserveActiveType = n
             nomorSurat: noKbl,
             namaKomunitas: `Komunitas Belajar (Kombel) ${sc.sekolah || 'Sekolah'}`,
             tema: temaKombel,
-            hariTanggal: `${fmtHariId(m?.tanggal)}, ${fmtDateId(m?.tanggal, false)}`,
+            hariTanggal: dateRange.hariTanggalLabel,
             tempat: tempatEfektif,
             peserta: `Seluruh Pendidik dan Tenaga Kependidikan ${sc.sekolah || 'Sekolah'} (${c.pesertaCount} Orang)`,
             ketuaId: ketua.id,
@@ -499,7 +513,7 @@ function buildSmartSuratDataForMeeting(m, variantIdx = 0, preserveActiveType = n
             pengantarKepada: 'Daftar nama pendidik dan tenaga kependidikan di bawah ini:',
             assignees: _buildDefaultSptAssignees(m),
             untukPembuka: `Mengikuti dan melaksanakan kegiatan ${c.cleanAcara} yang diselenggarakan pada:`,
-            hariTanggal: `${fmtHariId(m?.tanggal)}, ${fmtDateId(m?.tanggal, false)}`,
+            hariTanggal: dateRange.hariTanggalLabel,
             waktu: waktuEfektif,
             tempat: tempatEfektif,
             agenda: isKombel ? temaKombel : c.cleanAcara,

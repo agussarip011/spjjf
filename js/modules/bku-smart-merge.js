@@ -450,18 +450,21 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
         };
     });
 
-    // 4. Periode Honor Guru/Tendik, Upah Tukang, Pembina Ekskul (Jadwal & Foto), Pulsa/Kuota
-    ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods'].forEach(pk => {
+    // 4. Periode Honor Guru/Tendik, Upah Tukang, Pembina Ekskul (Jadwal & Foto), Pulsa/Kuota & Pembayaran Listrik (Struk PLN)
+    ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods', 'listrikPeriods'].forEach(pk => {
         (appState[pk] || []).forEach(per => {
             const mk = typeof getHonorPeriodMonthKey === 'function' ? getHonorPeriodMonthKey(per) : (per.bulanKey || '');
             if (!impSet.has(mk)) return;
-            snap.periodsByKey[`${pk}::${mk}`] = {
+            const bnuPart = pk === 'listrikPeriods' ? `::${String(per.nomorBnu || '').trim().toUpperCase()}` : '';
+            snap.periodsByKey[`${pk}::${mk}${bnuPart}`] = {
                 id: per.id,
                 uraian: per.uraian,
                 recipients: _deepClonePlain(per.recipients || []),
                 schedules: Array.isArray(per.schedules) ? _deepClonePlain(per.schedules) : null,
                 photoLayout: per.photoLayout || '2',
-                photos: Array.isArray(per.photos) && per.photos.length > 0 ? _deepClonePlain(per.photos) : []
+                photos: Array.isArray(per.photos) && per.photos.length > 0 ? _deepClonePlain(per.photos) : [],
+                strukLayout: per.strukLayout || '2',
+                strukPhotos: Array.isArray(per.strukPhotos) && per.strukPhotos.length > 0 ? _deepClonePlain(per.strukPhotos) : []
             };
         });
     });
@@ -730,12 +733,13 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
         stats.trRestored++;
     });
 
-    // 4. Pulihkan Jadwal, Foto Ekskul & Identitas Penerima Honor/Tukang/Ekskul/Kuota
-    ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods'].forEach(pk => {
+    // 4. Pulihkan Jadwal, Foto Ekskul, Struk Listrik PLN & Identitas Penerima Honor/Tukang/Ekskul/Kuota/Listrik
+    ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods', 'listrikPeriods'].forEach(pk => {
         (appState[pk] || []).forEach(per => {
             const mk = typeof getHonorPeriodMonthKey === 'function' ? getHonorPeriodMonthKey(per) : (per.bulanKey || '');
             if (!impSet.has(mk)) return;
-            const saved = snap.periodsByKey[`${pk}::${mk}`];
+            const bnuPart = pk === 'listrikPeriods' ? `::${String(per.nomorBnu || '').trim().toUpperCase()}` : '';
+            const saved = snap.periodsByKey[`${pk}::${mk}${bnuPart}`] || snap.periodsByKey[`${pk}::${mk}`];
             if (!saved) return;
 
             per.id = saved.id || per.id;
@@ -747,6 +751,11 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
             if (Array.isArray(saved.photos) && saved.photos.length > 0) {
                 per.photos = _deepClonePlain(saved.photos);
                 stats.photosRestored += saved.photos.length;
+            }
+            if (saved.strukLayout) per.strukLayout = saved.strukLayout;
+            if (Array.isArray(saved.strukPhotos) && saved.strukPhotos.length > 0) {
+                per.strukPhotos = _deepClonePlain(saved.strukPhotos);
+                stats.photosRestored += saved.strukPhotos.length;
             }
             // Wariskan NUPTK/No HP, jabatan kustom, PPh, atau nama pembina ekskul yang sudah diganti dari placeholder generik
             const oldRecs = Array.isArray(saved.recipients) ? saved.recipients : [];
@@ -806,6 +815,7 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
     if (typeof syncActiveTukangPeriodRecipientsToState === 'function') syncActiveTukangPeriodRecipientsToState();
     if (typeof syncActiveEkskulPeriodRecipientsToState === 'function') syncActiveEkskulPeriodRecipientsToState();
     if (typeof syncActiveKuotaPeriodRecipientsToState === 'function') syncActiveKuotaPeriodRecipientsToState();
+    if (typeof syncActiveListrikPeriodRecipientsToState === 'function') syncActiveListrikPeriodRecipientsToState();
 
     return stats;
 }

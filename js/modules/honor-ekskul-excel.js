@@ -537,15 +537,21 @@ function resetHonorLayout(key) {
 function renderHonorActivePrintSheets() {
     const cfg = getPayModeConfig();
     const per = getActivePeriodByMode(cfg.mode);
-    const modeLabel = cfg.mode === 'tukang' ? 'upah tukang' : (cfg.mode === 'ekskul' ? 'honor pembina ekskul' : (cfg.mode === 'kuota' ? 'pulsa / kuota internet' : 'honorarium'));
+    const modeLabel = cfg.mode === 'listrik' ? 'pembayaran listrik (PLN)' : (cfg.mode === 'tukang' ? 'upah tukang' : (cfg.mode === 'ekskul' ? 'honor pembina ekskul' : (cfg.mode === 'kuota' ? 'pulsa / kuota internet' : 'honorarium')));
     const elD = document.getElementById('render-honor-daftar-single');
     const elJ = document.getElementById('render-honor-jadwal-single');
     const elF = document.getElementById('render-honor-foto-single');
+    const elStruk = document.getElementById('render-honor-struk-listrik-single');
     if (elD) elD.innerHTML = per ? buildHonorDaftarDocHtml(per, 'paper-sheet', cfg.mode) : `<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada periode ${modeLabel} pada bulan ini.</div>`;
     if (typeof renderHonorSkSheet === 'function') renderHonorSkSheet();
     if (typeof renderEkskulSkSheet === 'function') renderEkskulSkSheet();
     if (elJ) elJ.innerHTML = (cfg.mode === 'ekskul' && per) ? buildEkskulJadwalDocHtml(per, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Pilih mode <strong>Honor Pembina Ekskul</strong> &amp; periode aktif untuk melihat Jadwal Kehadiran.</div>';
     if (elF) elF.innerHTML = (cfg.mode === 'ekskul' && per) ? buildEkskulFotoDocHtml(per, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Pilih mode <strong>Honor Pembina Ekskul</strong> &amp; periode aktif untuk melihat Dokumentasi Foto Kegiatan.</div>';
+    if (elStruk && typeof buildListrikStrukDocHtml === 'function') {
+        elStruk.innerHTML = (cfg.mode === 'listrik' && per)
+            ? buildListrikStrukDocHtml(per, 'paper-sheet')
+            : '<div class="p-6 text-center bg-white rounded-xl text-xs">Pilih menu <strong>Pembayaran Listrik (PLN)</strong> &amp; periode aktif untuk melihat Lampiran Struk PLN.</div>';
+    }
     if (typeof renderEkskulCertSheet === 'function') renderEkskulCertSheet();
 }
 
@@ -556,7 +562,7 @@ function printCurrentHonorSheet() {
         return;
     }
     const per = getActivePeriodByMode(cfg.mode);
-    const labelBase = cfg.mode === 'tukang' ? 'Upah Tukang' : (cfg.mode === 'ekskul' ? 'Honor Ekskul' : (cfg.mode === 'kuota' ? 'Pulsa & Kuota' : 'Honorarium'));
+    const labelBase = cfg.mode === 'listrik' ? 'Pembayaran Listrik PLN' : (cfg.mode === 'tukang' ? 'Upah Tukang' : (cfg.mode === 'ekskul' ? 'Honor Ekskul' : (cfg.mode === 'kuota' ? 'Pulsa & Kuota' : 'Honorarium')));
     if (!per) { toast(`Belum ada periode ${labelBase.toLowerCase()}.`, 'error'); return; }
     if (appState.activeHonorSheet === 'master') switchHonorSheet('daftar');
     const sheet = appState.activeHonorSheet;
@@ -564,6 +570,8 @@ function printCurrentHonorSheet() {
     else if (sheet === 'jadwal' && cfg.mode === 'ekskul') executePrintDirect(buildEkskulJadwalDocHtml(per, ''), 'landscape', `Jadwal Kehadiran Ekskul - ${per.bulanTahun}`);
     else if (sheet === 'foto' && cfg.mode === 'ekskul') executePrintDirect(buildEkskulFotoDocHtml(per, ''), 'portrait', `Foto Kegiatan Ekskul - ${per.bulanTahun}`);
     else if (sheet === 'sertifikat' && cfg.mode === 'ekskul' && typeof buildEkskulCertDocHtml === 'function') executePrintDirect(buildEkskulCertDocHtml(per, ''), 'portrait', `Sertifikat Pembina Ekskul - ${per.bulanTahun}`);
+    else if (sheet === 'struk_listrik' && cfg.mode === 'listrik' && typeof buildListrikStrukDocHtml === 'function') executePrintDirect(buildListrikStrukDocHtml(per, ''), 'portrait', `Lampiran Struk PLN (${per.nomorBnu || ''}) - ${per.bulanTahun}`);
+    else if (cfg.mode === 'listrik') executePrintDirect(buildHonorDaftarDocHtml(per, '', 'listrik'), 'portrait', `Bukti Pembayaran Listrik PLN (${per.nomorBnu || ''}) - ${per.bulanTahun}`);
     else executePrintDirect(buildHonorDaftarDocHtml(per, '', cfg.mode), 'landscape', `Daftar ${labelBase} - ${per.bulanTahun}`);
 }
 
@@ -575,6 +583,19 @@ function openHonorBatchModal() {
     if (pSel) pSel.value = appState.paperSize || 'F4';
     document.getElementById('hbatch-guru-opts')?.classList.toggle('hidden', cfg.mode !== 'guru');
     document.getElementById('hbatch-ekskul-opts')?.classList.toggle('hidden', cfg.mode !== 'ekskul');
+    document.getElementById('hbatch-listrik-opts')?.classList.toggle('hidden', cfg.mode !== 'listrik');
+    const titleEl = document.getElementById('honor-batch-modal-title');
+    if (titleEl) {
+        titleEl.textContent = cfg.mode === 'listrik'
+            ? 'Pratinjau & Cetak Banyak Pembayaran Listrik (PLN)'
+            : (cfg.mode === 'kuota' ? 'Pratinjau & Cetak Banyak Pulsa & Kuota Internet' : 'Pratinjau & Cetak Banyak Honor, Jasa & Daya');
+    }
+    const daftarLbl = document.getElementById('hbatch-inc-daftar-label');
+    if (daftarLbl) {
+        daftarLbl.textContent = cfg.mode === 'listrik'
+            ? 'Bukti Pembayaran Listrik PLN (Portrait)'
+            : 'Daftar / Bukti Penerimaan (Landscape)';
+    }
 
     const filtered = getFilteredPeriodsByMode(cfg.mode);
     const opts = filtered.map((p, idx) => `<option value="${idx}">#${idx + 1} (${esc(p.nomorBnu || '-')}) - ${esc(p.bulanTahun || '-')}</option>`).join('');
@@ -592,7 +613,7 @@ function refreshHonorBatchPreview() {
     if (fromIdx > toIdx) [fromIdx, toIdx] = [toIdx, fromIdx];
 
     const cfg = getPayModeConfig();
-    const labelBase = cfg.mode === 'tukang' ? 'Daftar Upah Tukang' : (cfg.mode === 'ekskul' ? 'Daftar Honor Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Bukti Penerimaan Pulsa & Kuota' : 'Daftar Honorarium'));
+    const labelBase = cfg.mode === 'listrik' ? 'Bukti Pembayaran Listrik PLN' : (cfg.mode === 'tukang' ? 'Daftar Upah Tukang' : (cfg.mode === 'ekskul' ? 'Daftar Honor Pembina Ekskul' : (cfg.mode === 'kuota' ? 'Bukti Penerimaan Pulsa & Kuota' : 'Daftar Honorarium')));
     const filtered = getFilteredPeriodsByMode(cfg.mode);
     const incDaftar = Boolean(document.getElementById('hbatch-inc-daftar')?.checked);
     const incSkHonor = cfg.mode === 'guru' && Boolean(document.getElementById('hbatch-inc-sk-honor')?.checked);
@@ -600,6 +621,7 @@ function refreshHonorBatchPreview() {
     const incJadwal = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-jadwal')?.checked);
     const incFoto = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-foto')?.checked);
     const incCert = cfg.mode === 'ekskul' && Boolean(document.getElementById('hbatch-inc-sertifikat')?.checked);
+    const incStrukListrik = cfg.mode === 'listrik' && Boolean(document.getElementById('hbatch-inc-struk-listrik')?.checked);
     const paperLabel = (PAPER_DIMENSIONS[appState.paperSize] || PAPER_DIMENSIONS.F4).label;
     const pages = [];
 
@@ -620,7 +642,23 @@ function refreshHonorBatchPreview() {
         const per = filtered[i];
         if (!per) continue;
         if (incDaftar) {
-            pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-amber-400 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — ${labelBase} (${paperLabel} Landscape)`, html: buildHonorDaftarDocHtml(per, 'paper-sheet print-page-break mx-auto', cfg.mode) });
+            const isListrikMode = cfg.mode === 'listrik';
+            pages.push({
+                orientation: isListrikMode ? 'portrait' : 'landscape',
+                maxW: isListrikMode ? 'max-w-[210mm]' : 'max-w-[297mm]',
+                badgeCls: 'bg-amber-400 text-slate-950',
+                label: `Periode #${i + 1} (${per.nomorBnu}) — ${labelBase} (${paperLabel} ${isListrikMode ? 'Portrait' : 'Landscape'})`,
+                html: buildHonorDaftarDocHtml(per, 'paper-sheet print-page-break mx-auto', cfg.mode)
+            });
+        }
+        if (incStrukListrik && typeof buildListrikStrukDocHtml === 'function') {
+            pages.push({
+                orientation: 'portrait',
+                maxW: 'max-w-[210mm]',
+                badgeCls: 'bg-amber-300 text-slate-950',
+                label: `Periode #${i + 1} (${per.nomorBnu}) — Lampiran Struk / Resi PLN (${paperLabel} Portrait)`,
+                html: buildListrikStrukDocHtml(per, 'paper-sheet print-page-break mx-auto')
+            });
         }
         if (incSk && typeof buildEkskulSkDocHtml === 'function') {
             pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-blue-400 text-slate-950', label: `Periode #${i + 1} (${per.nomorBnu}) — SK / Surat Tugas Pembina (${paperLabel} Portrait)`, html: buildEkskulSkDocHtml(per, 'paper-sheet print-page-break mx-auto', false) });
@@ -656,7 +694,7 @@ function executeHonorBatchPrint(filterOrientation = 'all') {
     const list = filterOrientation === 'all' ? currentHonorBatchPages : currentHonorBatchPages.filter(p => p.orientation === filterOrientation);
     if (!list.length) { toast('Tidak ada halaman sesuai filter untuk dicetak.', 'error'); return; }
     const mode = filterOrientation === 'landscape' ? 'landscape' : (filterOrientation === 'portrait' ? 'portrait' : 'mixed');
-    const labelBase = appState.activeHonorMode === 'tukang' ? 'Upah Tukang' : (appState.activeHonorMode === 'ekskul' ? 'Honor Ekskul' : (appState.activeHonorMode === 'kuota' ? 'Pulsa & Kuota' : 'Honorarium'));
+    const labelBase = appState.activeHonorMode === 'listrik' ? 'Pembayaran Listrik PLN' : (appState.activeHonorMode === 'tukang' ? 'Upah Tukang' : (appState.activeHonorMode === 'ekskul' ? 'Honor Ekskul' : (appState.activeHonorMode === 'kuota' ? 'Pulsa & Kuota' : 'Honorarium')));
     executePrintDirect(list.map(p => p.html).join(''), mode, `Cetak Banyak ${labelBase} (${list.length} Hal)`);
 }
 
@@ -667,7 +705,8 @@ async function exportHonorToExcel() {
         const isTukang = cfg.mode === 'tukang';
         const isEkskul = cfg.mode === 'ekskul';
         const isKuota = cfg.mode === 'kuota';
-        const modeLabel = isTukang ? 'Upah Tukang' : (isEkskul ? 'Honor Ekskul' : (isKuota ? 'Pulsa & Kuota Internet' : 'Honorarium'));
+        const isListrik = cfg.mode === 'listrik';
+        const modeLabel = isListrik ? 'Pembayaran Listrik (PLN)' : (isTukang ? 'Upah Tukang' : (isEkskul ? 'Honor Ekskul' : (isKuota ? 'Pulsa & Kuota Internet' : 'Honorarium')));
         toast(`Menyusun file Excel ${modeLabel} (.xlsx)...`, 'info');
         const wb = new ExcelJS.Workbook();
         const activePer = getActivePeriodByMode(cfg.mode);
@@ -685,7 +724,7 @@ async function exportHonorToExcel() {
         const paperCode = getExcelPaperCode();
         const thinBorder = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
         const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-        const accentFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isTukang ? 'FFEA580C' : (isEkskul ? 'FF4F46E5' : (isKuota ? 'FF0891B2' : 'FF107C41')) } };
+        const accentFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isListrik ? 'FFD97706' : (isTukang ? 'FFEA580C' : (isEkskul ? 'FF4F46E5' : (isKuota ? 'FF0891B2' : 'FF107C41'))) } };
 
         const wsM = wb.addWorksheet('MASTER', { pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
         wsM.columns = [{ width: 6 }, { width: 26 }, { width: 20 }, { width: 20 }, { width: 10 }, { width: 10 }, { width: 16 }, { width: 12 }, { width: 16 }, { width: 14 }, { width: 16 }];
@@ -707,13 +746,56 @@ async function exportHonorToExcel() {
             });
         });
 
-        const daftarSheetName = isTukang ? 'DAFTAR_UPAH' : (isEkskul ? 'DAFTAR_EKSKUL' : (isKuota ? 'BUKTI_KUOTA' : 'DAFTAR_HONOR'));
-        const wsH = wb.addWorksheet(daftarSheetName, { views: [{ showGridLines: false }], pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
+        const daftarSheetName = isListrik ? 'BUKTI_LISTRIK' : (isTukang ? 'DAFTAR_UPAH' : (isEkskul ? 'DAFTAR_EKSKUL' : (isKuota ? 'BUKTI_KUOTA' : 'DAFTAR_HONOR')));
+        const wsH = wb.addWorksheet(daftarSheetName, { views: [{ showGridLines: false }], pageSetup: { paperSize: paperCode, orientation: isListrik ? 'portrait' : 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
         const sigFont = { name: 'Times New Roman', size: 9.5 };
         const sigBold = { name: 'Times New Roman', size: 9.5, bold: true };
         const sigUnd = { name: 'Times New Roman', size: 9.5, bold: true, underline: true };
 
-        if (isKuota) {
+        if (isListrik) {
+            const lCfg = appState.listrikConfig || {};
+            wsH.columns = [{ width: 6 }, { width: 32 }, { width: 22 }, { width: 20 }, { width: 10 }, { width: 18 }];
+            wsH.mergeCells('A1:F1'); wsH.getCell('A1').value = 'BUKTI PEMBAYARAN TAGIHAN LISTRIK (PLN)'; wsH.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsH.getCell('A1').alignment = { horizontal: 'center' };
+            wsH.mergeCells('A2:F2'); wsH.getCell('A2').value = `${appState.school.sekolah} - BULAN ${(activePer?.bulanTahun || '').toUpperCase()}`; wsH.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A2').alignment = { horizontal: 'center' };
+            wsH.mergeCells('A3:F3');
+            wsH.getCell('A3').value = `No. BNU: ${activePer?.nomorBnu || '-'} | ID Pel PLN: ${lCfg.idPelanggan || '-'} | Tarif/Daya: ${lCfg.tarifDaya || '-'} | Kanal: ${lCfg.kanalBayar || '-'}`;
+            wsH.getCell('A3').font = { name: 'Times New Roman', size: 9.5 };
+            wsH.getCell('A3').alignment = { horizontal: 'center' };
+            ['No', 'Uraian Pembayaran Listrik', 'ID Pel / No. Token', 'Layanan / kWh', 'Vol', 'Jumlah (Rp)'].forEach((h, i) => {
+                const c = wsH.getCell(5, i + 1); c.value = h; c.font = { name: 'Times New Roman', size: 9.5, bold: true }; c.fill = headerFill; c.border = thinBorder; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            });
+            wsH.getRow(5).height = 24;
+            activeRecs.forEach((r, idx) => {
+                const rowNum = 6 + idx, c = calcHonorRecipient(r);
+                wsH.getRow(rowNum).height = 22;
+                [idx + 1, r.nama, r.nuptk || lCfg.idPelanggan || '-', r.jabatan || lCfg.jenisLayanan || 'Pascabayar', `${r.volume} ${r.satuan || 'Bulan'}`, c.netto].forEach((v, i) => {
+                    const cell = wsH.getCell(rowNum, i + 1); cell.value = v; cell.font = { name: 'Times New Roman', size: 9.5 }; cell.border = thinBorder;
+                    if (i === 5) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
+                    else if ([0, 2, 3, 4].includes(i)) cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                    else cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+                });
+            });
+            const totRow = 6 + activeRecs.length;
+            wsH.mergeCells(totRow, 1, totRow, 5);
+            wsH.getCell(totRow, 1).value = 'JUMLAH PEMBAYARAN LISTRIK (PLN)'; wsH.getCell(totRow, 1).alignment = { horizontal: 'center' };
+            wsH.getCell(totRow, 6).value = totals.netto; wsH.getCell(totRow, 6).numFmt = '#,##0'; wsH.getCell(totRow, 6).alignment = { horizontal: 'right' };
+            for (let col = 1; col <= 6; col++) { const cell = wsH.getCell(totRow, col); cell.font = { name: 'Times New Roman', size: 9.5, bold: true }; cell.border = thinBorder; }
+            const terbRow = totRow + 1;
+            wsH.mergeCells(terbRow, 1, terbRow, 6);
+            wsH.getCell(terbRow, 1).value = `Terbilang: ${terbilangRp(totals.netto)}`;
+            wsH.getCell(terbRow, 1).font = { name: 'Times New Roman', size: 9.5, italic: true, bold: true };
+            const sigRow = terbRow + 2;
+            wsH.mergeCells(sigRow + 1, 1, sigRow + 1, 3); wsH.getCell(sigRow + 1, 1).value = 'Mengetahui/Menyetujui'; wsH.getCell(sigRow + 1, 1).font = sigFont; wsH.getCell(sigRow + 1, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 2, 1, sigRow + 2, 3); wsH.getCell(sigRow + 2, 1).value = 'Kepala Sekolah,'; wsH.getCell(sigRow + 2, 1).font = sigFont; wsH.getCell(sigRow + 2, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow, 4, sigRow, 6); wsH.getCell(sigRow, 4).value = `${appState.school.kecamatan || '-'}, ${fmtDateId(tglDok)}`; wsH.getCell(sigRow, 4).font = sigFont; wsH.getCell(sigRow, 4).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 1, 4, sigRow + 1, 6); wsH.getCell(sigRow + 1, 4).value = `Dibayar Lunas Tgl. ${fmtDateId(tglLunas)}`; wsH.getCell(sigRow + 1, 4).font = sigFont; wsH.getCell(sigRow + 1, 4).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 2, 4, sigRow + 2, 6); wsH.getCell(sigRow + 2, 4).value = 'Bendahara BOS,'; wsH.getCell(sigRow + 2, 4).font = sigFont; wsH.getCell(sigRow + 2, 4).alignment = { horizontal: 'center' };
+            wsH.getRow(sigRow + 3).height = 20; wsH.getRow(sigRow + 4).height = 20;
+            wsH.mergeCells(sigRow + 5, 1, sigRow + 5, 3); wsH.getCell(sigRow + 5, 1).value = ks.nama; wsH.getCell(sigRow + 5, 1).font = sigUnd; wsH.getCell(sigRow + 5, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 5, 4, sigRow + 5, 6); wsH.getCell(sigRow + 5, 4).value = bend.nama; wsH.getCell(sigRow + 5, 4).font = sigUnd; wsH.getCell(sigRow + 5, 4).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 6, 1, sigRow + 6, 3); wsH.getCell(sigRow + 6, 1).value = ks.nip; wsH.getCell(sigRow + 6, 1).font = sigBold; wsH.getCell(sigRow + 6, 1).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigRow + 6, 4, sigRow + 6, 6); wsH.getCell(sigRow + 6, 4).value = bend.nip; wsH.getCell(sigRow + 6, 4).font = sigBold; wsH.getCell(sigRow + 6, 4).alignment = { horizontal: 'center' };
+        } else if (isKuota) {
             wsH.columns = [{ width: 6 }, { width: 30 }, { width: 24 }, { width: 24 }, { width: 15 }, { width: 15 }];
             wsH.mergeCells('A1:F1'); wsH.getCell('A1').value = cfg.docTitleDaftar; wsH.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsH.getCell('A1').alignment = { horizontal: 'center' };
             wsH.mergeCells('A2:F2'); wsH.getCell('A2').value = `${appState.school.sekolah} - BULAN ${(activePer?.bulanTahun || '').toUpperCase()}`; wsH.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A2').alignment = { horizontal: 'center' };

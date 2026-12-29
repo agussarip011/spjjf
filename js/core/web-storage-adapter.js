@@ -220,6 +220,10 @@ async function _transformWebMediaRefs(ws, fn) {
     }
     for (const per of (ws.ekskulPeriods || [])) {
         for (const ph of (per.photos || [])) await visit(ph, 'dataUrl');
+        for (const ph of (per.certificates || [])) await visit(ph, 'dataUrl');
+    }
+    for (const per of (ws.listrikPeriods || [])) {
+        for (const ph of (per.strukPhotos || [])) await visit(ph, 'dataUrl');
     }
     for (const pkg of (ws.maintenancePackages || [])) {
         for (const ph of (pkg.photos || [])) await visit(ph, 'dataUrl');

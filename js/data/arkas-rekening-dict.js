@@ -313,7 +313,7 @@ function getDefaultCustomArkasRules() {
 function getJenisForKategori(cat, rekening = '') {
     const rek = String(rekening || '').replace(/\s+/g, '');
     if (cat === 'ekskul') return 'Honor Pembina Ekskul';
-    if (cat === 'honor' || cat === 'kuota') return 'Belanja Jasa';
+    if (cat === 'honor' || cat === 'kuota' || cat === 'listrik') return 'Belanja Jasa';
     if (cat === 'tukang') return rek.startsWith('5.1.02.03.') ? 'Belanja Pemeliharaan' : 'Belanja Jasa';
     if (cat === 'transpor') return 'Perjalanan Dinas';
     if (cat === 'konsumsi') return 'Belanja Barang';
@@ -347,6 +347,8 @@ function isLockedCategoryRekening(rekening, kategori = '') {
     if (rek === '5.1.02.02.01.0016') return true;
     if (kat === 'ekskul' && (!rek || rek === '5.1.02.02.01.0029')) return true;
     if (rek === '5.1.02.02.01.0029' && kat === 'ekskul') return true;
+    if (kat === 'listrik' && (!rek || rek === '5.1.02.02.01.0061')) return true;
+    if (rek === '5.1.02.02.01.0061') return true;
     if (kat === 'transpor' && (!rek || rek.startsWith('5.1.02.04.'))) return true;
     if (rek.startsWith('5.1.02.04.')) return true;
     return false;
@@ -380,6 +382,15 @@ function getLockedCategoryMeta(rekening, kategori = '') {
             badgeCls: 'bg-indigo-50 text-indigo-800 border-indigo-200',
             icon: 'fa-medal',
             tooltip: `Kategori pasti dari kode rekening ${rek || '5.1.02.02.01.0029'} (Honor Pembina Ekstrakurikuler)`
+        };
+    }
+    if (kat === 'listrik' || rek === '5.1.02.02.01.0061') {
+        return {
+            key: 'listrik',
+            label: 'Listrik (PLN)',
+            badgeCls: 'bg-amber-50 text-amber-800 border-amber-300',
+            icon: 'fa-bolt',
+            tooltip: `Kategori pasti dari kode rekening ${rek || '5.1.02.02.01.0061'} (Pembayaran Tagihan Listrik PLN)`
         };
     }
     return {
@@ -605,6 +616,9 @@ function smartClassifyArkas2027(rekening, uraian, program = '') {
     }
     if (/^5\.1\.02\.02\.01\.0029$/.test(rek) || /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(u) || ((hasPembinaKw || (hasEkskulKw && (!isGoodsOrAssetRek || hasHonorCue))) && !/\bpendaftaran\b/i.test(u))) {
         return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul', customLabel: 'Pembayaran Honorarium Pembina Ekstrakurikuler', confidence: 'high', source: 'exact' };
+    }
+    if (/^5\.1\.02\.02\.01\.0061$/.test(rek) || (!isGoodsOrAssetRek && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(u))) {
+        return { kategori: 'listrik', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
     }
     if (/\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa)|kuota\s*internet|pulsa\s*internet)\b/i.test(u)) {
         return { kategori: 'kuota', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };

@@ -179,6 +179,7 @@ function getDefaultState() {
         activeTukangPeriodIndex: 0,
         activeEkskulPeriodIndex: 0,
         activeKuotaPeriodIndex: 0,
+        activeListrikPeriodIndex: 0,
         activeHonorSheet: 'master',
         activeTransporIndex: 0,
         activeTransporSheet: 'master',
@@ -372,6 +373,15 @@ function getDefaultState() {
             }
         ],
         kuotaRecipients: JSON.parse(JSON.stringify(defaultKuotaRecs)),
+        listrikConfig: {
+            idPelanggan: '',
+            namaPelanggan: 'SD NEGERI CIPTAGUMATI',
+            tarifDaya: 'S-2 / 2200 VA',
+            jenisLayanan: 'Pascabayar',
+            kanalBayar: 'Bank BJB / Loket Resmi PLN'
+        },
+        listrikPeriods: [],
+        listrikRecipients: [],
         transporItems: [
             {
                 id: 'tr-1',
@@ -452,6 +462,7 @@ function sanitizeState(parsed) {
     const baseTukangRecs = Array.isArray(parsed?.tukangRecipients) ? parsed.tukangRecipients : def.tukangRecipients;
     const baseEkskulRecs = Array.isArray(parsed?.ekskulRecipients) ? parsed.ekskulRecipients : def.ekskulRecipients;
     const baseKuotaRecs = Array.isArray(parsed?.kuotaRecipients) ? parsed.kuotaRecipients : def.kuotaRecipients;
+    const baseListrikRecs = Array.isArray(parsed?.listrikRecipients) ? parsed.listrikRecipients : def.listrikRecipients;
 
     let rawDrafts = Array.isArray(parsed?.drafts) ? parsed.drafts : def.drafts;
     const isOldSampleOnly = rawDrafts.length > 0 && rawDrafts.length <= 75 && rawDrafts.every(d => /^(dr-agt-|dr-sep-|sd-)/.test(String(d?.id || '')));
@@ -462,9 +473,12 @@ function sanitizeState(parsed) {
     }
     const isEkskulAhliRow = (rek, ur) => /^5\.1\.02\.02\.01\.0029$/.test(String(rek || '').replace(/\s+/g, '')) ||
         /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(String(ur || ''));
+    const isListrikTagihanRow = (rek, ur) => /^5\.1\.02\.02\.01\.0061$/.test(String(rek || '').replace(/\s+/g, '')) ||
+        (/\b(tagihan\s+listrik|token\s+listrik|listrik\s+kwh|rekening\s+listrik)\b/i.test(String(ur || '')) && !/\b(kabel|lampu|stop\s*kontak|saklar|fitting|mcb)\b/i.test(String(ur || '')));
     const drafts = rawDrafts.map(d => {
         const forceEkskul = isEkskulAhliRow(d?.rekening, d?.uraian);
-        const normKat = forceEkskul ? 'ekskul' : (d?.kategori || 'spj');
+        const forceListrik = !forceEkskul && isListrikTagihanRow(d?.rekening, d?.uraian);
+        const normKat = forceEkskul ? 'ekskul' : (forceListrik ? 'listrik' : (d?.kategori || 'spj'));
         const normJalur = (d?.jalurPengadaan === 'non_siplah' || d?.jalurPengadaan === 'siplah')
             ? d.jalurPengadaan
             : (normKat === 'non_siplah' ? 'non_siplah' : undefined);
@@ -659,6 +673,20 @@ function sanitizeState(parsed) {
         recipients: Array.isArray(p?.recipients) && p.recipients.length > 0
             ? JSON.parse(JSON.stringify(p.recipients))
             : JSON.parse(JSON.stringify(baseKuotaRecs))
+    }));
+    const listrikConfig = {
+        ...def.listrikConfig,
+        namaPelanggan: parsed?.school?.sekolah || def.school.sekolah || 'SD NEGERI CIPTAGUMATI',
+        ...(parsed?.listrikConfig && typeof parsed.listrikConfig === 'object' ? parsed.listrikConfig : {})
+    };
+    const listrikPeriodsRaw = (Array.isArray(parsed?.listrikPeriods) ? parsed.listrikPeriods : []).map(p => ({
+        ...p,
+        tanggal: p?.tanggal || p?.tanggalLunas || '',
+        tanggalLunas: p?.tanggalLunas || p?.tanggal || '',
+        bulanKey: p?.bulanKey || getMonthKeyFromLabel(p?.bulanTahun) || getMonthKeyFromIso(p?.tanggal || p?.tanggalLunas),
+        recipients: Array.isArray(p?.recipients) ? JSON.parse(JSON.stringify(p.recipients)) : [],
+        strukLayout: ['1', '2', '4'].includes(String(p?.strukLayout || '2')) ? String(p?.strukLayout || '2') : '2',
+        strukPhotos: Array.isArray(p?.strukPhotos) ? p.strukPhotos : []
     }));
     const transporItemsRaw = (Array.isArray(parsed?.transporItems) ? parsed.transporItems : def.transporItems).map(tr => {
         const base = {
@@ -920,9 +948,65 @@ function sanitizeState(parsed) {
     if (activeEkskulIdx >= ekskulPeriods.length) activeEkskulIdx = Math.max(0, ekskulPeriods.length - 1);
     const activeEkskulPer = ekskulPeriods[activeEkskulIdx];
 
+    // Sinkronisasi otomatis listrikPeriods dari draf kategori listrik (5.1.02.02.01.0061) jika belum terisi
+    const listrikPeriods = listrikPeriodsRaw.slice();
+    const listrikDrafts = drafts.filter(d => d.kategori === 'listrik');
+    if (listrikDrafts.length > 0) {
+        const lGroups = new Map();
+        listrikDrafts.forEach(d => {
+            const mk = getDraftMonthKey(d);
+            const bnu = String(d.noBukti || '').trim().toUpperCase();
+            const gKey = `${mk}||${bnu}`;
+            if (!lGroups.has(gKey)) lGroups.set(gKey, { mk, bnu, items: [] });
+            lGroups.get(gKey).items.push(d);
+        });
+        lGroups.forEach((grp) => {
+            const exists = listrikPeriods.some(p =>
+                (p.bulanKey || getMonthKeyFromIso(p.tanggal || p.tanggalLunas)) === grp.mk &&
+                String(p.nomorBnu || '').trim().toUpperCase() === grp.bnu
+            );
+            if (!exists) {
+                const first = grp.items[0];
+                const blnLabel = formatMonthKeyLabel(grp.mk);
+                const recs = grp.items.map((it, idx) => ({
+                    id: `lst-rec-${grp.mk}-${idx + 1}`,
+                    aktif: true,
+                    nama: grp.items.length > 1
+                        ? `Tagihan Listrik PLN (Rincian ${idx + 1} — ${blnLabel})`
+                        : `Tagihan Listrik PLN Bulan ${blnLabel}`,
+                    nuptk: listrikConfig.idPelanggan || '-',
+                    jabatan: listrikConfig.jenisLayanan || 'Pascabayar',
+                    volume: 1,
+                    satuan: 'Bulan',
+                    tarif: Math.round(Number(it.jumlah) || 0),
+                    pphPersen: 0
+                }));
+                listrikPeriods.push({
+                    id: `lper-auto-${grp.mk}-${grp.bnu.toLowerCase()}`,
+                    bulanKey: grp.mk,
+                    nomorBnu: first.noBukti || grp.bnu,
+                    program: first.program || '06.07.01.',
+                    kodeRekening: first.rekening || '5.1.02.02.01.0061',
+                    bulanTahun: blnLabel,
+                    tanggal: first.tanggal || `${grp.mk}-01`,
+                    tanggalLunas: first.tanggal || `${grp.mk}-01`,
+                    uraian: `Pembayaran Tagihan Listrik PLN Bulan ${blnLabel}`,
+                    recipients: recs,
+                    strukLayout: '2',
+                    strukPhotos: []
+                });
+            }
+        });
+        listrikPeriods.sort((a, b) => String(a.bulanKey || '').localeCompare(String(b.bulanKey || '')) || String(a.nomorBnu || '').localeCompare(String(b.nomorBnu || '')));
+    }
+
     let activeKuotaIdx = typeof parsed?.activeKuotaPeriodIndex === 'number' ? Math.max(0, parsed.activeKuotaPeriodIndex) : 0;
     if (activeKuotaIdx >= kuotaPeriods.length) activeKuotaIdx = Math.max(0, kuotaPeriods.length - 1);
     const activeKuotaPer = kuotaPeriods[activeKuotaIdx];
+
+    let activeListrikIdx = typeof parsed?.activeListrikPeriodIndex === 'number' ? Math.max(0, parsed.activeListrikPeriodIndex) : 0;
+    if (activeListrikIdx >= listrikPeriods.length) activeListrikIdx = Math.max(0, listrikPeriods.length - 1);
+    const activeListrikPer = listrikPeriods[activeListrikIdx];
 
     let activeTransporIdx = typeof parsed?.activeTransporIndex === 'number' ? Math.max(0, parsed.activeTransporIndex) : 0;
     if (activeTransporIdx >= transporItems.length) activeTransporIdx = Math.max(0, transporItems.length - 1);
@@ -1032,12 +1116,13 @@ function sanitizeState(parsed) {
         })(),
         activeMeetingIndex: typeof parsed?.activeMeetingIndex === 'number' ? Math.max(0, Math.min(parsed.activeMeetingIndex, Math.max(0, meetingsClean.length - 1))) : 0,
         activeKonsumsiSheet: ['master', 'surat', 'hadir', 'konsumsi', 'resume', 'foto'].includes(parsed?.activeKonsumsiSheet) ? parsed.activeKonsumsiSheet : 'master',
-        activeHonorMode: ['guru', 'tukang', 'ekskul', 'kuota'].includes(parsed?.activeHonorMode) ? parsed.activeHonorMode : 'guru',
+        activeHonorMode: ['guru', 'tukang', 'ekskul', 'kuota', 'listrik'].includes(parsed?.activeHonorMode) ? parsed.activeHonorMode : 'guru',
         activeHonorPeriodIndex: activePerIdx,
         activeTukangPeriodIndex: activeTukangIdx,
         activeEkskulPeriodIndex: activeEkskulIdx,
         activeKuotaPeriodIndex: activeKuotaIdx,
-        activeHonorSheet: ['master', 'daftar', 'sk_honor', 'sk', 'jadwal', 'foto', 'sertifikat'].includes(parsed?.activeHonorSheet) ? parsed.activeHonorSheet : (parsed?.activeHonorSheet === 'kwitansi' ? 'daftar' : 'master'),
+        activeListrikPeriodIndex: activeListrikIdx,
+        activeHonorSheet: ['master', 'daftar', 'sk_honor', 'sk', 'jadwal', 'foto', 'sertifikat', 'struk_listrik'].includes(parsed?.activeHonorSheet) ? parsed.activeHonorSheet : (parsed?.activeHonorSheet === 'kwitansi' ? 'daftar' : 'master'),
         activeTransporIndex: activeTransporIdx,
         activeTransporSheet: ['master', 'bukti', 'spt', 'sppd', 'visum'].includes(parsed?.activeTransporSheet) ? parsed.activeTransporSheet : (parsed?.activeTransporSheet === 'kwitansi' ? 'bukti' : 'master'),
         transporConfig: { ...def.transporConfig, ...(parsed?.transporConfig || {}) },
@@ -1077,6 +1162,9 @@ function sanitizeState(parsed) {
         ekskulRecipients: activeEkskulPer && Array.isArray(activeEkskulPer.recipients) ? JSON.parse(JSON.stringify(activeEkskulPer.recipients)) : baseEkskulRecs,
         kuotaPeriods,
         kuotaRecipients: activeKuotaPer && Array.isArray(activeKuotaPer.recipients) ? JSON.parse(JSON.stringify(activeKuotaPer.recipients)) : baseKuotaRecs,
+        listrikConfig,
+        listrikPeriods,
+        listrikRecipients: activeListrikPer && Array.isArray(activeListrikPer.recipients) ? JSON.parse(JSON.stringify(activeListrikPer.recipients)) : baseListrikRecs,
         transporItems,
         maintenancePackages: maintPkgs,
         activeMaintPkgIndex: activeMaintIdx,
@@ -1253,6 +1341,9 @@ function computeStateRichness(obj) {
     (Array.isArray(obj.ekskulPeriods) ? obj.ekskulPeriods : []).forEach(p => {
         if (Array.isArray(p?.photos)) photoCount += p.photos.length;
         if (Array.isArray(p?.certificates)) photoCount += p.certificates.length;
+    });
+    (Array.isArray(obj.listrikPeriods) ? obj.listrikPeriods : []).forEach(p => {
+        if (Array.isArray(p?.strukPhotos)) photoCount += p.strukPhotos.length;
     });
     (Array.isArray(obj.maintenancePackages) ? obj.maintenancePackages : []).forEach(pkg => {
         if (Array.isArray(pkg?.photos)) photoCount += pkg.photos.length;

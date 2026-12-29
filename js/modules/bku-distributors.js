@@ -548,6 +548,128 @@ function autoSendDraftsToKuota(silent = false, targetMonths = null) {
     }, silent, targetMonths);
 }
 
+function autoSendDraftsToListrik(silent = false, targetMonths = null) {
+    const sourceDrafts = Array.isArray(targetMonths)
+        ? appState.drafts.filter(d => targetMonths.includes(getDraftMonthKey(d)))
+        : getFilteredDrafts();
+    const listrikDrafts = sourceDrafts.filter(d => d.kategori === 'listrik');
+    if (listrikDrafts.length === 0) {
+        if (!silent) toast('Tidak ada baris Pembayaran Listrik (5.1.02.02.01.0061) di draf bulan aktif.', 'error');
+        return 0;
+    }
+
+    if (!Array.isArray(appState.listrikPeriods)) appState.listrikPeriods = [];
+    if (!Array.isArray(appState.listrikRecipients)) appState.listrikRecipients = [];
+    const lCfg = appState.listrikConfig || {};
+
+    // Kelompokkan per (bulanKey, noBukti) agar setiap BNU listrik menjadi 1 periode utuh (termasuk rapel 2 baris se-BNU seperti BNU102)
+    const groups = new Map();
+    const validKeys = new Set();
+    const scopeMonths = new Set(sourceDrafts.map(d => getDraftMonthKey(d)));
+    listrikDrafts.forEach(d => {
+        const mk = getDraftMonthKey(d);
+        const bnu = String(d.noBukti || d.id || 'BNU-PLN').trim().toUpperCase();
+        const key = `${mk}||${bnu}`;
+        validKeys.add(key);
+        if (!groups.has(key)) groups.set(key, { mk, bnu, rows: [] });
+        groups.get(key).rows.push(d);
+    });
+
+    const seenKeys = new Set();
+    appState.listrikPeriods = appState.listrikPeriods.filter(p => {
+        const mk = getHonorPeriodMonthKey(p);
+        const bnu = String(p.nomorBnu || '').trim().toUpperCase();
+        const key = `${mk}||${bnu}`;
+        if (scopeMonths.has(mk) && !validKeys.has(key)) return false;
+        if (seenKeys.has(key)) return false;
+        seenKeys.add(key);
+        return true;
+    });
+
+    let addedPeriods = 0;
+    const touchedMonths = new Set();
+    groups.forEach((g, key) => {
+        const { mk, bnu, rows } = g;
+        touchedMonths.add(mk);
+        const first = rows[0];
+        const blnTahun = formatMonthKeyLabel(mk);
+        const existingPer = appState.listrikPeriods.find(p =>
+            getHonorPeriodMonthKey(p) === mk && String(p.nomorBnu || '').trim().toUpperCase() === bnu
+        );
+        const oldRecs = existingPer?.recipients || [];
+        const newRecs = rows.map((r, rIdx) => {
+            const prev = oldRecs[rIdx];
+            const cleanedUraian = String(r.uraian || '').replace(/^Beban\s+Tagihan\s+Listrik\s*-?\s*/i, '').trim();
+            const labelRow = rows.length > 1
+                ? `Tagihan Listrik PLN ${blnTahun} (${cleanedUraian || 'Rincian #' + (rIdx + 1)})`
+                : `Tagihan Listrik PLN Bulan ${blnTahun}`;
+            return {
+                id: prev?.id || `lst-bku-${mk}-${bnu}-${rIdx + 1}`,
+                aktif: true,
+                nama: (prev?.nama && !/^Tagihan\s+Listrik\s+PLN/i.test(prev.nama)) ? prev.nama : labelRow,
+                nuptk: (prev?.nuptk && prev.nuptk !== '-') ? prev.nuptk : (lCfg.idPelanggan || '-'),
+                jabatan: prev?.jabatan || (lCfg.jenisLayanan || 'Pascabayar'),
+                volume: 1,
+                satuan: prev?.satuan || 'Bulan',
+                tarif: Math.round(Number(r.jumlah) || 0),
+                pphPersen: 0
+            };
+        });
+
+        if (existingPer) {
+            existingPer.program = first.program || existingPer.program || '06.07.01.';
+            existingPer.kodeRekening = first.rekening || existingPer.kodeRekening || '5.1.02.02.01.0061';
+            existingPer.bulanTahun = blnTahun;
+            existingPer.bulanKey = mk;
+            existingPer.tanggal = first.tanggal || existingPer.tanggal || existingPer.tanggalLunas;
+            existingPer.tanggalLunas = first.tanggal || existingPer.tanggalLunas || existingPer.tanggal;
+            if (!existingPer.uraian) existingPer.uraian = `Pembayaran Tagihan Listrik (PLN) Bulan ${blnTahun}`;
+            existingPer.recipients = newRecs;
+            if (!Array.isArray(existingPer.strukPhotos)) existingPer.strukPhotos = [];
+            if (!existingPer.strukLayout) existingPer.strukLayout = '2';
+        } else {
+            appState.listrikPeriods.push({
+                id: `lper-bku-${mk}-${bnu}-${Date.now()}-${addedPeriods}`,
+                bulanKey: mk,
+                nomorBnu: bnu,
+                program: first.program || '06.07.01.',
+                kodeRekening: first.rekening || '5.1.02.02.01.0061',
+                bulanTahun: blnTahun,
+                tanggal: first.tanggal,
+                tanggalLunas: first.tanggal,
+                uraian: `Pembayaran Tagihan Listrik (PLN) Bulan ${blnTahun}`,
+                strukLayout: '2',
+                strukPhotos: [],
+                recipients: newRecs
+            });
+            addedPeriods++;
+        }
+    });
+
+    appState.listrikPeriods.sort((a, b) => {
+        const ma = getHonorPeriodMonthKey(a);
+        const mb = getHonorPeriodMonthKey(b);
+        if (ma !== mb) return ma.localeCompare(mb);
+        return String(a.nomorBnu || '').localeCompare(String(b.nomorBnu || ''));
+    });
+
+    const targetKey = appState.activeMonth && appState.activeMonth !== 'all' ? appState.activeMonth : Array.from(touchedMonths).sort().pop();
+    const tIdx = appState.listrikPeriods.findIndex(p => getHonorPeriodMonthKey(p) === targetKey);
+    if (tIdx >= 0) appState.activeListrikPeriodIndex = tIdx;
+    if (typeof syncActiveListrikPeriodRecipientsToState === 'function') syncActiveListrikPeriodRecipientsToState();
+
+    if (!silent) {
+        appState.activeHonorMode = 'listrik';
+        saveState();
+        renderAllMonthBars();
+        if (typeof openHonorSubmenu === 'function') openHonorSubmenu('listrik');
+        else switchMainModule('honor');
+        const lbls = Array.from(touchedMonths).sort().map(formatMonthKeyLabel).join(', ');
+        toast(`Data Pembayaran Listrik (PLN) bulan ${lbls} berhasil disinkronkan (${addedPeriods} periode baru)!`, 'success');
+    }
+    return addedPeriods;
+}
+
 // ==================== REGISTRY DISTRIBUTOR BKU & KIRIM SEMUA (1-KLIK) ====================
 const BKU_DISTRIBUTORS = [
     {
@@ -669,6 +791,28 @@ const BKU_DISTRIBUTORS = [
             appState.activeHonorMode = 'kuota';
             if (typeof applyHonorModeUI === 'function') applyHonorModeUI();
             switchMainModule('honor');
+        }
+    },
+    {
+        key: 'listrik',
+        label: 'Listrik (PLN)',
+        filterLabel: 'Pembayaran Listrik (PLN)',
+        shortLabel: 'Listrik (PLN)',
+        shortBtnLabel: 'Kirim ke Pembayaran Listrik',
+        icon: 'fa-bolt',
+        badgeCls: 'bg-amber-100 text-amber-900',
+        selectCls: 'bg-amber-100 text-amber-900 border-amber-300',
+        btnCls: 'bg-amber-600 hover:bg-amber-700 text-white',
+        unit: 'periode',
+        preSync: () => { if (typeof syncStateListrikRecipientsToActivePeriod === 'function') syncStateListrikRecipientsToActivePeriod(); },
+        handler: (s, m) => autoSendDraftsToListrik(s, m),
+        openModule: () => {
+            if (typeof openHonorSubmenu === 'function') openHonorSubmenu('listrik');
+            else {
+                appState.activeHonorMode = 'listrik';
+                if (typeof applyHonorModeUI === 'function') applyHonorModeUI();
+                switchMainModule('honor');
+            }
         }
     },
     {

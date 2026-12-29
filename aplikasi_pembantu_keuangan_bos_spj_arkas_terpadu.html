@@ -127,11 +127,41 @@
                         <span class="flex-1 truncate">Konsumsi &amp; Rapat</span>
                         <span id="sb-badge-konsumsi" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
                     </button>
-                    <button type="button" id="main-nav-honor" onclick="switchMainModule('honor')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
-                        <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-money-check-dollar"></i></span>
-                        <span class="flex-1 truncate">Honor, Tukang &amp; Ekskul</span>
-                        <span id="sb-badge-honor" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
-                    </button>
+                    <div id="nav-group-honor" class="sidebar-dropdown-group space-y-1">
+                        <button type="button" id="main-nav-honor" onclick="toggleHonorSidebarMenu(event)" aria-expanded="false" aria-controls="sidebar-honor-submenu" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
+                            <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-money-check-dollar"></i></span>
+                            <span class="flex-1 truncate">Honor, Jasa &amp; Daya</span>
+                            <span id="sb-badge-honor" class="px-1.5 py-0.5 rounded bg-white/14 text-[10px] font-semibold tabular-nums">0</span>
+                            <i id="icon-honor-submenu-caret" class="fa-solid fa-chevron-down text-[10px] text-white/75 transition-transform duration-200"></i>
+                        </button>
+                        <div id="sidebar-honor-submenu" class="sidebar-submenu-pocket hidden space-y-1">
+                            <button type="button" id="honor-subnav-guru" onclick="openHonorSubmenu('guru')" class="sidebar-subnav-item active w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-chalkboard-user"></i></span>
+                                <span class="flex-1 truncate">Honor Guru &amp; Tendik</span>
+                                <span id="sb-badge-honor-guru" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold tabular-nums">0</span>
+                            </button>
+                            <button type="button" id="honor-subnav-tukang" onclick="openHonorSubmenu('tukang')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-hammer"></i></span>
+                                <span class="flex-1 truncate">Upah Tukang / Pekerja</span>
+                                <span id="sb-badge-honor-tukang" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold tabular-nums">0</span>
+                            </button>
+                            <button type="button" id="honor-subnav-ekskul" onclick="openHonorSubmenu('ekskul')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-medal"></i></span>
+                                <span class="flex-1 truncate">Honor Pembina Ekskul</span>
+                                <span id="sb-badge-honor-ekskul" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold tabular-nums">0</span>
+                            </button>
+                            <button type="button" id="honor-subnav-kuota" onclick="openHonorSubmenu('kuota')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-wifi"></i></span>
+                                <span class="flex-1 truncate">Pulsa &amp; Kuota Internet</span>
+                                <span id="sb-badge-honor-kuota" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold tabular-nums">0</span>
+                            </button>
+                            <button type="button" id="honor-subnav-listrik" onclick="openHonorSubmenu('listrik')" class="sidebar-subnav-item w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer">
+                                <span class="w-4 text-center text-[11px] shrink-0"><i class="fa-solid fa-bolt"></i></span>
+                                <span class="flex-1 truncate">Pembayaran Listrik (PLN)</span>
+                                <span id="sb-badge-honor-listrik" class="px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold tabular-nums">0</span>
+                            </button>
+                        </div>
+                    </div>
                     <button type="button" id="main-nav-transpor" onclick="switchMainModule('transpor')" class="sidebar-nav-item w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center gap-2.5 text-left cursor-pointer">
                         <span class="w-5 text-center text-xs shrink-0"><i class="fa-solid fa-route"></i></span>
                         <span class="flex-1 truncate">Transpor &amp; SPPD</span>

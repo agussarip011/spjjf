@@ -46,6 +46,10 @@ function getAvailableMonths() {
         const mk = getHonorPeriodMonthKey(p);
         if (mk) set.add(mk);
     });
+    (appState.listrikPeriods || []).forEach(p => {
+        const mk = getHonorPeriodMonthKey(p);
+        if (mk) set.add(mk);
+    });
     (appState.transporItems || []).forEach(tr => set.add(getTransporMonthKey(tr)));
     return Array.from(set).filter(Boolean).sort();
 }
@@ -122,6 +126,17 @@ function getFilteredKuotaPeriods() {
     return list;
 }
 
+function getFilteredListrikPeriods() {
+    const mk = appState.activeMonth || 'all';
+    const list = mk === 'all' ? (appState.listrikPeriods || []) : (appState.listrikPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk);
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('listrik') : null;
+    if (focus && typeof periodHasBnuToken === 'function') {
+        const matched = list.filter(p => periodHasBnuToken(p.nomorBnu, focus.noBukti));
+        if (matched.length > 0) return matched;
+    }
+    return list;
+}
+
 function getFilteredTransporItems() {
     const mk = appState.activeMonth || 'all';
     const list = mk === 'all' ? (appState.transporItems || []) : (appState.transporItems || []).filter(tr => getTransporMonthKey(tr) === mk);
@@ -186,6 +201,20 @@ function syncActiveKuotaPeriodRecipientsToState() {
     const per = getActiveKuotaPeriod();
     if (per && Array.isArray(per.recipients)) {
         appState.kuotaRecipients = JSON.parse(JSON.stringify(per.recipients));
+    }
+}
+
+function syncStateListrikRecipientsToActivePeriod() {
+    const per = (appState.listrikPeriods || [])[appState.activeListrikPeriodIndex];
+    if (per) {
+        per.recipients = JSON.parse(JSON.stringify(appState.listrikRecipients || []));
+    }
+}
+
+function syncActiveListrikPeriodRecipientsToState() {
+    const per = typeof getActiveListrikPeriod === 'function' ? getActiveListrikPeriod() : null;
+    if (per && Array.isArray(per.recipients)) {
+        appState.listrikRecipients = JSON.parse(JSON.stringify(per.recipients));
     }
 }
 
@@ -264,8 +293,8 @@ function renderAllMonthBars() {
     renderMonthBarInto('spj-tx-month-bar', mk => mk === 'all' ? appState.transactions.length : appState.transactions.filter(t => getTxMonthKey(t) === mk).length);
     renderMonthBarInto('konsumsi-month-bar', mk => mk === 'all' ? appState.meetings.length : appState.meetings.filter(m => getMeetingMonthKey(m) === mk).length);
     renderMonthBarInto('honor-month-bar', mk => {
-        if (mk === 'all') return (appState.honorPeriods || []).length + (appState.tukangPeriods || []).length + (appState.ekskulPeriods || []).length + (appState.kuotaPeriods || []).length;
-        return (appState.honorPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length + (appState.tukangPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length + (appState.ekskulPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length + (appState.kuotaPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length;
+        if (mk === 'all') return (appState.honorPeriods || []).length + (appState.tukangPeriods || []).length + (appState.ekskulPeriods || []).length + (appState.kuotaPeriods || []).length + (appState.listrikPeriods || []).length;
+        return (appState.honorPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length + (appState.tukangPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length + (appState.ekskulPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length + (appState.kuotaPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length + (appState.listrikPeriods || []).filter(p => getHonorPeriodMonthKey(p) === mk).length;
     });
     renderMonthBarInto('transpor-month-bar', mk => mk === 'all' ? (appState.transporItems || []).length : (appState.transporItems || []).filter(tr => getTransporMonthKey(tr) === mk).length);
 
@@ -282,6 +311,7 @@ function setActiveMonth(monthKey, silent = false) {
     syncStateTukangRecipientsToActivePeriod();
     syncStateEkskulRecipientsToActivePeriod();
     syncStateKuotaRecipientsToActivePeriod();
+    syncStateListrikRecipientsToActivePeriod();
     appState.activeMonth = monthKey || 'all';
 
     if (appState.activeMonth !== 'all') {
@@ -297,6 +327,8 @@ function setActiveMonth(monthKey, silent = false) {
         if (eIdx >= 0) appState.activeEkskulPeriodIndex = eIdx;
         const kIdx = (appState.kuotaPeriods || []).findIndex(p => getHonorPeriodMonthKey(p) === appState.activeMonth);
         if (kIdx >= 0) appState.activeKuotaPeriodIndex = kIdx;
+        const lIdx = (appState.listrikPeriods || []).findIndex(p => getHonorPeriodMonthKey(p) === appState.activeMonth);
+        if (lIdx >= 0) appState.activeListrikPeriodIndex = lIdx;
         const trIdx = (appState.transporItems || []).findIndex(tr => getTransporMonthKey(tr) === appState.activeMonth);
         if (trIdx >= 0) appState.activeTransporIndex = trIdx;
     }
@@ -304,6 +336,7 @@ function setActiveMonth(monthKey, silent = false) {
     syncActiveTukangPeriodRecipientsToState();
     syncActiveEkskulPeriodRecipientsToState();
     syncActiveKuotaPeriodRecipientsToState();
+    syncActiveListrikPeriodRecipientsToState();
     saveState();
 
     renderAllMonthBars();
@@ -324,6 +357,9 @@ function setActiveMonth(monthKey, silent = false) {
     renderEkskulPhotosList();
     renderKuotaPeriodsTable();
     renderKuotaRecipientsTable();
+    if (typeof renderListrikPeriodsTable === 'function') renderListrikPeriodsTable();
+    if (typeof renderListrikRecipientsTable === 'function') renderListrikRecipientsTable();
+    if (typeof renderListrikStrukPhotosList === 'function') renderListrikStrukPhotosList();
     renderHonorActivePrintSheets();
     renderTransporTable();
     renderActiveTransporToMaster();
@@ -348,6 +384,7 @@ function deleteMonthData(monthKey, ev) {
     appState.tukangPeriods = (appState.tukangPeriods || []).filter(p => getHonorPeriodMonthKey(p) !== monthKey);
     appState.ekskulPeriods = (appState.ekskulPeriods || []).filter(p => getHonorPeriodMonthKey(p) !== monthKey);
     appState.kuotaPeriods = (appState.kuotaPeriods || []).filter(p => getHonorPeriodMonthKey(p) !== monthKey);
+    appState.listrikPeriods = (appState.listrikPeriods || []).filter(p => getHonorPeriodMonthKey(p) !== monthKey);
     appState.transporItems = (appState.transporItems || []).filter(tr => getTransporMonthKey(tr) !== monthKey);
 
     const remMonths = getAvailableMonths();
@@ -360,11 +397,13 @@ function deleteMonthData(monthKey, ev) {
     appState.activeTukangPeriodIndex = 0;
     appState.activeEkskulPeriodIndex = 0;
     appState.activeKuotaPeriodIndex = 0;
+    appState.activeListrikPeriodIndex = 0;
     appState.activeTransporIndex = 0;
     syncActivePeriodRecipientsToState();
     syncActiveTukangPeriodRecipientsToState();
     syncActiveEkskulPeriodRecipientsToState();
     syncActiveKuotaPeriodRecipientsToState();
+    syncActiveListrikPeriodRecipientsToState();
     saveState();
     initAllViews();
     toast(`Data bulan ${label} berhasil dihapus. Bulan lain tetap aman.`, 'info');
@@ -609,6 +648,7 @@ function refreshDashboardStats() {
     const tukangPer = appState.tukangPeriods || [];
     const ekskulPer = appState.ekskulPeriods || [];
     const kuotaPer = appState.kuotaPeriods || [];
+    const listrikPer = appState.listrikPeriods || [];
     const transporList = appState.transporItems || [];
     const drafts = appState.drafts || [];
     const employees = appState.employees || [];
@@ -622,11 +662,13 @@ function refreshDashboardStats() {
     const tTot = getActiveHonorTotals(appState.tukangRecipients);
     const eTot = getActiveHonorTotals(appState.ekskulRecipients);
     const kTot = getActiveHonorTotals(appState.kuotaRecipients);
+    const lTot = getActiveHonorTotals(appState.listrikRecipients);
     const honorAllTotal = honorPer.length > 0 ? sumPeriodsNetto(honorPer) : hTot.netto;
     const tukangAllTotal = tukangPer.length > 0 ? sumPeriodsNetto(tukangPer) : tTot.netto;
     const ekskulAllTotal = ekskulPer.length > 0 ? sumPeriodsNetto(ekskulPer) : eTot.netto;
     const kuotaAllTotal = kuotaPer.length > 0 ? sumPeriodsNetto(kuotaPer) : kTot.netto;
-    const honorCombined = honorAllTotal + tukangAllTotal + ekskulAllTotal + kuotaAllTotal;
+    const listrikAllTotal = listrikPer.length > 0 ? sumPeriodsNetto(listrikPer) : lTot.netto;
+    const honorCombined = honorAllTotal + tukangAllTotal + ekskulAllTotal + kuotaAllTotal + listrikAllTotal;
     const transporTotal = transporList.reduce((s, tr) => s + calcTransporTotals(tr).total, 0);
     const draftsTotal = drafts.reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
 
@@ -643,7 +685,12 @@ function refreshDashboardStats() {
 
     setTxt('sb-badge-spj', String(txs.length));
     setTxt('sb-badge-konsumsi', String(meetings.length));
-    setTxt('sb-badge-honor', String(honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length));
+    setTxt('sb-badge-honor', String(honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + listrikPer.length));
+    setTxt('sb-badge-honor-guru', String(honorPer.length));
+    setTxt('sb-badge-honor-tukang', String(tukangPer.length));
+    setTxt('sb-badge-honor-ekskul', String(ekskulPer.length));
+    setTxt('sb-badge-honor-kuota', String(kuotaPer.length));
+    setTxt('sb-badge-honor-listrik', String(listrikPer.length));
     setTxt('sb-badge-transpor', String(transporList.length));
     setTxt('sb-badge-pemeliharaan', String((Array.isArray(appState.maintenancePackages) ? appState.maintenancePackages : []).length));
     setTxt('sb-badge-pendukung', String(pajakItems.length));
@@ -660,7 +707,7 @@ function refreshDashboardStats() {
     setTxt('hero-kons-val', fmtRp(konsTotal));
     setTxt('hero-kons-sub', `${meetings.length} Baris • ${notulenCount} Notulen`);
     setTxt('hero-honor-val', fmtRp(honorCombined));
-    setTxt('hero-honor-sub', `${honorPer.length} Honor • ${tukangPer.length} Tukang • ${ekskulPer.length} Ekskul • ${kuotaPer.length} Kuota`);
+    setTxt('hero-honor-sub', `${honorPer.length} Honor • ${tukangPer.length} Tukang • ${ekskulPer.length} Ekskul • ${kuotaPer.length} Kuota • ${listrikPer.length} Listrik`);
     setTxt('hero-transpor-val', fmtRp(transporTotal));
     setTxt('hero-transpor-sub', `${transporList.length} Perjalanan dinas`);
 
@@ -682,12 +729,12 @@ function refreshDashboardStats() {
     setTxt('kpi-kons-foot', `Total: ${fmtRp(konsTotal)}`);
 
     const honorPct = shareOf(honorCombined);
-    setTxt('stat-honor-periods', `${honorPer.length} Honor / ${tukangPer.length} Tukang / ${ekskulPer.length} Ekskul / ${kuotaPer.length} Kuota`);
-    setTxt('stat-honor-netto', `Guru ${fmtRp(honorAllTotal)} • Upah ${fmtRp(tukangAllTotal)} • Ekskul ${fmtRp(ekskulAllTotal)} • Kuota ${fmtRp(kuotaAllTotal)}`);
+    setTxt('stat-honor-periods', `${honorPer.length} Honor / ${tukangPer.length} Tukang / ${ekskulPer.length} Ekskul / ${kuotaPer.length} Kuota / ${listrikPer.length} Listrik`);
+    setTxt('stat-honor-netto', `Guru ${fmtRp(honorAllTotal)} • Upah ${fmtRp(tukangAllTotal)} • Ekskul ${fmtRp(ekskulAllTotal)} • Kuota ${fmtRp(kuotaAllTotal)} • Listrik ${fmtRp(listrikAllTotal)}`);
     setTxt('kpi-honor-badge', `${honorPct}% Porsi`);
     setTxt('kpi-honor-pct', `${honorPct}%`);
     setBar('kpi-honor-bar', honorPct);
-    setTxt('kpi-honor-foot', `Periode aktif: ${fmtRp(hTot.netto + tTot.netto + eTot.netto + kTot.netto)}`);
+    setTxt('kpi-honor-foot', `Periode aktif: ${fmtRp(hTot.netto + tTot.netto + eTot.netto + kTot.netto + lTot.netto)}`);
 
     const hadirCount = employees.filter(e => e.hadir).length;
     const hadirPct = employees.length > 0 ? Math.round((hadirCount / employees.length) * 100) : 0;
@@ -704,7 +751,7 @@ function refreshDashboardStats() {
 
     const catTotals = [
         { label: 'Belanja Barang/Jasa (SPJ)', short: 'SPJ', total: spjTotal, count: txs.length, mod: 'spj' },
-        { label: 'Honor, Tukang, Ekskul & Kuota', short: 'HR', total: honorCombined, count: honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length, mod: 'honor' },
+        { label: 'Honor, Jasa & Daya (Listrik/Kuota)', short: 'HR', total: honorCombined, count: honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + listrikPer.length, mod: 'honor' },
         { label: 'Konsumsi & Rapat Sekolah', short: 'KNS', total: konsTotal, count: meetings.length, mod: 'konsumsi' },
         { label: 'Transpor & Perjalanan Dinas', short: 'SPD', total: transporTotal, count: transporList.length, mod: 'transpor' }
     ];
@@ -715,7 +762,7 @@ function refreshDashboardStats() {
     setTxt('dash-sum-total-bku', fmtRp(sumBase));
     setTxt('dash-sum-months', `${mCount} Bulan`);
     setTxt('dash-sum-avg', fmtRp(mCount > 0 ? Math.round(sumBase / mCount) : 0));
-    setTxt('dash-sum-docs', `${txs.length + meetings.length + honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + transporList.length} Paket`);
+    setTxt('dash-sum-docs', `${txs.length + meetings.length + honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + listrikPer.length + transporList.length} Paket`);
 
     renderDashboardLiveActivity(txs, meetings, transporList);
     renderDashboardTopRanking(catTotals, grandTotal);
