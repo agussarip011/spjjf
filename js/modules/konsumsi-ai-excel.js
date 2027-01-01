@@ -40,32 +40,91 @@ function resetKonsumsiLayout(key) {
     toast('Tata letak lembar konsumsi dikembalikan ke awal.', 'info');
 }
 
+function getKonsumsiPairForMeeting(m) {
+    if (!m) return { primary: null, makan: null, snack: null, isPaired: false };
+    if (typeof buildUnifiedKonsumsiGroups === 'function') {
+        const groups = buildUnifiedKonsumsiGroups();
+        const hit = groups.find(g => g.members.some(x => x.id === m.id));
+        if (hit) return hit;
+    }
+    const paired = (typeof findPairedConsumptionMeetings === 'function' ? findPairedConsumptionMeetings(m)[0] : null) || null;
+    const isSn = (typeof getConsumptionType === 'function' ? getConsumptionType(m.agenda, m) : 'makan') === 'snack';
+    if (paired) {
+        const makan = isSn ? paired : m;
+        const snack = isSn ? m : paired;
+        return { primary: makan, makan, snack, isPaired: true };
+    }
+    return { primary: m, makan: isSn ? null : m, snack: isSn ? m : null, isPaired: false };
+}
+
+function buildActiveKonsumsiPenerimaPairHtml(m, extraClass = '', includeScreenDivider = false) {
+    if (!m) return '';
+    const grp = getKonsumsiPairForMeeting(m);
+    if (grp.makan && grp.snack) {
+        const makanMeta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta(grp.makan) : null;
+        const snackMeta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta(grp.snack) : null;
+        const hdr1 = includeScreenDivider
+            ? `<div class="no-print max-w-[297mm] mx-auto mb-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs font-bold flex items-center justify-between gap-2">
+                 <span><i class="fa-solid fa-utensils text-emerald-600 mr-1.5"></i>Lembar 1 — Daftar Bukti Penerima Konsumsi MAKAN (${esc(grp.makan.nomorBnu || '-')})</span>
+                 <span>${makanMeta ? `${makanMeta.totalPorsi} Porsi &times; ${fmtRp(makanMeta.hargaSatuan)} = ${fmtRp(makanMeta.nominal)}` : ''}</span>
+               </div>`
+            : '';
+        const hdr2 = includeScreenDivider
+            ? `<div class="no-print max-w-[297mm] mx-auto mt-5 mb-2 px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-950 text-xs font-bold flex items-center justify-between gap-2">
+                 <span><i class="fa-solid fa-cookie-bite text-sky-600 mr-1.5"></i>Lembar 2 — Daftar Bukti Penerima Konsumsi SNACK (${esc(grp.snack.nomorBnu || '-')})</span>
+                 <span>${snackMeta ? `${snackMeta.totalPorsi} Porsi &times; ${fmtRp(snackMeta.hargaSatuan)} = ${fmtRp(snackMeta.nominal)}` : ''}</span>
+               </div>`
+            : '';
+        const breakCls = extraClass ? `${extraClass} print-page-break mb-6` : 'print-page-break';
+        return `${hdr1}${buildPenerimaKonsumsiHtml(grp.makan, breakCls)}${hdr2}${buildPenerimaKonsumsiHtml(grp.snack, extraClass)}`;
+    }
+    return buildPenerimaKonsumsiHtml(grp.primary || m, extraClass);
+}
+
 function renderKonsumsiActivePrintSheets() {
     const m = getActiveMeeting();
+    const grp = getKonsumsiPairForMeeting(m);
+    const primary = grp.primary || m;
     const elH = document.getElementById('render-konsumsi-hadir-single');
     const elK = document.getElementById('render-konsumsi-kegiatan-single');
     const elR = document.getElementById('render-konsumsi-resume-single');
     const elF = document.getElementById('render-konsumsi-foto-single');
     if (typeof renderKonsumsiSuratSheet === 'function') renderKonsumsiSuratSheet();
-    if (elH) elH.innerHTML = m ? buildPenerimaKonsumsiHtml(m, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
-    if (elK) elK.innerHTML = m ? buildDaftarHadirKegiatanHtml(m, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
-    if (elR) elR.innerHTML = m ? buildResumeRapatHtml(m, 'paper-sheet', true) : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
+    if (elH) elH.innerHTML = primary ? buildActiveKonsumsiPenerimaPairHtml(primary, 'paper-sheet', true) : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
+    if (elK) elK.innerHTML = primary ? buildDaftarHadirKegiatanHtml(primary, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
+    if (elR) {
+        if (grp.makan) {
+            elR.innerHTML = buildResumeRapatHtml(grp.makan, 'paper-sheet', true);
+        } else if (primary) {
+            elR.innerHTML = `<div class="p-6 text-center bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">Kegiatan <strong>${esc(primary.nomorBnu || '-')}</strong> ini hanya berisi <strong>Konsumsi Snack</strong>. Notulen / Resume Rapat dicetak khusus pada <strong>Konsumsi Makan</strong> agar tidak ganda.</div>`;
+        } else {
+            elR.innerHTML = '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
+        }
+    }
     if (typeof renderKonsumsiPhotoGridEditor === 'function') renderKonsumsiPhotoGridEditor();
     if (elF && typeof buildDokumentasiKonsumsiHtml === 'function') {
-        elF.innerHTML = m ? buildDokumentasiKonsumsiHtml(m, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
+        elF.innerHTML = primary ? buildDokumentasiKonsumsiHtml(primary, 'paper-sheet') : '<div class="p-6 text-center bg-white rounded-xl text-xs">Belum ada data rapat.</div>';
     }
 }
 
 function printCurrentKonsumsiSheet() {
     const m = getActiveMeeting();
     if (!m) { toast('Belum ada data rapat.', 'error'); return; }
+    const grp = getKonsumsiPairForMeeting(m);
+    const primary = grp.primary || m;
     if (appState.activeKonsumsiSheet === 'master') switchKonsumsiSheet('hadir');
     const sheet = appState.activeKonsumsiSheet;
     if (sheet === 'surat' && typeof printActiveKonsumsiSurat === 'function') printActiveKonsumsiSurat();
-    else if (sheet === 'hadir') executePrintDirect(buildPenerimaKonsumsiHtml(m), 'landscape', `Bukti Penerima Konsumsi - ${m.nomorBnu}`);
-    else if (sheet === 'konsumsi') executePrintDirect(buildDaftarHadirKegiatanHtml(m), 'portrait', `Daftar Hadir Kegiatan - ${m.nomorBnu}`);
-    else if (sheet === 'foto' && typeof buildDokumentasiKonsumsiHtml === 'function') executePrintDirect(buildDokumentasiKonsumsiHtml(m), 'portrait', `Dokumentasi Kegiatan - ${m.nomorBnu}`);
-    else executePrintDirect(buildResumeRapatHtml(m), 'portrait', `Notulen Rapat - ${m.nomorBnu}`);
+    else if (sheet === 'hadir') executePrintDirect(buildActiveKonsumsiPenerimaPairHtml(primary, '', false), 'landscape', `Bukti Penerima Konsumsi ${grp.isPaired ? 'Makan & Snack ' : ''}- ${primary.nomorBnu}`);
+    else if (sheet === 'konsumsi') executePrintDirect(buildDaftarHadirKegiatanHtml(primary), 'portrait', `Daftar Hadir Kegiatan - ${primary.nomorBnu}`);
+    else if (sheet === 'foto' && typeof buildDokumentasiKonsumsiHtml === 'function') executePrintDirect(buildDokumentasiKonsumsiHtml(primary), 'portrait', `Dokumentasi Kegiatan - ${primary.nomorBnu}`);
+    else {
+        if (!grp.makan) {
+            toast('Notulen / Resume Rapat hanya berlaku pada Konsumsi Makan.', 'info');
+            return;
+        }
+        executePrintDirect(buildResumeRapatHtml(grp.makan), 'portrait', `Notulen Rapat - ${grp.makan.nomorBnu}`);
+    }
 }
 
 function openKonsumsiBatchModal() {
@@ -74,12 +133,15 @@ function openKonsumsiBatchModal() {
     const pSel = document.getElementById('kbatch-paper-size');
     if (pSel) pSel.value = appState.paperSize || 'F4';
 
-    const filtered = getFilteredMeetings();
-    const opts = filtered.map((m, idx) => `<option value="${idx}">#${idx + 1} (${esc(m.nomorBnu || '-')}) - ${esc(fmtTanggalSlash(m.tanggal))}</option>`).join('');
+    const groups = typeof buildUnifiedKonsumsiGroups === 'function' ? buildUnifiedKonsumsiGroups() : getFilteredMeetings().map(m => ({ primary: m, makan: m, snack: null, isPaired: false }));
+    const opts = groups.map((g, idx) => {
+        const tag = g.isPaired ? 'Makan+Snack' : (g.snack && !g.makan ? 'Snack' : 'Makan');
+        return `<option value="${idx}">#${idx + 1} (${esc(g.primary.nomorBnu || '-')}) - ${esc(fmtTanggalSlash(g.primary.tanggal))} [${tag}]</option>`;
+    }).join('');
     fromSel.innerHTML = opts || '<option value="0">(Kosong)</option>';
     toSel.innerHTML = opts || '<option value="0">(Kosong)</option>';
     fromSel.value = '0';
-    toSel.value = String(Math.max(0, filtered.length - 1));
+    toSel.value = String(Math.max(0, groups.length - 1));
     document.getElementById('modal-konsumsi-batch').classList.remove('hidden');
     refreshKonsumsiBatchPreview();
 }
@@ -89,27 +151,20 @@ function refreshKonsumsiBatchPreview() {
     let toIdx = parseInt(document.getElementById('kbatch-to').value, 10) || 0;
     if (fromIdx > toIdx) [fromIdx, toIdx] = [toIdx, fromIdx];
 
-    const filtered = getFilteredMeetings();
+    const groups = typeof buildUnifiedKonsumsiGroups === 'function' ? buildUnifiedKonsumsiGroups() : getFilteredMeetings().map(m => ({ primary: m, makan: m, snack: null, isPaired: false }));
     const incSurat = document.getElementById('kbatch-inc-surat')?.checked === true;
     const incHadir = document.getElementById('kbatch-inc-hadir').checked;
     const incKeg = document.getElementById('kbatch-inc-kegiatan').checked;
     const incRes = document.getElementById('kbatch-inc-resume').checked;
     const incFoto = document.getElementById('kbatch-inc-foto')?.checked === true;
     const paperLabel = (PAPER_DIMENSIONS[appState.paperSize] || PAPER_DIMENSIONS.F4).label;
-    const mode = typeof getKonsumsiPrintMode === 'function' ? getKonsumsiPrintMode() : 'gabung';
     const pages = [];
-    const seenSuratIds = new Set();
-    const seenCombinedHadirIds = new Set();
-    const seenKegiatanIds = new Set();
-    const seenFotoIds = new Set();
 
     for (let i = fromIdx; i <= toIdx; i++) {
-        const m = filtered[i];
-        if (!m) continue;
-        const paired = (typeof findPairedConsumptionMeetings === 'function' ? findPairedConsumptionMeetings(m)[0] : null) || null;
-        if (incSurat && !seenSuratIds.has(m.id) && typeof buildActiveSuratKonsumsiHtml === 'function') {
-            seenSuratIds.add(m.id);
-            if (paired) seenSuratIds.add(paired.id);
+        const g = groups[i];
+        if (!g || !g.primary) continue;
+        const m = g.primary;
+        if (incSurat && typeof buildActiveSuratKonsumsiHtml === 'function') {
             const sData = typeof ensureMeetingSuratData === 'function' ? ensureMeetingSuratData(m) : null;
             const sLbl = (typeof SURAT_KONSUMSI_TPL_META !== 'undefined' && sData && SURAT_KONSUMSI_TPL_META[sData.activeType])
                 ? SURAT_KONSUMSI_TPL_META[sData.activeType].label
@@ -117,28 +172,21 @@ function refreshKonsumsiBatchPreview() {
             pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-blue-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — ${sLbl} (${paperLabel} Portrait)`, html: buildActiveSuratKonsumsiHtml(m, 'paper-sheet print-page-break mx-auto', false) });
         }
         if (incHadir) {
-            if (mode === 'gabung' && paired) {
-                if (!seenCombinedHadirIds.has(m.id)) {
-                    seenCombinedHadirIds.add(m.id);
-                    seenCombinedHadirIds.add(paired.id);
-                    pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-amber-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — Bukti Penerima Konsumsi Gabungan Makan+Snack (${paperLabel} Landscape)`, html: buildPenerimaKonsumsiHtml(m, 'paper-sheet print-page-break mx-auto') });
-                }
-            } else {
-                pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-amber-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — Bukti Konsumsi (${paperLabel} Landscape)`, html: buildPenerimaKonsumsiHtml(m, 'paper-sheet print-page-break mx-auto') });
+            if (g.makan) {
+                pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-amber-400 text-slate-950', label: `Rapat #${i + 1} (${g.makan.nomorBnu}) — Bukti Penerima Konsumsi MAKAN (${paperLabel} Landscape)`, html: buildPenerimaKonsumsiHtml(g.makan, 'paper-sheet print-page-break mx-auto') });
+            }
+            if (g.snack) {
+                pages.push({ orientation: 'landscape', maxW: 'max-w-[297mm]', badgeCls: 'bg-amber-300 text-slate-950', label: `Rapat #${i + 1} (${g.snack.nomorBnu}) — Bukti Penerima Konsumsi SNACK (${paperLabel} Landscape)`, html: buildPenerimaKonsumsiHtml(g.snack, 'paper-sheet print-page-break mx-auto') });
             }
         }
-        if (incKeg && !seenKegiatanIds.has(m.id) && m.cetakDaftarHadir !== false) {
-            seenKegiatanIds.add(m.id);
-            if (paired) seenKegiatanIds.add(paired.id);
+        if (incKeg && m.cetakDaftarHadir !== false) {
             pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-sky-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — Daftar Hadir Kegiatan (${paperLabel} Portrait)`, html: buildDaftarHadirKegiatanHtml(m, 'paper-sheet print-page-break mx-auto') });
         }
-        if (incRes && m.cetakResume !== false) {
-            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-emerald-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — Notulen Rapat (${paperLabel} Portrait)`, html: buildResumeRapatHtml(m, 'paper-sheet print-page-break mx-auto') });
+        if (incRes && g.makan && g.makan.cetakResume !== false) {
+            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-emerald-400 text-slate-950', label: `Rapat #${i + 1} (${g.makan.nomorBnu}) — Notulen Rapat (${paperLabel} Portrait)`, html: buildResumeRapatHtml(g.makan, 'paper-sheet print-page-break mx-auto') });
         }
-        if (incFoto && !seenFotoIds.has(m.id) && typeof buildDokumentasiKonsumsiHtml === 'function') {
-            seenFotoIds.add(m.id);
-            if (paired) seenFotoIds.add(paired.id);
-            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-rose-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — Dokumentasi Kegiatan 4 Grid (${paperLabel} Portrait)`, html: buildDokumentasiKonsumsiHtml(m, 'paper-sheet print-page-break mx-auto') });
+        if (incFoto && typeof buildDokumentasiKonsumsiHtml === 'function') {
+            pages.push({ orientation: 'portrait', maxW: 'max-w-[210mm]', badgeCls: 'bg-rose-400 text-slate-950', label: `Rapat #${i + 1} (${m.nomorBnu}) — Dokumentasi Kegiatan (${paperLabel} Portrait)`, html: buildDokumentasiKonsumsiHtml(m, 'paper-sheet print-page-break mx-auto') });
         }
     }
     currentKonsumsiBatchPages = pages;
@@ -447,7 +495,7 @@ async function exportKonsumsiToExcel() {
         wsM.getRow(1).height = 26;
 
         const infoRows = [
-            [2, 'KOP INSTANSI', (appState.school.instansi || '').replace(/\n/g, ' - '), 'NOMOR RAPAT AKTIF', activeRelNum],
+            [2, 'KOP INSTANSI', (typeof normalizeKopInstansiText === 'function' ? normalizeKopInstansiText(appState.school.instansi) : (appState.school.instansi || '')).replace(/\n/g, ' - '), 'NOMOR RAPAT AKTIF', activeRelNum],
             [3, 'NAMA SEKOLAH', appState.school.sekolah || '', 'KABUPATEN / KOTA', appState.school.kota || ''],
             [4, 'ALAMAT SEKOLAH', appState.school.alamat || '', 'KECAMATAN', appState.school.kecamatan || ''],
             [5, 'KEPALA SEKOLAH', ks.nama, 'NIP KEPALA SEKOLAH', ks.nip.replace(/^NIP\.\s*/, '')],
@@ -502,100 +550,115 @@ async function exportKonsumsiToExcel() {
             });
         });
 
-        // 2. SHEET DAFTAR_HADIR (LANDSCAPE - PENERIMA KONSUMSI)
+        // 2. SHEET DAFTAR_HADIR (+ DAFTAR_HADIR_SNACK BILA BERPASANGAN — LANDSCAPE PENERIMA KONSUMSI)
         const cfgH = appState.layout?.konsumsi?.hadir || getDefaultLayout().konsumsi.hadir;
-        const wsH = wb.addWorksheet('DAFTAR_HADIR', {
-            views: [{ showGridLines: false }],
-            pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
-        });
         const totH = 128;
-        wsH.columns = [
-            { width: Math.max(5, Math.round(totH * (cfgH.no / 100))) },
-            { width: Math.max(22, Math.round(totH * (cfgH.nama / 100))) },
-            { width: Math.max(15, Math.round(totH * (cfgH.jabatan / 100))) },
-            { width: Math.max(11, Math.round(totH * (cfgH.gol / 100))) },
-            { width: Math.max(8, Math.round(totH * (cfgH.vol / 100))) },
-            { width: Math.max(9, Math.round(totH * (cfgH.sat / 100))) },
-            { width: Math.max(13, Math.round(totH * (cfgH.ttd / 200))) },
-            { width: Math.max(13, Math.round(totH * (cfgH.ttd / 200))) }
-        ];
-        const activeMeta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta(activeMtg) : { volumePerOrang: 1 };
-        const activeDays = Math.max(1, Number(activeMeta.volumePerOrang) || 1);
-        const activeTitleExcel = activeDays > 1 ? `${activeMtg?.agenda || '-'} HARI PERTAMA` : (activeMtg?.agenda || '-');
-        wsH.mergeCells('A1:H1'); wsH.getCell('A1').value = 'DAFTAR BUKTI PENERIMA KONSUMSI KEGIATAN';
-        wsH.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsH.getCell('A1').alignment = { horizontal: 'center' };
-        wsH.mergeCells('A2:H2'); wsH.getCell('A2').value = activeDays > 1 ? activeTitleExcel.toUpperCase() : { formula: `UPPER(INDEX(MASTER!I${mtgStartRow}:I${mtgEndRow},MASTER!J2))`, result: (activeMtg?.agenda || '-').toUpperCase() };
-        wsH.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A2').alignment = { horizontal: 'center', wrapText: true };
-        wsH.mergeCells('A3:H3'); wsH.getCell('A3').value = { formula: `"BULAN "&UPPER(TEXT(INDEX(MASTER!E${mtgStartRow}:E${mtgEndRow},MASTER!J2),"[$-id-ID]mmmm yyyy"))`, result: fmtBulanTahun(activeMtg?.tanggal) };
-        wsH.getCell('A3').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A3').alignment = { horizontal: 'center' };
-        for (let c = 1; c <= 8; c++) wsH.getCell(3, c).border = { bottom: { style: 'medium', color: { argb: 'FF000000' } } };
-        if (lkId !== null) wsH.addImage(lkId, { tl: { col: 0.25, row: 0.1 }, ext: { width: 52, height: 52 } });
-        if (krId !== null) wsH.addImage(krId, { tl: { col: 7.15, row: 0.1 }, ext: { width: 52, height: 52 } });
-
         const mFont = { name: 'Times New Roman', size: cfgH.font || 9.5 };
         const mBold = { name: 'Times New Roman', size: cfgH.font || 9.5, bold: true };
-        wsH.getCell('A5').value = 'Nomor'; wsH.getCell('B5').value = `: ${activeMtg?.nomorBnu || '-'}`; wsH.getCell('B5').font = mBold;
-        wsH.getCell('F5').value = 'Program'; wsH.mergeCells('G5:H5'); wsH.getCell('G5').value = `: ${activeMtg?.program || '-'}`;
-        wsH.getCell('A6').value = 'Nama Sekolah'; wsH.getCell('B6').value = `: ${appState.school.sekolah || '-'}`;
-        wsH.getCell('F6').value = 'Kode Rekening'; wsH.mergeCells('G6:H6'); wsH.getCell('G6').value = `: ${activeMtg?.kodeKegiatan || '-'}`;
-        wsH.getCell('A7').value = 'Kecamatan'; wsH.getCell('B7').value = `: ${appState.school.kecamatan || '-'}`;
-        wsH.getCell('A8').value = 'Kabupaten'; wsH.getCell('B8').value = `: ${appState.school.kota || '-'}`;
-        for (let r = 5; r <= 8; r++) [1, 2, 6, 7].forEach(c => { if (!(r === 5 && c === 2)) wsH.getCell(r, c).font = mFont; });
-
-        wsH.mergeCells('G10:H10');
-        ['No', 'Nama', 'Jabatan', 'Gol. / Ruang', 'Volume', 'Satuan', 'Tanda Tangan'].forEach((t, idx) => {
-            const c = wsH.getCell(10, idx + 1); c.value = t; c.font = mBold; c.fill = headerFill; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = thinBorder;
-        });
-        wsH.getCell(10, 8).border = thinBorder; wsH.getCell(10, 8).fill = headerFill;
-        wsH.mergeCells('G11:H11');
-        ['1', '2', '3', '', '4', '5', '8'].forEach((sub, idx) => {
-            const c = wsH.getCell(11, idx + 1); c.value = sub; c.font = { name: 'Times New Roman', size: 8, italic: true }; c.fill = headerFill; c.alignment = { horizontal: 'center' }; c.border = thinBorder;
-        });
-        wsH.getCell(11, 8).border = thinBorder; wsH.getCell(11, 8).fill = headerFill;
-
-        const hdStart = 12;
-        const rowHeightH = Math.max(20, Math.round((cfgH.rowH || 32) * 0.78));
-        pesertaHadir.forEach((p, idx) => {
-            const r = hdStart + idx, no = idx + 1, odd = no % 2 === 1;
-            wsH.getRow(r).height = rowHeightH;
-            const namaExcel = p.nama || `........................ (${p.statusLabel || 'Tamu'})`;
-            const jabExcel = p.isGuest ? `${p.jabatan || 'Tamu'} (${p.statusLabel || 'Tamu'})` : (p.jabatan || '-');
-            [no, namaExcel, jabExcel, p.golongan || '-', 1, p.satuan || 'Porsi', odd ? no : '', !odd ? no : ''].forEach((v, i) => {
-                const cell = wsH.getCell(r, i + 1); cell.value = v; cell.font = mFont;
-                if (i === 6) {
-                    cell.alignment = { vertical: 'top', horizontal: 'left' };
-                    cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'dotted', color: { argb: 'FF64748B' } } };
-                } else if (i === 7) {
-                    cell.alignment = { vertical: 'top', horizontal: 'left' };
-                    cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' }, left: { style: 'dotted', color: { argb: 'FF64748B' } } };
-                } else {
-                    cell.alignment = { vertical: 'middle', horizontal: [0, 3, 4, 5].includes(i) ? 'center' : 'left', wrapText: true };
-                    cell.border = thinBorder;
-                }
+        const addDaftarHadirSheet = (sheetName, targetMtg, useMasterFormula = false) => {
+            if (!targetMtg) return;
+            const pList = getMeetingParticipants(targetMtg);
+            const wsH = wb.addWorksheet(sheetName, {
+                views: [{ showGridLines: false }],
+                pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
             });
-        });
+            wsH.columns = [
+                { width: Math.max(5, Math.round(totH * (cfgH.no / 100))) },
+                { width: Math.max(22, Math.round(totH * (cfgH.nama / 100))) },
+                { width: Math.max(15, Math.round(totH * (cfgH.jabatan / 100))) },
+                { width: Math.max(11, Math.round(totH * (cfgH.gol / 100))) },
+                { width: Math.max(8, Math.round(totH * (cfgH.vol / 100))) },
+                { width: Math.max(9, Math.round(totH * (cfgH.sat / 100))) },
+                { width: Math.max(13, Math.round(totH * (cfgH.ttd / 200))) },
+                { width: Math.max(13, Math.round(totH * (cfgH.ttd / 200))) }
+            ];
+            const tMeta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta(targetMtg) : { volumePerOrang: 1 };
+            const tDays = Math.max(1, Number(tMeta.volumePerOrang) || 1);
+            const tTitleExcel = tDays > 1 ? `${targetMtg?.agenda || '-'} HARI PERTAMA` : (targetMtg?.agenda || '-');
+            wsH.mergeCells('A1:H1'); wsH.getCell('A1').value = 'DAFTAR BUKTI PENERIMA KONSUMSI KEGIATAN';
+            wsH.getCell('A1').font = { name: 'Times New Roman', size: 12, bold: true }; wsH.getCell('A1').alignment = { horizontal: 'center' };
+            wsH.mergeCells('A2:H2'); wsH.getCell('A2').value = (useMasterFormula && tDays <= 1)
+                ? { formula: `UPPER(INDEX(MASTER!I${mtgStartRow}:I${mtgEndRow},MASTER!J2))`, result: (targetMtg?.agenda || '-').toUpperCase() }
+                : tTitleExcel.toUpperCase();
+            wsH.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A2').alignment = { horizontal: 'center', wrapText: true };
+            wsH.mergeCells('A3:H3'); wsH.getCell('A3').value = useMasterFormula
+                ? { formula: `"BULAN "&UPPER(TEXT(INDEX(MASTER!E${mtgStartRow}:E${mtgEndRow},MASTER!J2),"[$-id-ID]mmmm yyyy"))`, result: fmtBulanTahun(targetMtg?.tanggal) }
+                : fmtBulanTahun(targetMtg?.tanggal);
+            wsH.getCell('A3').font = { name: 'Times New Roman', size: 11, bold: true }; wsH.getCell('A3').alignment = { horizontal: 'center' };
+            for (let c = 1; c <= 8; c++) wsH.getCell(3, c).border = { bottom: { style: 'medium', color: { argb: 'FF000000' } } };
+            if (lkId !== null) wsH.addImage(lkId, { tl: { col: 0.25, row: 0.1 }, ext: { width: 52, height: 52 } });
+            if (krId !== null) wsH.addImage(krId, { tl: { col: 7.15, row: 0.1 }, ext: { width: 52, height: 52 } });
 
-        const htRow = hdStart + Math.max(1, pesertaHadir.length);
-        wsH.mergeCells(htRow, 1, htRow, 4); wsH.mergeCells(htRow, 7, htRow, 8);
-        wsH.getCell(htRow, 1).value = 'JUMLAH';
-        wsH.getCell(htRow, 5).value = pesertaHadir.length > 0 ? { formula: `SUM(E${hdStart}:E${htRow - 1})`, result: pesertaHadir.length } : 0;
-        wsH.getCell(htRow, 5).alignment = { horizontal: 'center' };
-        wsH.getCell(htRow, 6).value = 'Porsi'; wsH.getCell(htRow, 6).alignment = { horizontal: 'center' };
-        for (let c = 1; c <= 8; c++) { wsH.getCell(htRow, c).font = mBold; wsH.getCell(htRow, c).border = thinBorder; }
+            wsH.getCell('A5').value = 'Nomor'; wsH.getCell('B5').value = `: ${targetMtg?.nomorBnu || '-'}`; wsH.getCell('B5').font = mBold;
+            wsH.getCell('F5').value = 'Program'; wsH.mergeCells('G5:H5'); wsH.getCell('G5').value = `: ${targetMtg?.program || '-'}`;
+            wsH.getCell('A6').value = 'Nama Sekolah'; wsH.getCell('B6').value = `: ${appState.school.sekolah || '-'}`;
+            wsH.getCell('F6').value = 'Kode Rekening'; wsH.mergeCells('G6:H6'); wsH.getCell('G6').value = `: ${targetMtg?.kodeKegiatan || '-'}`;
+            wsH.getCell('A7').value = 'Kecamatan'; wsH.getCell('B7').value = `: ${appState.school.kecamatan || '-'}`;
+            wsH.getCell('A8').value = 'Kabupaten'; wsH.getCell('B8').value = `: ${appState.school.kota || '-'}`;
+            for (let r = 5; r <= 8; r++) [1, 2, 6, 7].forEach(c => { if (!(r === 5 && c === 2)) wsH.getCell(r, c).font = mFont; });
 
-        const sigH = htRow + 2;
-        wsH.mergeCells(sigH, 2, sigH, 3); wsH.getCell(sigH, 2).value = 'Mengetahui/Menyetujui'; wsH.getCell(sigH, 2).font = mFont; wsH.getCell(sigH, 2).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigH + 1, 2, sigH + 1, 3); wsH.getCell(sigH + 1, 2).value = 'Kepala Sekolah,'; wsH.getCell(sigH + 1, 2).font = mFont; wsH.getCell(sigH + 1, 2).alignment = { horizontal: 'center' };
-        wsH.getCell(sigH, 6).value = `${appState.school.kecamatan || '-'},`; wsH.getCell(sigH, 6).font = mFont;
-        wsH.mergeCells(sigH, 7, sigH, 8); wsH.getCell(sigH, 7).value = fmtDateId(activeMtg?.tanggal, true); wsH.getCell(sigH, 7).font = mFont;
-        wsH.getCell(sigH + 1, 6).value = 'Dibayar Lunas Tgl.'; wsH.getCell(sigH + 1, 6).font = mFont;
-        wsH.mergeCells(sigH + 1, 7, sigH + 1, 8); wsH.getCell(sigH + 1, 7).value = fmtDateId(activeMtg?.tanggalLunas || activeMtg?.tanggal, true); wsH.getCell(sigH + 1, 7).font = mFont;
-        wsH.mergeCells(sigH + 2, 6, sigH + 2, 8); wsH.getCell(sigH + 2, 6).value = 'Bendahara BOS,'; wsH.getCell(sigH + 2, 6).font = mFont;
-        wsH.getRow(sigH + 3).height = 20; wsH.getRow(sigH + 4).height = 20;
-        wsH.mergeCells(sigH + 5, 2, sigH + 5, 3); wsH.getCell(sigH + 5, 2).value = ks.nama; wsH.getCell(sigH + 5, 2).font = { name: 'Times New Roman', size: cfgH.font || 9.5, bold: true, underline: true }; wsH.getCell(sigH + 5, 2).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigH + 5, 6, sigH + 5, 8); wsH.getCell(sigH + 5, 6).value = bendahara.nama; wsH.getCell(sigH + 5, 6).font = { name: 'Times New Roman', size: cfgH.font || 9.5, bold: true, underline: true };
-        wsH.mergeCells(sigH + 6, 2, sigH + 6, 3); wsH.getCell(sigH + 6, 2).value = ks.nip; wsH.getCell(sigH + 6, 2).font = mBold; wsH.getCell(sigH + 6, 2).alignment = { horizontal: 'center' };
-        wsH.mergeCells(sigH + 6, 6, sigH + 6, 8); wsH.getCell(sigH + 6, 6).value = bendahara.nip; wsH.getCell(sigH + 6, 6).font = mBold;
+            wsH.mergeCells('G10:H10');
+            ['No', 'Nama', 'Jabatan', 'Gol. / Ruang', 'Volume', 'Satuan', 'Tanda Tangan'].forEach((t, idx) => {
+                const c = wsH.getCell(10, idx + 1); c.value = t; c.font = mBold; c.fill = headerFill; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = thinBorder;
+            });
+            wsH.getCell(10, 8).border = thinBorder; wsH.getCell(10, 8).fill = headerFill;
+            wsH.mergeCells('G11:H11');
+            ['1', '2', '3', '', '4', '5', '8'].forEach((sub, idx) => {
+                const c = wsH.getCell(11, idx + 1); c.value = sub; c.font = { name: 'Times New Roman', size: 8, italic: true }; c.fill = headerFill; c.alignment = { horizontal: 'center' }; c.border = thinBorder;
+            });
+            wsH.getCell(11, 8).border = thinBorder; wsH.getCell(11, 8).fill = headerFill;
+
+            const hdStart = 12;
+            const rowHeightH = Math.max(20, Math.round((cfgH.rowH || 32) * 0.78));
+            pList.forEach((p, idx) => {
+                const r = hdStart + idx, no = idx + 1, odd = no % 2 === 1;
+                wsH.getRow(r).height = rowHeightH;
+                const namaExcel = p.nama || `........................ (${p.statusLabel || 'Tamu'})`;
+                const jabExcel = p.isGuest ? `${p.jabatan || 'Tamu'} (${p.statusLabel || 'Tamu'})` : (p.jabatan || '-');
+                [no, namaExcel, jabExcel, p.golongan || '-', 1, p.satuan || 'Porsi', odd ? no : '', !odd ? no : ''].forEach((v, i) => {
+                    const cell = wsH.getCell(r, i + 1); cell.value = v; cell.font = mFont;
+                    if (i === 6) {
+                        cell.alignment = { vertical: 'top', horizontal: 'left' };
+                        cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'dotted', color: { argb: 'FF64748B' } } };
+                    } else if (i === 7) {
+                        cell.alignment = { vertical: 'top', horizontal: 'left' };
+                        cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' }, left: { style: 'dotted', color: { argb: 'FF64748B' } } };
+                    } else {
+                        cell.alignment = { vertical: 'middle', horizontal: [0, 3, 4, 5].includes(i) ? 'center' : 'left', wrapText: true };
+                        cell.border = thinBorder;
+                    }
+                });
+            });
+
+            const htRow = hdStart + Math.max(1, pList.length);
+            wsH.mergeCells(htRow, 1, htRow, 4); wsH.mergeCells(htRow, 7, htRow, 8);
+            wsH.getCell(htRow, 1).value = 'JUMLAH';
+            wsH.getCell(htRow, 5).value = pList.length > 0 ? { formula: `SUM(E${hdStart}:E${htRow - 1})`, result: pList.length } : 0;
+            wsH.getCell(htRow, 5).alignment = { horizontal: 'center' };
+            wsH.getCell(htRow, 6).value = 'Porsi'; wsH.getCell(htRow, 6).alignment = { horizontal: 'center' };
+            for (let c = 1; c <= 8; c++) { wsH.getCell(htRow, c).font = mBold; wsH.getCell(htRow, c).border = thinBorder; }
+
+            const sigH = htRow + 2;
+            wsH.mergeCells(sigH, 2, sigH, 3); wsH.getCell(sigH, 2).value = 'Mengetahui/Menyetujui'; wsH.getCell(sigH, 2).font = mFont; wsH.getCell(sigH, 2).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigH + 1, 2, sigH + 1, 3); wsH.getCell(sigH + 1, 2).value = 'Kepala Sekolah,'; wsH.getCell(sigH + 1, 2).font = mFont; wsH.getCell(sigH + 1, 2).alignment = { horizontal: 'center' };
+            wsH.getCell(sigH, 6).value = `${appState.school.kecamatan || '-'},`; wsH.getCell(sigH, 6).font = mFont;
+            wsH.mergeCells(sigH, 7, sigH, 8); wsH.getCell(sigH, 7).value = fmtDateId(targetMtg?.tanggal, true); wsH.getCell(sigH, 7).font = mFont;
+            wsH.getCell(sigH + 1, 6).value = 'Dibayar Lunas Tgl.'; wsH.getCell(sigH + 1, 6).font = mFont;
+            wsH.mergeCells(sigH + 1, 7, sigH + 1, 8); wsH.getCell(sigH + 1, 7).value = fmtDateId(targetMtg?.tanggalLunas || targetMtg?.tanggal, true); wsH.getCell(sigH + 1, 7).font = mFont;
+            wsH.mergeCells(sigH + 2, 6, sigH + 2, 8); wsH.getCell(sigH + 2, 6).value = 'Bendahara BOS,'; wsH.getCell(sigH + 2, 6).font = mFont;
+            wsH.getRow(sigH + 3).height = 20; wsH.getRow(sigH + 4).height = 20;
+            wsH.mergeCells(sigH + 5, 2, sigH + 5, 3); wsH.getCell(sigH + 5, 2).value = ks.nama; wsH.getCell(sigH + 5, 2).font = { name: 'Times New Roman', size: cfgH.font || 9.5, bold: true, underline: true }; wsH.getCell(sigH + 5, 2).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigH + 5, 6, sigH + 5, 8); wsH.getCell(sigH + 5, 6).value = bendahara.nama; wsH.getCell(sigH + 5, 6).font = { name: 'Times New Roman', size: cfgH.font || 9.5, bold: true, underline: true };
+            wsH.mergeCells(sigH + 6, 2, sigH + 6, 3); wsH.getCell(sigH + 6, 2).value = ks.nip; wsH.getCell(sigH + 6, 2).font = mBold; wsH.getCell(sigH + 6, 2).alignment = { horizontal: 'center' };
+            wsH.mergeCells(sigH + 6, 6, sigH + 6, 8); wsH.getCell(sigH + 6, 6).value = bendahara.nip; wsH.getCell(sigH + 6, 6).font = mBold;
+        };
+        const activeGrpExcel = getKonsumsiPairForMeeting(activeMtg);
+        if (activeGrpExcel.makan && activeGrpExcel.snack) {
+            addDaftarHadirSheet('DAFTAR_HADIR', activeGrpExcel.makan, true);
+            addDaftarHadirSheet('DAFTAR_HADIR_SNACK', activeGrpExcel.snack, false);
+        } else {
+            addDaftarHadirSheet('DAFTAR_HADIR', activeMtg, true);
+        }
 
         // 3. SHEET KONSUMSI (PORTRAIT - DAFTAR HADIR KEGIATAN)
         const cfgK = appState.layout?.konsumsi?.kegiatan || getDefaultLayout().konsumsi.kegiatan;
@@ -612,12 +675,22 @@ async function exportKonsumsiToExcel() {
             { width: Math.max(12, Math.round(totK * (cfgK.ttd / 200))) },
             { width: Math.max(12, Math.round(totK * (cfgK.ttd / 200))) }
         ];
-        const kopLines = (appState.school.instansi || '').split('\n').filter(Boolean);
+        const rawKopExcel = typeof normalizeKopInstansiText === 'function'
+            ? normalizeKopInstansiText(appState.school.instansi)
+            : (appState.school.instansi || '');
+        const kopLines = rawKopExcel.split('\n').map(s => s.trim()).filter(Boolean);
         wsK.mergeCells('A1:F1'); wsK.getCell('A1').value = (kopLines[0] || '').toUpperCase(); wsK.getCell('A1').font = { name: 'Times New Roman', size: 11, bold: true }; wsK.getCell('A1').alignment = { horizontal: 'center' };
-        wsK.mergeCells('A2:F2'); wsK.getCell('A2').value = (kopLines.slice(1).join(' ') || '').toUpperCase(); wsK.getCell('A2').font = { name: 'Times New Roman', size: 11.5, bold: true }; wsK.getCell('A2').alignment = { horizontal: 'center' };
-        wsK.mergeCells('A3:F3'); wsK.getCell('A3').value = (appState.school.sekolah || '').toUpperCase(); wsK.getCell('A3').font = { name: 'Times New Roman', size: 13.5, bold: true }; wsK.getCell('A3').alignment = { horizontal: 'center' };
-        wsK.mergeCells('A4:F4'); wsK.getCell('A4').value = `Alamat: ${appState.school.alamat || ''}`; wsK.getCell('A4').font = { name: 'Times New Roman', size: 8, italic: true }; wsK.getCell('A4').alignment = { horizontal: 'center', wrapText: true };
-        for (let c = 1; c <= 6; c++) wsK.getCell(4, c).border = { bottom: { style: 'double', color: { argb: 'FF000000' } } };
+        if (kopLines.length > 1) {
+            wsK.mergeCells('A2:F2'); wsK.getCell('A2').value = kopLines.slice(1).join(' ').toUpperCase(); wsK.getCell('A2').font = { name: 'Times New Roman', size: 11.5, bold: true }; wsK.getCell('A2').alignment = { horizontal: 'center' };
+            wsK.mergeCells('A3:F3'); wsK.getCell('A3').value = (appState.school.sekolah || '').toUpperCase(); wsK.getCell('A3').font = { name: 'Times New Roman', size: 13.5, bold: true }; wsK.getCell('A3').alignment = { horizontal: 'center' };
+            wsK.mergeCells('A4:F4'); wsK.getCell('A4').value = `Alamat: ${appState.school.alamat || ''}`; wsK.getCell('A4').font = { name: 'Times New Roman', size: 8, italic: true }; wsK.getCell('A4').alignment = { horizontal: 'center', wrapText: true };
+            for (let c = 1; c <= 6; c++) wsK.getCell(4, c).border = { bottom: { style: 'double', color: { argb: 'FF000000' } } };
+        } else {
+            wsK.mergeCells('A2:F2'); wsK.getCell('A2').value = (appState.school.sekolah || '').toUpperCase(); wsK.getCell('A2').font = { name: 'Times New Roman', size: 13.5, bold: true }; wsK.getCell('A2').alignment = { horizontal: 'center' };
+            wsK.mergeCells('A3:F3'); wsK.getCell('A3').value = `Alamat: ${appState.school.alamat || ''}`; wsK.getCell('A3').font = { name: 'Times New Roman', size: 8, italic: true }; wsK.getCell('A3').alignment = { horizontal: 'center', wrapText: true };
+            wsK.getRow(4).height = 6;
+            for (let c = 1; c <= 6; c++) wsK.getCell(3, c).border = { bottom: { style: 'double', color: { argb: 'FF000000' } } };
+        }
         if (lkId !== null) wsK.addImage(lkId, { tl: { col: 0.15, row: 0.15 }, ext: { width: 58, height: 58 } });
         if (krId !== null) wsK.addImage(krId, { tl: { col: 5.1, row: 0.15 }, ext: { width: 58, height: 58 } });
 

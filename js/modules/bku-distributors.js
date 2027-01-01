@@ -179,22 +179,71 @@ function createMeetingObjectsFromDraftList(draftRows, defaultNotulis, defaultQty
     const created = [];
     const pairCounters = {};
     const empCount = Number(defaultQty) > 0 ? Number(defaultQty) : (appState.employees.filter(e => e.hadir).length || 10);
+
+    // Pre-klasifikasi cerdas berbasis BNU agar sekolah lain yang menulis uraian generik ("Makan Minum Rapat" x2 tanpa kata "Snack")
+    // tetap dipisahkan akurat menjadi Makan (nominal lebih besar, Resume ON) & Snack (nominal lebih kecil, Resume OFF)!
+    const subtypeByDraftIdx = draftRows.map(d =>
+        typeof detectKonsumsiSubtypeFromText === 'function'
+            ? detectKonsumsiSubtypeFromText(d.uraian)
+            : (/\b(snack|snak|kudapan|kue|ringan)\b|snackbox/i.test(d.uraian) ? 'snack' : 'makan')
+    );
+    const bnuIndexGroups = new Map();
     draftRows.forEach((d, idx) => {
-        const isSnack = /\b(snack|kudapan|kue|ringan)\b/i.test(d.uraian);
+        const key = `${getDraftMonthKey(d)}||${String(d.noBukti || idx).replace(/\s+/g, '').trim().toUpperCase()}`;
+        if (!bnuIndexGroups.has(key)) bnuIndexGroups.set(key, []);
+        bnuIndexGroups.get(key).push(idx);
+    });
+    bnuIndexGroups.forEach(idxList => {
+        if (idxList.length === 2) {
+            const [iA, iB] = idxList;
+            const tA = subtypeByDraftIdx[iA], tB = subtypeByDraftIdx[iB];
+            const nA = Math.max(0, Math.round(Number(draftRows[iA].jumlah) || 0));
+            const nB = Math.max(0, Math.round(Number(draftRows[iB].jumlah) || 0));
+            if (tA !== 'snack' && tB !== 'snack' && nA > 0 && nB > 0 && nA !== nB) {
+                const hiIdx = nA > nB ? iA : iB;
+                const loIdx = nA > nB ? iB : iA;
+                const ratio = Math.max(nA, nB) / Math.min(nA, nB);
+                if (ratio >= 1.15 && ratio <= 4.0) {
+                    subtypeByDraftIdx[hiIdx] = 'makan';
+                    subtypeByDraftIdx[loIdx] = 'snack';
+                }
+            }
+        }
+    });
+
+    draftRows.forEach((d, idx) => {
+        const isSnack = subtypeByDraftIdx[idx] === 'snack';
         const mKey = getDraftMonthKey(d);
-        const baseKey = `${mKey}-${(d.noBukti || idx).trim().toUpperCase()}-${isSnack ? 'S' : 'M'}`;
+        const bnuUp = (d.noBukti || idx).trim().toUpperCase();
+        const rekClean = String(d.rekening || '').replace(/\s+/g, '').trim();
+        const baseKey = `${mKey}-${bnuUp}-${isSnack ? 'S' : 'M'}`;
         pairCounters[baseKey] = (pairCounters[baseKey] || 0) + 1;
         const pairIdx = pairCounters[baseKey];
         const nominal = Number(d.jumlah) || 0;
+        // Cari pasangan Makan <-> Snack pada No. Bukti & rekening yang sama untuk Pair-Aware Tariff Inference
+        const pairedDraftIdx = draftRows.findIndex((other, oIdx) => {
+            if (oIdx === idx) return false;
+            const oIsSnack = subtypeByDraftIdx[oIdx] === 'snack';
+            if (oIsSnack === isSnack) return false;
+            const oMKey = getDraftMonthKey(other);
+            const oBnuUp = (other.noBukti || '').trim().toUpperCase();
+            const oRek = String(other.rekening || '').replace(/\s+/g, '').trim();
+            return oMKey === mKey && oBnuUp === bnuUp && (!rekClean || !oRek || oRek === rekClean);
+        });
+        const pairedDraft = pairedDraftIdx >= 0 ? draftRows[pairedDraftIdx] : null;
         const smart = typeof inferSmartKonsumsiFromNominal === 'function'
-            ? inferSmartKonsumsiFromNominal(nominal, d.uraian, d.rekening, empCount, d.program)
-            : { jumlahPeserta: empCount, volumePerOrang: 1, hargaSatuan: isSnack ? 20000 : 30000, totalPorsi: empCount, ketTamu: 'Narasumber / Pengawas Pembina' };
+            ? inferSmartKonsumsiFromNominal(nominal, d.uraian, d.rekening, empCount, d.program, '', {
+                pairedNominal: Number(pairedDraft?.jumlah) || 0,
+                forceSubtype: isSnack ? 'snack' : 'makan'
+            })
+            : { jumlahPeserta: empCount, volumePerOrang: 1, hargaSatuan: isSnack ? 20000 : 30000, totalPorsi: empCount, ketTamu: 'Narasumber / Pengawas Pembina', hargaSource: 'estimasi' };
 
         const mtg = {
             id: 'mtg-bku-' + Date.now() + '-' + idx + '-' + Math.floor(Math.random() * 1000),
             sourceDraftId: d.id || '',
             bulanKey: mKey,
-            pairGroupId: `pair-${mKey}-${(d.noBukti || idx).trim().toUpperCase()}-${pairIdx}`,
+            pairGroupId: `pair-${mKey}-${bnuUp}-${pairIdx}`,
+            konsumsiSubtype: isSnack ? 'snack' : 'makan',
             nomorBnu: d.noBukti,
             program: d.program || '04.06.01.',
             kodeKegiatan: d.rekening,
@@ -208,6 +257,8 @@ function createMeetingObjectsFromDraftList(draftRows, defaultNotulis, defaultQty
             jumlahPeserta: smart.jumlahPeserta,
             volumePerOrang: smart.volumePerOrang,
             hargaSatuan: smart.hargaSatuan,
+            hargaManual: false,
+            hargaSource: smart.hargaSource || 'estimasi',
             totalPorsi: smart.totalPorsi,
             ketTamu: smart.ketTamu,
             namaTamu: '',
@@ -222,6 +273,9 @@ function createMeetingObjectsFromDraftList(draftRows, defaultNotulis, defaultQty
         if (!isSnack) mtg.resume = buildOfflineSmartResume(mtg);
         created.push(mtg);
     });
+    if (typeof reconcileKonsumsiPairAndResumeFlags === 'function') {
+        reconcileKonsumsiPairAndResumeFlags(created);
+    }
     return created;
 }
 
@@ -385,29 +439,74 @@ function syncDraftCategoryToPeriods(cfg, silent = false, targetMonths = null) {
 
         const existingPer = appState[cfg.periodKey].find(p => getHonorPeriodMonthKey(p) === mk);
         const oldRecs = existingPer?.recipients || appState[cfg.recKey] || [];
+        const activeEkskulTrainers = cfg.kategori === 'ekskul'
+            ? (Array.isArray(appState.ekskulTrainers) ? appState.ekskulTrainers : []).filter(t => t && t.aktif !== false && String(t.nama || '').trim())
+            : [];
 
-        const monthRecipients = Object.values(recMap).map((info, i) => {
+        let monthRecipients = Object.values(recMap).map((info, i) => {
             const cleanOldRecs = oldRecs.filter(r => !/\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(String(r?.nama || '')));
             const prev = cleanOldRecs.find(r => r.nama.toUpperCase() === info.nama.toUpperCase()) ||
                 (cfg.kategori === 'ekskul' && info.nama === 'PEMBINA EKSTRAKURIKULER' && cleanOldRecs.length === 1 ? cleanOldRecs[0] : null);
-            const finalNama = (prev && cfg.kategori === 'ekskul' && info.nama === 'PEMBINA EKSTRAKURIKULER')
-                ? prev.nama.toUpperCase()
-                : info.nama.toUpperCase();
+            const matchedTrainer = cfg.kategori === 'ekskul' && activeEkskulTrainers.length > 0
+                ? (activeEkskulTrainers.find(t => t.nama.trim().toUpperCase() === info.nama.toUpperCase())
+                    || (info.nama === 'PEMBINA EKSTRAKURIKULER' && (!prev || /^PEMBINA\s+EKSTRAKURIKULER$/i.test(String(prev.nama || '').trim()))
+                        ? activeEkskulTrainers[i % activeEkskulTrainers.length]
+                        : null))
+                : null;
+            const finalNama = matchedTrainer
+                ? matchedTrainer.nama.trim().toUpperCase()
+                : ((prev && cfg.kategori === 'ekskul' && info.nama === 'PEMBINA EKSTRAKURIKULER')
+                    ? prev.nama.toUpperCase()
+                    : info.nama.toUpperCase());
+            const trainerJab = matchedTrainer
+                ? (/^PEMBINA\b/i.test(String(matchedTrainer.bidang || '').trim())
+                    ? String(matchedTrainer.bidang).trim().toUpperCase()
+                    : `PEMBINA ${String(matchedTrainer.bidang || 'EKSTRAKURIKULER').trim().toUpperCase()}`)
+                : '';
             const emp = (cfg.kategori === 'honor' || cfg.kategori === 'ekskul' || cfg.kategori === 'kuota')
                 ? appState.employees.find(e => e.nama.toUpperCase().includes(finalNama))
                 : null;
             return {
                 id: `${cfg.recPrefix}-${mk}-${Date.now()}-${i}`,
+                ...(matchedTrainer ? { trainerId: matchedTrainer.id } : {}),
                 aktif: true,
                 nama: finalNama,
-                nuptk: prev?.nuptk || (cfg.kategori === 'kuota' ? '08xx-xxxx-xxxx' : (emp ? emp.nip : '-')),
-                jabatan: prev?.jabatan || info.jabatanHint || (emp && cfg.kategori === 'honor' ? emp.jabatan : cfg.defaultJabatan),
+                nuptk: (matchedTrainer && matchedTrainer.nik && matchedTrainer.nik !== '-')
+                    ? matchedTrainer.nik
+                    : (prev?.nuptk || (cfg.kategori === 'kuota' ? '08xx-xxxx-xxxx' : (emp ? emp.nip : '-'))),
+                jabatan: trainerJab || prev?.jabatan || info.jabatanHint || (emp && cfg.kategori === 'honor' ? emp.jabatan : cfg.defaultJabatan),
                 volume: info.vol,
                 satuan: prev?.satuan || cfg.defaultSatuan,
                 tarif: info.tarif,
                 pphPersen: typeof prev?.pphPersen === 'number' ? prev.pphPersen : 0
             };
         });
+
+        // Jika BKU 0029 generik hanya 1 baris total namun di Profil ada >1 Pembina Luar aktif dan belum ada editan manual nama, bagi rata klop BKU
+        if (cfg.kategori === 'ekskul' && Object.keys(recMap).length === 1 && recMap['PEMBINA EKSTRAKURIKULER'] && activeEkskulTrainers.length > 1) {
+            const hasManualCustomOld = oldRecs.some(r => r && r.nama && !/^PEMBINA\s+EKSTRAKURIKULER$/i.test(String(r.nama).trim()) && !r.trainerId);
+            if (!hasManualCustomOld) {
+                const totalRow = Math.round((Number(monthRecipients[0]?.volume) || 1) * (Number(monthRecipients[0]?.tarif) || 0));
+                const nT = activeEkskulTrainers.length;
+                const baseShare = Math.floor(totalRow / nT);
+                monthRecipients = activeEkskulTrainers.map((t, idx) => {
+                    const share = (idx === nT - 1) ? (totalRow - baseShare * (nT - 1)) : baseShare;
+                    const bid = String(t.bidang || 'EKSTRAKURIKULER').trim().toUpperCase();
+                    return {
+                        id: `${cfg.recPrefix}-${mk}-${Date.now()}-${idx}`,
+                        trainerId: t.id,
+                        aktif: true,
+                        nama: t.nama.trim().toUpperCase(),
+                        nuptk: t.nik || '-',
+                        jabatan: /^PEMBINA\b/i.test(bid) ? bid : `PEMBINA ${bid}`,
+                        volume: 1,
+                        satuan: cfg.defaultSatuan,
+                        tarif: share,
+                        pphPersen: 0
+                    };
+                });
+            }
+        }
 
         if (existingPer) {
             existingPer.nomorBnu = bnuStr;

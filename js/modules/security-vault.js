@@ -268,6 +268,7 @@ function handleHeaderLockClick() {
         lockSecurityVault(true);
     } else {
         switchMainModule('profil');
+        if (typeof switchProfilTab === 'function') switchProfilTab('keamanan');
         setTimeout(() => {
             document.getElementById('card-profil-security')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 60);

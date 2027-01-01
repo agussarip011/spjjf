@@ -2,196 +2,130 @@
 <!-- MODUL 3: HONORARIUM GURU/TENDIK & PEMBAYARAN UPAH TUKANG (TERPISAH) -->
 <!-- ================================================================= -->
 <section id="mod-honor" class="hidden space-y-4">
-    <!-- Bar Ribbon Hijau Excel + Navigasi Panah Periode + Formula Bar -->
-    <div class="spj-card overflow-visible">
-        <div class="spj-ribbon bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 rounded-t-2xl">
-            <div class="flex flex-wrap items-center gap-2.5">
-                <div class="flex items-center gap-2 pr-2.5 border-r border-white/20">
-                    <i class="fa-solid fa-money-check-dollar text-sm text-sky-300" aria-hidden="true"></i>
-                    <span id="honor-ribbon-title" class="font-bold text-xs sm:text-sm tracking-tight">Honorarium &amp; Upah Tukang</span>
-                </div>
-                <div class="flex items-center bg-black/25 rounded-lg p-1 border border-white/15">
-                    <button type="button" onclick="prevHonorPeriod()" aria-label="Periode Sebelumnya" title="Periode Sebelumnya (Panah Kiri)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
-                        <i class="fa-solid fa-chevron-left text-xs" aria-hidden="true"></i>
-                    </button>
-                    <span id="nav-period-label" class="px-3 text-xs font-bold whitespace-nowrap tabular-nums">Periode #1 / 1</span>
-                    <button type="button" onclick="nextHonorPeriod()" aria-label="Periode Selanjutnya" title="Periode Selanjutnya (Panah Kanan)" class="w-8 h-7 rounded-md bg-white/15 hover:bg-white/30 flex items-center justify-center cursor-pointer transition">
-                        <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </div>
+    <span id="honor-ribbon-title" class="sr-only">Honor, Jasa &amp; Daya</span>
+    <span id="honor-mode-hint" class="sr-only"></span>
 
-            <div class="flex flex-wrap items-center gap-1.5">
-                <select id="honor-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-800 text-xs font-bold cursor-pointer border border-white/30 shadow-sm outline-none">
-                    <option value="F4">Kertas: F4 / Folio</option>
-                    <option value="A4">Kertas: A4</option>
-                    <option value="Legal">Kertas: Legal</option>
-                    <option value="Letter">Kertas: Letter</option>
-                </select>
-                <button type="button" onclick="printCurrentHonorSheet()" class="px-3 py-1.5 rounded-lg bg-white text-[#107c41] hover:bg-emerald-50 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
-                    <i class="fa-solid fa-print"></i><span>Cetak Lembar Ini</span>
+    <!-- BARIS 1: NAVIGASI PERIODE + KATEGORI + BULAN + AKSI CETAK & EKSPOR (SERAGAM DENGAN KONSUMSI) -->
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="prevHonorPeriod()" aria-label="Periode Sebelumnya" title="Periode Sebelumnya (Panah Kiri)" class="w-9 h-9 rounded-[10px] bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition shadow-2xs">
+                    <i class="fa-solid fa-chevron-left text-[11px]" aria-hidden="true"></i>
                 </button>
-                <button type="button" onclick="openHonorBatchModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                    <i class="fa-solid fa-copy"></i><span>Cetak Banyak</span>
-                </button>
-                <button type="button" onclick="exportHonorToExcel()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20" title="Ekspor Excel Honor, Upah Tukang & Ekskul">
-                    <i class="fa-solid fa-download"></i><span>Excel (.xlsx)</span>
-                </button>
-                <button type="button" id="btn-honor-open-kuota-pbj" onclick="openActiveKuotaPbjDoc()" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-sky-500 hover:bg-sky-400 text-slate-950 border border-sky-300/60 transition" title="Buka dokumen Workplan / 7 Sheet PBJ untuk BNU Pulsa &amp; Kuota yang aktif">
-                    <i class="fa-solid fa-file-invoice-dollar"></i><span id="lbl-honor-open-kuota-pbj">Buka Workplan / PBJ</span>
+                <span id="nav-period-label" class="px-2 text-[13px] font-bold text-[#0f172a] whitespace-nowrap tabular-nums">Periode #1 / 1</span>
+                <button type="button" onclick="nextHonorPeriod()" aria-label="Periode Selanjutnya" title="Periode Selanjutnya (Panah Kanan)" class="w-9 h-9 rounded-[10px] bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition shadow-2xs">
+                    <i class="fa-solid fa-chevron-right text-[11px]" aria-hidden="true"></i>
                 </button>
             </div>
-        </div>
-
-        <!-- Sub-Toolbar Terpadu: Jenis Pembayaran + Filter Bulan + Ringkasan Periode Aktif -->
-        <div class="spj-subbar px-3.5 py-2 space-y-1.5">
-            <div class="flex flex-wrap items-center justify-between gap-2.5">
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <span class="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1.5 shrink-0">
-                        <i class="fa-solid fa-layer-group text-slate-400" aria-hidden="true"></i>
-                        <span>Kategori:</span>
-                    </span>
-                    <div class="honor-mode-dropdown-wrap relative inline-block">
-                        <button type="button" id="btn-honor-mode-dropdown" aria-haspopup="true" aria-expanded="false" onclick="toggleHonorModeDropdown(event)" class="px-3 py-1.5 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-2xs border border-transparent transition">
-                            <i id="honor-mode-trigger-icon" class="fa-solid fa-chalkboard-user text-sky-100" aria-hidden="true"></i>
-                            <span id="honor-mode-trigger-label">Honor Guru &amp; Tendik Honorer (0 Org)</span>
-                            <i id="honor-mode-trigger-caret" class="fa-solid fa-chevron-down text-[10px] text-sky-100 ml-0.5" aria-hidden="true"></i>
-                        </button>
-                        <div id="dd-honor-mode" class="honor-mode-dropdown-menu hidden absolute left-0 mt-1.5 w-72 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs">
-                            <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
-                                Pilih Jenis Pembayaran
-                            </div>
-                            <button type="button" id="btn-honor-mode-guru" onclick="switchHonorMode('guru')" class="w-full px-3 py-2 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 cursor-pointer bg-emerald-50/90 text-[#107c41] font-bold">
-                                <span class="inline-flex items-center gap-2">
-                                    <i id="icon-mode-guru" class="fa-solid fa-circle-check text-[#107c41] text-[11px]"></i>
-                                    <span>Honor Guru &amp; Tendik Honorer</span>
-                                </span>
-                                <span id="badge-mode-guru-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#107c41] text-white">0 Org</span>
-                            </button>
-                            <button type="button" id="btn-honor-mode-tukang" onclick="switchHonorMode('tukang')" class="w-full px-3 py-2 text-left hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
-                                <span class="inline-flex items-center gap-2">
-                                    <i id="icon-mode-tukang" class="fa-solid fa-hammer text-slate-400 text-[11px]"></i>
-                                    <span>Pembayaran Upah Tukang / Pekerja</span>
-                                </span>
-                                <span id="badge-mode-tukang-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Org</span>
-                            </button>
-                            <button type="button" id="btn-honor-mode-ekskul" onclick="switchHonorMode('ekskul')" class="w-full px-3 py-2 text-left hover:bg-indigo-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
-                                <span class="inline-flex items-center gap-2">
-                                    <i id="icon-mode-ekskul" class="fa-solid fa-medal text-slate-400 text-[11px]"></i>
-                                    <span>Honor Pembina Ekstrakurikuler</span>
-                                </span>
-                                <span id="badge-mode-ekskul-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Pmb</span>
-                            </button>
-                            <button type="button" id="btn-honor-mode-kuota" onclick="switchHonorMode('kuota')" class="w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
-                                <span class="inline-flex items-center gap-2">
-                                    <i id="icon-mode-kuota" class="fa-solid fa-wifi text-slate-400 text-[11px]"></i>
-                                    <span>Pulsa &amp; Kuota Internet</span>
-                                </span>
-                                <span id="badge-mode-kuota-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Org</span>
-                            </button>
-                            <button type="button" id="btn-honor-mode-listrik" onclick="switchHonorMode('listrik')" class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
-                                <span class="inline-flex items-center gap-2">
-                                    <i id="icon-mode-listrik" class="fa-solid fa-bolt text-slate-400 text-[11px]"></i>
-                                    <span>Pembayaran Listrik (PLN)</span>
-                                </span>
-                                <span id="badge-mode-listrik-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Bln</span>
-                            </button>
-                        </div>
+            <div class="honor-mode-dropdown-wrap relative inline-block">
+                <button type="button" id="btn-honor-mode-dropdown" aria-haspopup="true" aria-expanded="false" onclick="toggleHonorModeDropdown(event)" class="min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold cursor-pointer inline-flex items-center gap-2 border border-slate-200 shadow-2xs transition">
+                    <i id="honor-mode-trigger-icon" class="fa-solid fa-chalkboard-user text-[#0d5da6]" aria-hidden="true"></i>
+                    <span id="honor-mode-trigger-label">Honor Guru &amp; Tendik Honorer (0 Org)</span>
+                    <i id="honor-mode-trigger-caret" class="fa-solid fa-chevron-down text-[10px] text-slate-400 ml-0.5" aria-hidden="true"></i>
+                </button>
+                <div id="dd-honor-mode" class="honor-mode-dropdown-menu hidden absolute left-0 mt-1.5 w-72 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs">
+                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
+                        Pilih Jenis Pembayaran
                     </div>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1.5 shrink-0">
-                        <i class="fa-regular fa-calendar text-slate-400" aria-hidden="true"></i>
-                        <span>Bulan:</span>
-                    </span>
-                    <div id="honor-month-bar" class="inline-flex items-center"></div>
+                    <button type="button" id="btn-honor-mode-guru" onclick="switchHonorMode('guru')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer bg-[#eff6ff] text-[#0d5da6] font-semibold">
+                        <span class="inline-flex items-center gap-2">
+                            <i id="icon-mode-guru" class="fa-solid fa-circle-check text-[#0d5da6] text-[11px]"></i>
+                            <span>Honor Guru &amp; Tendik Honorer</span>
+                        </span>
+                        <span id="badge-mode-guru-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0d5da6] text-white">0 Org</span>
+                    </button>
+                    <button type="button" id="btn-honor-mode-tukang" onclick="switchHonorMode('tukang')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
+                        <span class="inline-flex items-center gap-2">
+                            <i id="icon-mode-tukang" class="fa-solid fa-hammer text-slate-400 text-[11px]"></i>
+                            <span>Pembayaran Upah Tukang / Pekerja</span>
+                        </span>
+                        <span id="badge-mode-tukang-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Org</span>
+                    </button>
+                    <button type="button" id="btn-honor-mode-ekskul" onclick="switchHonorMode('ekskul')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
+                        <span class="inline-flex items-center gap-2">
+                            <i id="icon-mode-ekskul" class="fa-solid fa-medal text-slate-400 text-[11px]"></i>
+                            <span>Honor Pembina Ekstrakurikuler</span>
+                        </span>
+                        <span id="badge-mode-ekskul-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Pmb</span>
+                    </button>
+                    <button type="button" id="btn-honor-mode-kuota" onclick="switchHonorMode('kuota')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
+                        <span class="inline-flex items-center gap-2">
+                            <i id="icon-mode-kuota" class="fa-solid fa-wifi text-slate-400 text-[11px]"></i>
+                            <span>Pulsa &amp; Kuota Internet</span>
+                        </span>
+                        <span id="badge-mode-kuota-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Org</span>
+                    </button>
+                    <button type="button" id="btn-honor-mode-listrik" onclick="switchHonorMode('listrik')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium">
+                        <span class="inline-flex items-center gap-2">
+                            <i id="icon-mode-listrik" class="fa-solid fa-bolt text-slate-400 text-[11px]"></i>
+                            <span>Pembayaran Listrik (PLN)</span>
+                        </span>
+                        <span id="badge-mode-listrik-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">0 Bln</span>
+                    </button>
                 </div>
-                <span id="honor-mode-hint" class="text-[11px] text-slate-500 hidden xl:inline">Hanya menampilkan Data Master sesuai jenis pembayaran yang dipilih.</span>
             </div>
-            <div class="text-[11.5px] text-slate-600 flex items-center gap-2 overflow-x-auto pt-1 border-t border-slate-200/70">
-                <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-600 shrink-0">Aktif</span>
-                <div id="active-period-summary" class="whitespace-nowrap">Memuat data periode…</div>
-            </div>
+            <div id="honor-month-bar" class="inline-flex items-center"></div>
         </div>
 
-        <!-- Tab Dokumen Honor, Jasa & Daya -->
-        <div class="sheet-tab-strip spj-tab-scroller px-2 sm:px-3 pt-1.5 flex items-center gap-1 rounded-b-2xl" role="tablist" aria-label="Lembar Dokumen Pembayaran">
-            <button type="button" id="honor-tab-master" onclick="switchHonorSheet('master')" class="sheet-tab active px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-table-cells" aria-hidden="true"></i><span id="honor-tab-master-label">Data Penerima</span>
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="honor-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs outline-none">
+                <option value="F4">Kertas F4 / Folio</option>
+                <option value="A4">Kertas A4</option>
+                <option value="Legal">Kertas Legal</option>
+                <option value="Letter">Kertas Letter</option>
+            </select>
+            <button type="button" onclick="printCurrentHonorSheet()" class="min-h-[38px] px-4 py-2 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-2xs transition">
+                <span>Cetak lembar ini</span>
             </button>
-            <button type="button" id="honor-tab-daftar" onclick="switchHonorSheet('daftar')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-money-check-dollar" aria-hidden="true"></i><span id="honor-tab-daftar-label">Daftar Penerimaan Honor</span>
+            <button type="button" onclick="openHonorBatchModal()" class="min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs transition">
+                <span>Cetak banyak</span>
             </button>
-            <button type="button" id="honor-tab-sk_honor" onclick="switchHonorSheet('sk_honor')" class="sheet-tab px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-file-contract" aria-hidden="true"></i><span>SK Honor (1 Tahun)</span>
+            <button type="button" onclick="exportHonorToExcel()" class="min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs transition" title="Ekspor Excel Honor, Upah Tukang &amp; Ekskul">
+                <span>Excel (.xlsx)</span>
             </button>
-            <button type="button" id="honor-tab-sk" onclick="switchHonorSheet('sk')" class="sheet-tab hidden px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-file-signature" aria-hidden="true"></i><span>SK / Surat Tugas</span>
-            </button>
-            <button type="button" id="honor-tab-jadwal" onclick="switchHonorSheet('jadwal')" class="sheet-tab hidden px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-calendar-check" aria-hidden="true"></i><span>Jadwal Kehadiran</span>
-            </button>
-            <button type="button" id="honor-tab-foto" onclick="switchHonorSheet('foto')" class="sheet-tab hidden px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-images" aria-hidden="true"></i><span>Foto Kegiatan</span>
-            </button>
-            <button type="button" id="honor-tab-sertifikat" onclick="switchHonorSheet('sertifikat')" class="sheet-tab hidden px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-certificate" aria-hidden="true"></i><span>Sertifikat Pembina</span>
-            </button>
-            <button type="button" id="honor-tab-struk_listrik" onclick="switchHonorSheet('struk_listrik')" class="sheet-tab hidden px-3.5 py-2 rounded-t-lg text-xs text-slate-700 hover:bg-white/70 cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
-                <i class="fa-solid fa-receipt" aria-hidden="true"></i><span>Lampiran Struk PLN</span>
+            <button type="button" id="btn-honor-open-kuota-pbj" onclick="openActiveKuotaPbjDoc()" class="hidden min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-[#0d5da6] text-xs sm:text-[13px] font-semibold cursor-pointer border border-slate-200 shadow-2xs transition" title="Buka dokumen Workplan / 7 Sheet PBJ untuk BNU Pulsa &amp; Kuota yang aktif">
+                <span id="lbl-honor-open-kuota-pbj">Buka Workplan / PBJ</span>
             </button>
         </div>
     </div>
 
-    <!-- SHEET 3.1: MASTER HONORARIUM GURU/TENDIK & DATA MASTER UPAH TUKANG (TERPISAH) -->
-    <div id="honor-sheet-master" class="space-y-5">
-        <!-- Panduan 3 Langkah Ringkas Modul Honor & Upah -->
-        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
-                <span class="inline-flex items-center gap-1.5 font-semibold text-slate-800">
-                    <span class="w-4 h-4 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[9.5px] font-bold">1</span>
-                    <span>Pilih Kategori &amp; Bulan</span>
-                </span>
-                <i class="fa-solid fa-chevron-right text-[9px] text-slate-300 hidden sm:inline" aria-hidden="true"></i>
-                <span class="inline-flex items-center gap-1.5 font-semibold text-slate-800">
-                    <span class="w-4 h-4 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[9.5px] font-bold">2</span>
-                    <span>Cek Penerima (Identitas SK Honorer diambil dari Profil)</span>
-                </span>
-                <i class="fa-solid fa-chevron-right text-[9px] text-slate-300 hidden sm:inline" aria-hidden="true"></i>
-                <span class="inline-flex items-center gap-1.5 font-semibold text-slate-800">
-                    <span class="w-4 h-4 rounded-full bg-slate-700 text-white inline-flex items-center justify-center text-[9.5px] font-bold">3</span>
-                    <span>Cetak Daftar Honor &amp; SK 1 Tahun</span>
-                </span>
+    <!-- BARIS 2: TAB UNDERLINE BERSIH -->
+    <div class="sheet-tab-strip spj-tab-scroller flex items-center" role="tablist" aria-label="Lembar Dokumen Pembayaran">
+        <button type="button" id="honor-tab-master" onclick="switchHonorSheet('master')" class="sheet-tab active px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span id="honor-tab-master-label">Data Penerima</span></button>
+        <button type="button" id="honor-tab-daftar" onclick="switchHonorSheet('daftar')" class="sheet-tab px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span id="honor-tab-daftar-label">Daftar Penerimaan Honor</span></button>
+        <button type="button" id="honor-tab-sk_honor" onclick="switchHonorSheet('sk_honor')" class="sheet-tab px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>SK Honor (1 Tahun)</span></button>
+        <button type="button" id="honor-tab-sk" onclick="switchHonorSheet('sk')" class="sheet-tab hidden px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>SK / Surat Tugas</span></button>
+        <button type="button" id="honor-tab-jadwal" onclick="switchHonorSheet('jadwal')" class="sheet-tab hidden px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>Jadwal Kehadiran</span></button>
+        <button type="button" id="honor-tab-foto" onclick="switchHonorSheet('foto')" class="sheet-tab hidden px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>Foto Kegiatan</span></button>
+        <button type="button" id="honor-tab-sertifikat" onclick="switchHonorSheet('sertifikat')" class="sheet-tab hidden px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>Sertifikat Pembina</span></button>
+        <button type="button" id="honor-tab-struk_listrik" onclick="switchHonorSheet('struk_listrik')" class="sheet-tab hidden px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>Lampiran Struk PLN</span></button>
+    </div>
+
+    <!-- SHEET 3.1: DATA PENERIMA & PERIODE -->
+    <div id="honor-sheet-master" class="space-y-4">
+        <!-- Panduan 1 Baris Tenang + Ringkasan Aktif -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <p>1. Pilih periode BNU &rarr; 2. Cek penerima &amp; nominal &rarr; 3. Buka tab daftar / SK / lampiran lalu cetak</p>
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <span id="active-period-summary" class="hidden xl:inline text-[11.5px] text-slate-600 font-medium truncate max-w-md">Memuat data periode…</span>
+                <button type="button" onclick="switchMainModule('profil')" class="text-xs font-semibold text-[#0d5da6] hover:underline cursor-pointer">Lengkapi data di Profil</button>
             </div>
-            <button type="button" onclick="switchMainModule('profil')" class="text-[11px] font-bold text-[#0d5da6] hover:underline cursor-pointer shrink-0">Lengkapi Data Honorer di Profil</button>
         </div>
 
         <!-- SEKSI 1: HONORARIUM GURU & TENAGA KEPENDIDIKAN HONORER -->
-        <div id="master-guru-section" class="space-y-4 rounded-2xl p-3 sm:p-4 bg-slate-50/70 border border-slate-200">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-lg bg-[#0f172a] text-white text-[11px] font-bold inline-flex items-center gap-1.5">
-                        <i class="fa-solid fa-chalkboard-user"></i>
-                        <span>DATA MASTER 1: HONOR GURU &amp; TENDIK HONORER</span>
-                    </span>
-                    <span id="badge-active-mode-guru" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">AKTIF UNTUK CETAKAN</span>
-                </div>
-            </div>
+        <div id="master-guru-section" class="space-y-4">
+            <span id="badge-active-mode-guru" class="sr-only">Aktif</span>
 
-            <!-- Bagian A: Daftar Periode Pembayaran Honor Guru & Tendik -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
-                <div class="bg-slate-100 border-b border-slate-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-calendar-days text-[#107c41] mr-1.5"></i>A. Daftar Periode Honorarium Guru &amp; Tendik (Klik # untuk Memilih Cetakan)
-                        </h3>
-                    </div>
+            <!-- Bagian 1: Daftar Periode -->
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">1</span>
+                        <span>Daftar periode honorarium</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="generate12MonthsHonor()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-calendar-plus"></i> + Buat 12 Bulan (Jan-Des)
-                        </button>
-                        <button type="button" onclick="addHonorPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
-                            <i class="fa-solid fa-plus"></i> + Tambah Periode
-                        </button>
+                        <button type="button" onclick="generate12MonthsHonor()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">+ Buat 12 bulan</button>
+                        <button type="button" onclick="addHonorPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah periode</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -214,28 +148,18 @@
                 </div>
             </div>
 
-            <!-- Bagian B: Database Penerima Honorarium Guru & Tendik -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
-                <div class="bg-slate-100 border-b border-slate-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-users text-[#107c41] mr-1.5"></i>B. Daftar Penerima Honorarium Guru &amp; Tendik Honorer (Khusus Guru/Tendik)
-                        </h3>
-                        <p class="text-[11px] text-slate-500 mt-0.5">Terpisah dari upah tukang. Otomatis menghitung Jumlah Bruto, Potongan PPh 21, dan Jumlah Diterima (Netto).</p>
-                    </div>
+            <!-- Bagian 2: Daftar Penerima -->
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">2</span>
+                        <span>Daftar penerima honor guru &amp; tendik</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="openImportHonorRecipientsModal('guru')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-file-import"></i> Impor Excel / Paste
-                        </button>
-                        <button type="button" onclick="toggleAllHonorRecipients(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            Centang Semua
-                        </button>
-                        <button type="button" onclick="toggleAllHonorRecipients(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            Kosongkan
-                        </button>
-                        <button type="button" onclick="addHonorRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
-                            <i class="fa-solid fa-user-plus"></i> + Tambah Penerima
-                        </button>
+                        <button type="button" onclick="openImportHonorRecipientsModal('guru')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Impor Excel</button>
+                        <button type="button" onclick="toggleAllHonorRecipients(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Centang semua</button>
+                        <button type="button" onclick="toggleAllHonorRecipients(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Kosongkan</button>
+                        <button type="button" onclick="addHonorRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah penerima</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto spj-table-contain">
@@ -264,33 +188,19 @@
             </div>
         </div>
 
-        <!-- SEKSI 2: DATA MASTER PEMBAYARAN UPAH TUKANG / PEKERJA (TERPISAH) -->
-        <div id="master-tukang-section" class="hidden space-y-4 rounded-2xl p-3 sm:p-4 bg-slate-50/70 border border-slate-200">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-lg bg-[#0f172a] text-white text-[11px] font-bold inline-flex items-center gap-1.5">
-                        <i class="fa-solid fa-hammer"></i>
-                        <span>DATA MASTER 2: PEMBAYARAN UPAH TUKANG / PEKERJA PEMELIHARAAN</span>
-                    </span>
-                    <span id="badge-active-mode-tukang" class="hidden px-2 py-0.5 rounded-full bg-orange-100 text-orange-900 text-[10px] font-extrabold">AKTIF UNTUK CETAKAN</span>
-                </div>
-            </div>
+        <!-- SEKSI 2: UPAH TUKANG / PEKERJA -->
+        <div id="master-tukang-section" class="hidden space-y-4">
+            <span id="badge-active-mode-tukang" class="sr-only">Aktif</span>
 
-            <!-- Bagian C: Daftar Periode / Kegiatan Pembayaran Upah Tukang -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-calendar-check text-orange-600 mr-1.5"></i>C. Daftar Periode / Kegiatan Pembayaran Upah Tukang (Klik # untuk Memilih Cetakan)
-                        </h3>
-                    </div>
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">1</span>
+                        <span>Daftar periode upah tukang</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="generate12MonthsTukang()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-calendar-plus"></i> + Buat 12 Bulan Upah
-                        </button>
-                        <button type="button" onclick="addTukangPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-plus"></i> + Tambah Periode Upah
-                        </button>
+                        <button type="button" onclick="generate12MonthsTukang()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">+ Buat 12 bulan</button>
+                        <button type="button" onclick="addTukangPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah periode</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -313,28 +223,17 @@
                 </div>
             </div>
 
-            <!-- Bagian D: Data Master Penerima Upah Tukang / Pekerja -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-hard-hat text-orange-600 mr-1.5"></i>D. Data Master Penerima Upah Tukang &amp; Pekerja (Terpisah dari Guru/Tendik)
-                        </h3>
-                        <p class="text-[11px] text-orange-900/75 mt-0.5">Kelola daftar tukang batu, tukang cat, kuli/pekerja, hari kerja (HOK/OH/Hari), dan upah harian tanpa tercampur dengan honor guru.</p>
-                    </div>
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">2</span>
+                        <span>Daftar penerima upah tukang &amp; pekerja</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="openImportHonorRecipientsModal('tukang')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-file-import"></i> Impor Excel / Paste Tukang
-                        </button>
-                        <button type="button" onclick="toggleAllTukangRecipients(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            Centang Semua
-                        </button>
-                        <button type="button" onclick="toggleAllTukangRecipients(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            Kosongkan
-                        </button>
-                        <button type="button" onclick="addTukangRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-user-plus"></i> + Tambah Tukang
-                        </button>
+                        <button type="button" onclick="openImportHonorRecipientsModal('tukang')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Impor Excel</button>
+                        <button type="button" onclick="toggleAllTukangRecipients(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Centang semua</button>
+                        <button type="button" onclick="toggleAllTukangRecipients(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Kosongkan</button>
+                        <button type="button" onclick="addTukangRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah tukang</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -363,33 +262,19 @@
             </div>
         </div>
 
-        <!-- SEKSI 3: DATA MASTER HONOR PEMBINA EKSTRAKURIKULER (TERPISAH + JADWAL & FOTO) -->
-        <div id="master-ekskul-section" class="hidden space-y-4 rounded-2xl p-3 sm:p-4 bg-slate-50/70 border border-slate-200">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-lg bg-[#0f172a] text-white text-[11px] font-bold inline-flex items-center gap-1.5">
-                        <i class="fa-solid fa-medal"></i>
-                        <span>DATA MASTER 3: HONOR PEMBINA EKSTRAKURIKULER (JADWAL &amp; FOTO)</span>
-                    </span>
-                    <span id="badge-active-mode-ekskul" class="hidden px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-extrabold">AKTIF UNTUK CETAKAN</span>
-                </div>
-            </div>
+        <!-- SEKSI 3: HONOR PEMBINA EKSTRAKURIKULER -->
+        <div id="master-ekskul-section" class="hidden space-y-4">
+            <span id="badge-active-mode-ekskul" class="sr-only">Aktif</span>
 
-            <!-- Bagian E: Daftar Periode Honor Pembina Ekstrakurikuler -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-calendar-days text-indigo-600 mr-1.5"></i>E. Daftar Periode Honor Pembina Ekstrakurikuler (Klik # untuk Memilih Cetakan)
-                        </h3>
-                    </div>
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">1</span>
+                        <span>Daftar periode honor pembina ekskul</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="generate12MonthsEkskul()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-calendar-plus"></i> + Buat 12 Bulan Ekskul
-                        </button>
-                        <button type="button" onclick="addEkskulPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-plus"></i> + Tambah Periode Ekskul
-                        </button>
+                        <button type="button" onclick="generate12MonthsEkskul()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">+ Buat 12 bulan</button>
+                        <button type="button" onclick="addEkskulPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah periode</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -412,26 +297,20 @@
                 </div>
             </div>
 
-            <!-- Bagian F: Data Master Pembina Ekstrakurikuler -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-medal text-indigo-600 mr-1.5"></i>F. Data Master Pembina / Pelatih Ekstrakurikuler
-                        </h3>
-                        <p class="text-[11px] text-indigo-900/75 mt-0.5">Jumlah pertemuan dapat diisi manual atau disinkronkan otomatis dari status <strong>Hadir</strong> pada Jadwal Kehadiran di bawah.</p>
-                    </div>
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">2</span>
+                        <span>Daftar pembina / pelatih ekstrakurikuler</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <select id="ekskul-pick-emp-select" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none"></select>
-                        <button type="button" onclick="addEkskulRecFromEmployee()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">+ Tambah dari Pegawai</button>
-                        <button type="button" onclick="openImportHonorRecipientsModal('ekskul')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-file-import"></i><span>Impor Excel / Paste</span>
-                        </button>
-                        <button type="button" onclick="toggleAllEkskulRecipients(true)" class="px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Centang Semua</button>
-                        <button type="button" onclick="toggleAllEkskulRecipients(false)" class="px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Kosongkan</button>
-                        <button type="button" onclick="addEkskulRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
-                            <i class="fa-solid fa-user-plus"></i><span>+ Tambah Pembina</span>
-                        </button>
+                        <select id="ekskul-pick-emp-select" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium outline-none"></select>
+                        <button type="button" onclick="addEkskulRecFromEmployee()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">+ Tambah terpilih</button>
+                        <button type="button" onclick="openProfilForEkskulTrainers()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-[#0d5da6] border border-slate-200" title="Atur Master Pembina / Pelatih Ekskul Luar Sekolah (Non-Guru) di halaman Profil">Pembina luar (Profil)</button>
+                        <button type="button" onclick="openImportHonorRecipientsModal('ekskul')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Impor</button>
+                        <button type="button" onclick="toggleAllEkskulRecipients(true)" class="px-2 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Semua</button>
+                        <button type="button" onclick="toggleAllEkskulRecipients(false)" class="px-2 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Kosong</button>
+                        <button type="button" onclick="addEkskulRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah pembina</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -459,100 +338,90 @@
                 </div>
             </div>
 
-            <!-- Bagian G: Jadwal & Daftar Kehadiran Pembina Ekstrakurikuler -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-calendar-check text-teal-600 mr-1.5"></i>G. Jadwal &amp; Daftar Kehadiran Pembina Ekstrakurikuler
-                        </h3>
-                        <p class="text-[11px] text-indigo-900/75 mt-0.5">Catat tanggal latihan, waktu, bidang ekskul, pembina, materi, dan status hadir untuk dicetak pada sheet <strong>JADWAL_KEHADIRAN</strong>.</p>
+            <!-- Bagian 3: Jadwal & Kehadiran Pembina (Lipat Rapi agar Halaman Master Tidak Panjang) -->
+            <details class="spj-card spj-disclosure overflow-hidden" open>
+                <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/70 transition">
+                    <span class="font-bold text-sm text-[#0f172a] inline-flex items-center gap-2">
+                        <span class="spj-disclosure-caret inline-block text-[10px] text-slate-400 transition-transform duration-150" aria-hidden="true">&#9656;</span>
+                        <span class="w-5 h-5 rounded-full bg-slate-700 text-white inline-flex items-center justify-center text-[10px] font-bold">3</span>
+                        <span>Jadwal &amp; daftar kehadiran pembina</span>
+                    </span>
+                    <span class="text-[11px] text-slate-400">Otomatis mengisi tab Jadwal Kehadiran</span>
+                </summary>
+                <div class="border-t border-slate-100">
+                    <div class="px-4 py-2.5 bg-slate-50/50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11.5px] text-slate-500">Buat otomatis tiap hari Kamis (melewati libur) atau tambah pertemuan manual.</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="autoGenerateEkskulMonthlySchedule()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-[#0d5da6] border border-slate-200" title="Buat otomatis jadwal 1x seminggu setiap hari Kamis">Buat jadwal otomatis (Kamis)</button>
+                            <button type="button" onclick="syncEkskulVolumeFromSchedule()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Sinkron ke honor</button>
+                            <button type="button" onclick="addEkskulScheduleRow()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">+ Tambah pertemuan</button>
+                        </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="autoGenerateEkskulMonthlySchedule()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300" title="Buat otomatis jadwal 1x seminggu setiap hari Kamis (melewati hari libur nasional)">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i><span>+ Buat Jadwal Otomatis (Setiap Kamis)</span>
-                        </button>
-                        <button type="button" onclick="syncEkskulVolumeFromSchedule()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-calculator"></i><span>Sinkron Vol ke Honor</span>
-                        </button>
-                        <button type="button" onclick="addEkskulScheduleRow()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-plus"></i><span>+ Tambah Pertemuan</span>
-                        </button>
+                    <div class="overflow-x-auto">
+                        <table class="w-full excel-grid text-xs">
+                            <thead>
+                                <tr class="excel-header text-center">
+                                    <th class="py-2 px-1.5 w-10">No</th>
+                                    <th class="py-2 px-1.5 w-32">Tanggal</th>
+                                    <th class="py-2 px-1.5 w-20">Hari</th>
+                                    <th class="py-2 px-1.5 w-28">Waktu</th>
+                                    <th class="py-2 px-2 w-32">Bidang Ekskul</th>
+                                    <th class="py-2 px-2 min-w-[165px]">Nama Pembina</th>
+                                    <th class="py-2 px-2 min-w-[200px]">Materi / Uraian Kegiatan</th>
+                                    <th class="py-2 px-1.5 w-16">Siswa</th>
+                                    <th class="py-2 px-1.5 w-24">Status</th>
+                                    <th class="py-2 px-1.5 w-12">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ekskul-schedule-tbody"></tbody>
+                        </table>
                     </div>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
-                        <thead>
-                            <tr class="excel-header text-center">
-                                <th class="py-2 px-1.5 w-10">No</th>
-                                <th class="py-2 px-1.5 w-32">Tanggal</th>
-                                <th class="py-2 px-1.5 w-20">Hari</th>
-                                <th class="py-2 px-1.5 w-28">Waktu</th>
-                                <th class="py-2 px-2 w-32">Bidang Ekskul</th>
-                                <th class="py-2 px-2 min-w-[165px]">Nama Pembina</th>
-                                <th class="py-2 px-2 min-w-[200px]">Materi / Uraian Kegiatan</th>
-                                <th class="py-2 px-1.5 w-16">Siswa</th>
-                                <th class="py-2 px-1.5 w-24">Status</th>
-                                <th class="py-2 px-1.5 w-12">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="ekskul-schedule-tbody"></tbody>
-                    </table>
-                </div>
-            </div>
+            </details>
 
-            <!-- Bagian H: Upload & Pengaturan Foto Kegiatan Ekstrakurikuler -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-images text-pink-600 mr-1.5"></i>H. Foto Dokumentasi Kegiatan Ekstrakurikuler (Masuk Cetakan)
-                        </h3>
-                        <p class="text-[11px] text-pink-900/75 mt-0.5">Unggah foto latihan/kegiatan ekstrakurikuler pada periode bulan aktif untuk dicetak di lembar <strong>FOTO_KEGIATAN</strong>.</p>
+            <!-- Bagian 4: Foto Dokumentasi Ekstrakurikuler (Lipat Rapi) -->
+            <details class="spj-card spj-disclosure overflow-hidden">
+                <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/70 transition">
+                    <span class="font-bold text-sm text-[#0f172a] inline-flex items-center gap-2">
+                        <span class="spj-disclosure-caret inline-block text-[10px] text-slate-400 transition-transform duration-150" aria-hidden="true">&#9656;</span>
+                        <span class="w-5 h-5 rounded-full bg-slate-700 text-white inline-flex items-center justify-center text-[10px] font-bold">4</span>
+                        <span>Foto dokumentasi kegiatan ekskul</span>
+                    </span>
+                    <span class="text-[11px] text-slate-400">Klik untuk unggah &amp; atur tata letak foto</span>
+                </summary>
+                <div class="border-t border-slate-100">
+                    <div class="px-4 py-2.5 bg-slate-50/50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11.5px] text-slate-500">Foto tampil otomatis pada tab Foto Kegiatan.</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="ekskul-photo-layout" onchange="updateEkskulPhotoLayout(this.value)" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none cursor-pointer">
+                                <option value="1">1 Foto Besar / Halaman</option>
+                                <option value="2">2 Foto Tersusun / Halaman</option>
+                                <option value="4">Grid 2x2 (4 Foto / Halaman)</option>
+                            </select>
+                            <label class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white">
+                                <span>+ Upload foto</span>
+                                <input type="file" multiple accept="image/*" onchange="handleEkskulPhotoUpload(this)" class="hidden">
+                            </label>
+                        </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <select id="ekskul-photo-layout" onchange="updateEkskulPhotoLayout(this.value)" class="rounded-lg border border-pink-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 outline-none cursor-pointer">
-                            <option value="1">1 Foto Besar / Halaman</option>
-                            <option value="2">2 Foto Tersusun / Halaman</option>
-                            <option value="4">Grid 2x2 (4 Foto / Halaman)</option>
-                        </select>
-                        <label class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-camera"></i><span>+ Upload Foto Kegiatan</span>
-                            <input type="file" multiple accept="image/*" onchange="handleEkskulPhotoUpload(this)" class="hidden">
-                        </label>
-                    </div>
+                    <div id="ekskul-photos-list" class="p-3.5 space-y-2.5"></div>
                 </div>
-                <div id="ekskul-photos-list" class="p-3.5 space-y-2.5"></div>
-            </div>
+            </details>
         </div>
 
-        <!-- SEKSI 4: BUKTI PENERIMAAN / PENGISIAN PULSA & KUOTA INTERNET -->
-        <div id="master-kuota-section" class="hidden space-y-4 rounded-2xl p-3 sm:p-4 bg-slate-50/70 border border-slate-200 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-lg bg-[#0f172a] text-white text-[11px] font-bold inline-flex items-center gap-1.5">
-                        <i class="fa-solid fa-wifi"></i>
-                        <span>DATA MASTER 4: BUKTI PENERIMAAN / PENGISIAN PULSA &amp; KUOTA INTERNET</span>
-                    </span>
-                    <span id="badge-active-mode-kuota" class="hidden px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-900 text-[10px] font-extrabold">AKTIF UNTUK CETAKAN</span>
-                </div>
-            </div>
+        <!-- SEKSI 4: PULSA & KUOTA INTERNET -->
+        <div id="master-kuota-section" class="hidden space-y-4">
+            <span id="badge-active-mode-kuota" class="sr-only">Aktif</span>
 
-            <!-- Bagian I: Daftar Periode Bukti Penerimaan / Pengisian Pulsa & Kuota Internet -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-calendar-days text-cyan-600 mr-1.5"></i>I. Daftar Periode Bukti Penerimaan / Pengisian Pulsa &amp; Kuota (Klik # untuk Memilih Cetakan)
-                        </h3>
-                    </div>
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">1</span>
+                        <span>Daftar periode pulsa &amp; kuota internet</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="generate12MonthsKuota()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-calendar-plus"></i> + Buat 12 Bulan Kuota
-                        </button>
-                        <button type="button" onclick="addKuotaPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-plus"></i> + Tambah Periode Kuota
-                        </button>
+                        <button type="button" onclick="generate12MonthsKuota()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">+ Buat 12 bulan</button>
+                        <button type="button" onclick="addKuotaPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah periode</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -575,29 +444,20 @@
                 </div>
             </div>
 
-            <!-- Bagian J: Daftar Penerima Pulsa / Kuota Internet -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 uppercase tracking-wide">
-                            <i class="fa-solid fa-sim-card text-cyan-600 mr-1.5"></i>J. Daftar Penerima Pulsa / Kuota Internet
-                        </h3>
-                        <p class="text-[11px] text-cyan-900/75 mt-0.5">Digunakan sebagai bukti penerimaan/pengisian pulsa &amp; kuota internet untuk semua penerima di sekolah (Guru, Tendik, Operator, Bendahara, dll.).</p>
-                    </div>
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">2</span>
+                        <span>Daftar penerima pulsa / kuota internet</span>
+                    </h3>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="fillKuotaOperatorBendahara()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-users-gear"></i><span>+ Isi Operator &amp; Bendahara</span>
-                        </button>
-                        <select id="kuota-pick-emp-select" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none"></select>
-                        <button type="button" onclick="addKuotaRecFromEmployee()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">+ Tambah dari Pegawai</button>
-                        <button type="button" onclick="openImportHonorRecipientsModal('kuota')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-file-import"></i><span>Impor Excel / Paste</span>
-                        </button>
-                        <button type="button" onclick="toggleAllKuotaRecipients(true)" class="px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Centang Semua</button>
-                        <button type="button" onclick="toggleAllKuotaRecipients(false)" class="px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Kosongkan</button>
-                        <button type="button" onclick="addKuotaRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                            <i class="fa-solid fa-user-plus"></i><span>+ Tambah Penerima</span>
-                        </button>
+                        <button type="button" onclick="fillKuotaOperatorBendahara()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-[#0d5da6] border border-slate-200">+ Operator &amp; Bendahara</button>
+                        <select id="kuota-pick-emp-select" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium outline-none"></select>
+                        <button type="button" onclick="addKuotaRecFromEmployee()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">+ Dari pegawai</button>
+                        <button type="button" onclick="openImportHonorRecipientsModal('kuota')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Impor</button>
+                        <button type="button" onclick="toggleAllKuotaRecipients(true)" class="px-2 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Semua</button>
+                        <button type="button" onclick="toggleAllKuotaRecipients(false)" class="px-2 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">Kosong</button>
+                        <button type="button" onclick="addKuotaRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah penerima</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -626,67 +486,71 @@
             </div>
         </div>
 
-        <!-- ========== 5. DATA MASTER PEMBAYARAN LISTRIK (PLN - TERPISAH PENUH) ========== -->
-        <div id="master-listrik-section" class="space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs hidden">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-amber-200">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-sm"><i class="fa-solid fa-bolt"></i></span>
-                    <div>
-                        <h3 class="font-extrabold text-sm text-amber-900">Pembayaran Tagihan Listrik (PLN) — Kode 5.1.02.02.01.0061</h3>
-                        <p class="text-[11px] text-amber-800/80">Khusus pencatatan tagihan listrik bulanan / token PLN sekolah beserta lampiran struk pembayaran (terpisah dari Honorarium &amp; Upah).</p>
-                    </div>
-                </div>
-                <span id="badge-active-mode-listrik" class="hidden px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold tracking-wide">AKTIF • LISTRIK (PLN)</span>
-            </div>
+        <!-- SEKSI 5: PEMBAYARAN LISTRIK (PLN - TERPISAH PENUH TANPA DUPLIKASI) -->
+        <div id="master-listrik-section" class="space-y-4 hidden">
+            <span id="badge-active-mode-listrik" class="sr-only">Aktif</span>
 
-            <!-- Identitas Meteran Listrik PLN Sekolah (Cukup Isi 1x) -->
-            <div class="bg-amber-50/50 rounded-xl border border-amber-200/80 p-3.5">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                    <div class="font-bold text-xs text-amber-900 flex items-center gap-1.5">
-                        <i class="fa-solid fa-plug-circle-bolt text-amber-600"></i>
-                        <span>Identitas Meteran Listrik PLN Sekolah (Cukup Isi 1 Kali — Berlaku Semua Bulan)</span>
+            <!-- Identitas Meteran Listrik PLN Sekolah (Lipat Rapi — Cukup Isi 1 Kali) -->
+            <details class="spj-card spj-disclosure overflow-hidden">
+                <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/70 transition">
+                    <span class="font-bold text-sm text-[#0f172a] inline-flex items-center gap-2">
+                        <span class="spj-disclosure-caret inline-block text-[10px] text-slate-400 transition-transform duration-150" aria-hidden="true">&#9656;</span>
+                        <span>Pengaturan meteran &amp; agen pembayaran PLN (cukup isi 1 kali)</span>
+                    </span>
+                    <span class="text-[11px] text-slate-400">ID Pelanggan, Daya VA &amp; Agen/Toko</span>
+                </summary>
+                <div class="p-4 pt-3 border-t border-slate-100 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                        <div>
+                            <label for="listrik-cfg-idpel" class="block text-[11px] font-medium text-slate-600 mb-1">ID Pelanggan / No. Meter PLN</label>
+                            <input type="text" id="listrik-cfg-idpel" oninput="saveListrikConfigField('idPelanggan', this.value)" placeholder="Mis. 533410123456" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 outline-none focus:border-[#0d5da6]">
+                        </div>
+                        <div>
+                            <label for="listrik-cfg-nama" class="block text-[11px] font-medium text-slate-600 mb-1">Nama Pelanggan (di Rekening PLN)</label>
+                            <input type="text" id="listrik-cfg-nama" oninput="saveListrikConfigField('namaPelanggan', this.value)" placeholder="SD NEGERI CIPTAGUMATI" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none focus:border-[#0d5da6]">
+                        </div>
+                        <div>
+                            <label for="listrik-cfg-daya" class="block text-[11px] font-medium text-slate-600 mb-1">Tarif / Daya (VA)</label>
+                            <input type="text" id="listrik-cfg-daya" oninput="saveListrikConfigField('tarifDaya', this.value)" placeholder="S-2 / 2200 VA" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none focus:border-[#0d5da6]">
+                        </div>
+                        <div>
+                            <label for="listrik-cfg-jenis" class="block text-[11px] font-medium text-slate-600 mb-1">Jenis Layanan PLN</label>
+                            <select id="listrik-cfg-jenis" onchange="saveListrikConfigField('jenisLayanan', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none focus:border-[#0d5da6] cursor-pointer">
+                                <option value="Pascabayar">Pascabayar (Tagihan Bulanan)</option>
+                                <option value="Prabayar (Token PLN)">Prabayar (Token / Pulsa Listrik)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="listrik-cfg-vendor" class="block text-[11px] font-medium text-slate-600 mb-1">Agen / Toko Pembayaran (Master Rekanan)</label>
+                            <select id="listrik-cfg-vendor" onchange="selectListrikVendor(this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none focus:border-[#0d5da6] cursor-pointer">
+                                <option value="">-- Bayar Langsung (Bank BJB / PLN Mobile / Loket) --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="listrik-cfg-kanal" class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan Loket / Kanal Pembayaran</label>
+                            <input type="text" id="listrik-cfg-kanal" oninput="saveListrikConfigField('kanalBayar', this.value)" placeholder="Bank BJB / PLN Mobile / Transfer ke Agen" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none focus:border-[#0d5da6]">
+                        </div>
                     </div>
-                    <button type="button" onclick="applyListrikConfigToAllPeriods()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-[11px] font-bold cursor-pointer transition" title="Salin ID Pelanggan &amp; jenis layanan ini ke seluruh baris rincian listrik">
-                        <i class="fa-solid fa-arrows-rotate mr-1"></i>Terapkan ke Semua Bulan
-                    </button>
+                    <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <label class="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer select-none">
+                            <input type="checkbox" id="listrik-cfg-ttd-penerima" onchange="toggleListrikTtdPenerima(this.checked)" class="w-4 h-4 accent-[#0d5da6] cursor-pointer rounded">
+                            <span>Tampilkan kolom <strong>Yang Menerima / Agen Pembayaran</strong> di Bukti Pembayaran Listrik</span>
+                        </label>
+                        <button type="button" onclick="applyListrikConfigToAllPeriods()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-semibold cursor-pointer transition">
+                            Terapkan ke semua bulan
+                        </button>
+                    </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
-                    <div>
-                        <label for="listrik-cfg-idpel" class="block text-[10.5px] font-bold text-slate-600 mb-0.5">ID Pelanggan / No. Meter PLN</label>
-                        <input type="text" id="listrik-cfg-idpel" oninput="saveListrikConfigField('idPelanggan', this.value)" placeholder="Mis. 533410123456" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-900 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label for="listrik-cfg-nama" class="block text-[10.5px] font-bold text-slate-600 mb-0.5">Nama Pelanggan (di Rekening PLN)</label>
-                        <input type="text" id="listrik-cfg-nama" oninput="saveListrikConfigField('namaPelanggan', this.value)" placeholder="SD NEGERI CIPTAGUMATI" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label for="listrik-cfg-daya" class="block text-[10.5px] font-bold text-slate-600 mb-0.5">Tarif / Daya (VA)</label>
-                        <input type="text" id="listrik-cfg-daya" oninput="saveListrikConfigField('tarifDaya', this.value)" placeholder="S-2 / 2200 VA" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label for="listrik-cfg-jenis" class="block text-[10.5px] font-bold text-slate-600 mb-0.5">Jenis Layanan PLN</label>
-                        <select id="listrik-cfg-jenis" onchange="saveListrikConfigField('jenisLayanan', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-amber-500 cursor-pointer">
-                            <option value="Pascabayar">Pascabayar (Tagihan Bulanan)</option>
-                            <option value="Prabayar (Token PLN)">Prabayar (Token / Pulsa Listrik)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label for="listrik-cfg-kanal" class="block text-[10.5px] font-bold text-slate-600 mb-0.5">Loket / Kanal Pembayaran</label>
-                        <input type="text" id="listrik-cfg-kanal" oninput="saveListrikConfigField('kanalBayar', this.value)" placeholder="Bank BJB / PLN Mobile / Loket" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-amber-500">
-                    </div>
-                </div>
-            </div>
+            </details>
 
-            <!-- Tabel A: Daftar Periode BNU Pembayaran Listrik -->
-            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-                <div class="bg-amber-50/70 border-b border-amber-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h4 class="font-bold text-xs text-amber-950"><i class="fa-solid fa-calendar-days text-amber-600 mr-1.5"></i>A. Daftar Periode Pembayaran Listrik (PLN) per BNU</h4>
-                        <p class="text-[11px] text-amber-900/75 mt-0.5">Otomatis ditarik dari BKU kode rekening <code>5.1.02.02.01.0061</code>. Klik tombol <strong>#</strong> untuk memilih BNU yang ingin dilengkapi struk &amp; dicetak.</p>
-                    </div>
-                    <button type="button" onclick="addListrikPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-plus"></i><span>+ Tambah Periode Listrik</span>
-                    </button>
+            <!-- Tabel 1: Daftar Periode BNU Pembayaran Listrik -->
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">1</span>
+                        <span>Daftar periode pembayaran listrik (PLN)</span>
+                    </h4>
+                    <button type="button" onclick="addListrikPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah periode</button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full excel-grid text-xs">
@@ -708,16 +572,17 @@
                 </div>
             </div>
 
-            <!-- Tabel B: Rincian Tagihan / Token PLN pada BNU Aktif -->
-            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-                <div class="bg-amber-50/70 border-b border-amber-200/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h4 class="font-bold text-xs text-amber-950"><i class="fa-solid fa-list-check text-amber-600 mr-1.5"></i>B. Rincian Tagihan / Token Listrik PLN (BNU Aktif)</h4>
-                        <p class="text-[11px] text-amber-900/75 mt-0.5">Catat uraian bulan tagihan, ID Pelanggan / 20 Digit Token, keterangan pemakaian (kWh), serta nominal pembayaran (otomatis klop BKU).</p>
+            <!-- Tabel 2: Rincian Tagihan / Token PLN pada BNU Aktif -->
+            <div class="spj-card overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="font-bold text-sm text-[#0f172a] flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#0d5da6] text-white inline-flex items-center justify-center text-[10px] font-bold">2</span>
+                        <span>Rincian tagihan / token PLN (BNU aktif)</span>
+                    </h4>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="switchHonorSheet('struk_listrik')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-[#0d5da6] border border-slate-200">Upload struk PLN &rarr;</button>
+                        <button type="button" onclick="addListrikRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-800 border border-slate-200">+ Tambah rincian</button>
                     </div>
-                    <button type="button" onclick="addListrikRecipient()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-plus"></i><span>+ Tambah Rincian Tagihan</span>
-                    </button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full excel-grid text-xs">
@@ -744,63 +609,88 @@
                 </div>
             </div>
 
-            <!-- Panel C: Upload Bukti Struk / Resi Pembayaran Listrik PLN -->
-            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                    <div>
-                        <h4 class="font-bold text-xs text-slate-900"><i class="fa-solid fa-receipt text-amber-600 mr-1.5"></i>C. Lampiran Bukti Struk / Resi Pembayaran PLN (Masuk Cetakan)</h4>
-                        <p class="text-[11px] text-slate-500 mt-0.5">Unggah foto struk pembayaran PLN, resi Bank BJB, atau tangkapan layar PLN Mobile / m-banking (otomatis masuk sheet <strong>Lampiran Struk PLN</strong> agar tidak pudar saat audit).</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <select id="listrik-struk-layout" onchange="updateListrikStrukLayout(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none cursor-pointer">
-                            <option value="1">1 Struk Penuh / Halaman</option>
-                            <option value="2" selected>2 Struk / Halaman</option>
-                            <option value="4">4 Struk Grid / Halaman</option>
+            <!-- Panel 3: Ringkasan Struk PLN (Lipat Rapi — Editor Utama di Tab Lampiran Struk PLN) -->
+            <details class="spj-card spj-disclosure overflow-hidden">
+                <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/70 transition">
+                    <span class="font-bold text-sm text-[#0f172a] inline-flex items-center gap-2">
+                        <span class="spj-disclosure-caret inline-block text-[10px] text-slate-400 transition-transform duration-150" aria-hidden="true">&#9656;</span>
+                        <span class="w-5 h-5 rounded-full bg-slate-700 text-white inline-flex items-center justify-center text-[10px] font-bold">3</span>
+                        <span>Lampiran struk PLN &amp; bukti transfer</span>
+                    </span>
+                    <span class="text-[11px] text-slate-400">Kelola langsung di sini atau di tab Lampiran Struk PLN</span>
+                </summary>
+                <div class="p-4 pt-3 border-t border-slate-100 space-y-3">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <select id="listrik-struk-layout" onchange="updateListrikStrukLayout(this.value)" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none cursor-pointer">
+                            <option value="1">1 Bukti Penuh / Halaman</option>
+                            <option value="2" selected>2 Bukti (Atas-Bawah / Halaman)</option>
+                            <option value="4">4 Bukti Grid / Halaman</option>
                         </select>
-                        <label class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-amber-600 hover:bg-amber-700 text-white border border-transparent transition">
-                            <i class="fa-solid fa-upload"></i><span>+ Upload Struk PLN</span>
+                        <label class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white">
+                            <span>+ Upload struk / bukti transfer</span>
                             <input type="file" multiple accept="image/*" onchange="handleListrikStrukUpload(this)" class="hidden">
                         </label>
                     </div>
+                    <div id="listrik-struk-photos-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
                 </div>
-                <div id="listrik-struk-photos-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
-            </div>
+            </details>
         </div>
     </div>
 
-    <!-- SHEET 3.2: DAFTAR_HONOR (LANDSCAPE) -->
+    <!-- SHEET 3.2: DAFTAR_HONOR (LANDSCAPE) / BUKTI PEMBAYARAN LISTRIK (PORTRAIT) -->
     <div id="honor-sheet-daftar" class="hidden">
-        <div class="max-w-[297mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-300 p-3">
+        <!-- Toolbar ringkas khusus Bukti Pembayaran Listrik (Portrait — tanpa tombol cetak ganda) -->
+        <div id="honor-listrik-daftar-bar" class="hidden max-w-[210mm] mx-auto mb-3 spj-card p-3.5 space-y-2.5 no-print">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs items-end">
+                <div>
+                    <label for="listrik-bar-vendor" class="block text-[11px] font-medium text-slate-500 mb-1">Agen / Toko Pembayaran</label>
+                    <select id="listrik-bar-vendor" onchange="selectListrikVendor(this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 outline-none focus:border-[#0d5da6] cursor-pointer">
+                        <option value="">-- Bayar Langsung (Bank BJB / PLN Mobile / Loket) --</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="listrik-bar-idpel" class="block text-[11px] font-medium text-slate-500 mb-1">ID Pelanggan / No. Meter PLN</label>
+                    <input type="text" id="listrik-bar-idpel" oninput="saveListrikConfigField('idPelanggan', this.value)" placeholder="Mis. 533410123456" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 outline-none focus:border-[#0d5da6]">
+                </div>
+                <div>
+                    <label class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                        <input type="checkbox" id="listrik-bar-ttd-penerima" onchange="toggleListrikTtdPenerima(this.checked)" class="w-4 h-4 accent-[#0d5da6] cursor-pointer rounded shrink-0">
+                        <span class="leading-tight">Kolom TTD &amp; Cap Agen/Toko</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        <div id="honor-daftar-landscape-bar" class="max-w-[297mm] mx-auto mb-3 spj-card p-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs">
-                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">ORIENTASI: LANDSCAPE</span>
-                    <span class="text-slate-600 hidden sm:inline">Sesuaikan lebar tabel, tinggi kotak TTD, ukuran huruf, atau jarak logo:</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-semibold">Landscape</span>
+                    <span class="text-slate-500 hidden sm:inline">Atur lebar tabel, tinggi kotak TTD, ukuran huruf, atau jarak logo.</span>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="toggleHonorLayoutPanel('daftar')" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-sliders"></i><span>Sesuaikan Tampilan</span>
+                    <button type="button" onclick="toggleHonorLayoutPanel('daftar')" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200">
+                        <i class="fa-solid fa-sliders text-slate-500"></i><span>Sesuaikan tampilan</span>
                     </button>
-                    <button type="button" onclick="resetHonorLayout('daftar')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        Reset Tampilan
+                    <button type="button" onclick="resetHonorLayout('daftar')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">
+                        Reset
                     </button>
                 </div>
             </div>
-            <div id="honor-layout-panel-daftar" class="hidden mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div id="honor-layout-panel-daftar" class="hidden mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Lebar Tabel Utama</span><span id="lbl-hdaf-tableW">100%</span></label>
-                    <input type="range" min="80" max="100" value="100" oninput="updateHonorLayoutSetting('daftar','tableW',this.value)" class="w-full accent-[#107c41]">
+                    <label class="flex justify-between font-medium text-slate-700 mb-1"><span>Lebar Tabel Utama</span><span id="lbl-hdaf-tableW" class="tabular-nums text-slate-500">100%</span></label>
+                    <input type="range" min="80" max="100" value="100" oninput="updateHonorLayoutSetting('daftar','tableW',this.value)" class="w-full accent-[#0d5da6]">
                 </div>
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-hdaf-rowH">36px</span></label>
-                    <input type="range" min="24" max="60" value="36" oninput="updateHonorLayoutSetting('daftar','rowH',this.value)" class="w-full accent-[#107c41]">
+                    <label class="flex justify-between font-medium text-slate-700 mb-1"><span>Tinggi Kotak TTD</span><span id="lbl-hdaf-rowH" class="tabular-nums text-slate-500">36px</span></label>
+                    <input type="range" min="24" max="60" value="36" oninput="updateHonorLayoutSetting('daftar','rowH',this.value)" class="w-full accent-[#0d5da6]">
                 </div>
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Ukuran Huruf</span><span id="lbl-hdaf-font">9pt</span></label>
-                    <input type="range" min="7.5" max="11" step="0.5" value="9" oninput="updateHonorLayoutSetting('daftar','font',this.value)" class="w-full accent-[#107c41]">
+                    <label class="flex justify-between font-medium text-slate-700 mb-1"><span>Ukuran Huruf</span><span id="lbl-hdaf-font" class="tabular-nums text-slate-500">9pt</span></label>
+                    <input type="range" min="7.5" max="11" step="0.5" value="9" oninput="updateHonorLayoutSetting('daftar','font',this.value)" class="w-full accent-[#0d5da6]">
                 </div>
                 <div>
-                    <label class="flex justify-between font-semibold text-slate-700 mb-1"><span>Jarak 2 Logo Kop</span><span class="logo-offset-label text-[#107c41]">4%</span></label>
-                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#107c41]">
+                    <label class="flex justify-between font-medium text-slate-700 mb-1"><span>Jarak 2 Logo Kop</span><span class="logo-offset-label text-[#0d5da6] tabular-nums">4%</span></label>
+                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#0d5da6]">
                 </div>
             </div>
         </div>
@@ -809,65 +699,47 @@
         </div>
     </div>
 
-    <!-- SHEET 3.2B: SK HONOR / SURAT PERJANJIAN KERJA 1 TAHUN (KHUSUS HONORER - PORTRAIT) -->
+    <!-- SHEET 3.2B: SK HONOR / SURAT PERJANJIAN KERJA 1 TAHUN -->
     <div id="honor-sheet-sk_honor" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-3.5 space-y-2.5 no-print">
+        <div class="max-w-[210mm] mx-auto mb-3 spj-card p-4 space-y-3 no-print">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-lg bg-emerald-50 text-[#107c41] flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-file-contract" aria-hidden="true"></i>
-                    </span>
-                    <div class="min-w-0">
-                        <div class="font-bold text-xs sm:text-sm text-slate-900">SK Honor — Surat Perjanjian Kerja (Masa Berlaku 1 Tahun)</div>
-                        <p class="text-[11px] text-slate-500">Khusus <strong>Guru Honorer, Tenaga Perpustakaan, OPS &amp; Penjaga Sekolah</strong> (Status Honorer). Identitas &amp; tugas ditarik otomatis dari <strong>Master Pegawai</strong> di Profil.</p>
-                    </div>
+                <div class="min-w-0">
+                    <div class="font-bold text-sm text-[#0f172a]">SK Honor — Surat Perjanjian Kerja (1 Tahun)</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Identitas ditarik otomatis dari Master Pegawai di Profil (khusus Honorer: Guru Honorer, Perpus, OPS &amp; Penjaga).</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" onclick="openProfilForHonorSkEmployee()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-300 transition" title="Isi atau perbarui TTL, Pendidikan, Alamat &amp; Mengajar Kelas di Master Pegawai Profil">
-                        <i class="fa-solid fa-user-pen text-[#0d5da6]"></i><span>Lengkapi di Profil</span>
-                    </button>
-                    <button type="button" onclick="syncHonorSkFromDaftarHonor(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition" title="Sinkronkan ulang dari Master Pegawai &amp; Daftar Honor">
-                        <i class="fa-solid fa-arrows-rotate text-[#107c41]"></i><span>Sinkron</span>
-                    </button>
-                    <button type="button" onclick="printActiveHonorSk()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-[#107c41] hover:bg-emerald-800 text-white border border-transparent transition">
-                        <i class="fa-solid fa-print"></i><span>Cetak SK Ini</span>
-                    </button>
-                    <button type="button" onclick="printAllHonorSk()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-emerald-50 text-[#107c41] border border-emerald-300 transition" title="Cetak seluruh SK Honor untuk semua pegawai Honorer yang memenuhi kriteria">
-                        <i class="fa-solid fa-copy"></i><span id="lbl-honor-sk-print-all">Cetak Semua SK</span>
-                    </button>
-                    <button type="button" onclick="exportHonorSkToWord()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-blue-50 text-[#0d5da6] border border-blue-200 transition">
-                        <i class="fa-solid fa-file-word"></i><span>Word (.doc)</span>
-                    </button>
+                    <button type="button" onclick="openProfilForHonorSkEmployee()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 transition">Lengkapi di Profil</button>
+                    <button type="button" onclick="syncHonorSkFromDaftarHonor(false)" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 transition">Sinkron</button>
+                    <button type="button" onclick="printAllHonorSk()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-[#0d5da6] border border-slate-200 transition" title="Cetak seluruh SK Honor untuk semua pegawai Honorer"><span id="lbl-honor-sk-print-all">Cetak Semua SK</span></button>
+                    <button type="button" onclick="exportHonorSkToWord()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 transition">Word (.doc)</button>
                 </div>
             </div>
 
-            <!-- Baris Kontrol Ringkas: Pihak Kedua (Honorer) + Nomor Surat + Masa Berlaku 1 Tahun -->
-            <div class="pt-2.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+            <div class="pt-2.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
                 <div class="sm:col-span-4">
-                    <label for="honor-sk-recipient-select" class="block text-[10.5px] font-bold text-[#107c41] mb-0.5">Pihak Kedua (Khusus Honorer)</label>
-                    <select id="honor-sk-recipient-select" onchange="selectHonorSkRecipient(this.value)" class="w-full rounded-lg border border-emerald-300 bg-emerald-50/40 px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-[#107c41] cursor-pointer"></select>
+                    <label for="honor-sk-recipient-select" class="block text-[11px] font-medium text-slate-500 mb-0.5">Pihak Kedua (Khusus Honorer)</label>
+                    <select id="honor-sk-recipient-select" onchange="selectHonorSkRecipient(this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-[#0d5da6] cursor-pointer"></select>
                 </div>
                 <div class="sm:col-span-4">
-                    <label for="honor-sk-nomor" class="block text-[10.5px] font-semibold text-slate-500 mb-0.5">Nomor Surat Perjanjian Kerja</label>
-                    <input type="text" id="honor-sk-nomor" oninput="updateHonorSkProfileQuickField('nomorSurat', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+                    <label for="honor-sk-nomor" class="block text-[11px] font-medium text-slate-500 mb-0.5">Nomor Surat Perjanjian Kerja</label>
+                    <input type="text" id="honor-sk-nomor" oninput="updateHonorSkProfileQuickField('nomorSurat', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
                 </div>
                 <div class="sm:col-span-2">
-                    <label for="honor-sk-tanggal" class="block text-[10.5px] font-semibold text-slate-500 mb-0.5">Tgl. Mulai (1 Thn)</label>
-                    <input type="date" id="honor-sk-tanggal" onchange="updateHonorSkConfigQuickField('tanggalIso', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+                    <label for="honor-sk-tanggal" class="block text-[11px] font-medium text-slate-500 mb-0.5">Tgl. Mulai</label>
+                    <input type="date" id="honor-sk-tanggal" onchange="updateHonorSkConfigQuickField('tanggalIso', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#0d5da6]">
                 </div>
                 <div class="sm:col-span-2">
-                    <label for="honor-sk-sampai" class="block text-[10.5px] font-semibold text-slate-500 mb-0.5">Berlaku Sampai</label>
-                    <input type="date" id="honor-sk-sampai" onchange="updateHonorSkConfigQuickField('masaBerlakuSampaiIso', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+                    <label for="honor-sk-sampai" class="block text-[11px] font-medium text-slate-500 mb-0.5">Berlaku Sampai</label>
+                    <input type="date" id="honor-sk-sampai" onchange="updateHonorSkConfigQuickField('masaBerlakuSampaiIso', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#0d5da6]">
                 </div>
             </div>
 
-            <!-- Strip Status Sumber Profil + Pengaturan Font & TTD -->
-            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-slate-500">
                 <div id="honor-sk-profil-summary" class="truncate">Identitas ditarik otomatis dari Master Daftar Guru &amp; Pegawai di Profil.</div>
                 <div class="flex items-center gap-3 shrink-0">
-                    <div class="flex items-center gap-1">
-                        <span class="font-semibold text-slate-500">Font:</span>
-                        <select id="honor-sk-font-size" onchange="updateHonorSkConfigQuickField('fontSizePt', this.value)" class="rounded-lg border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-bold text-slate-800 outline-none cursor-pointer">
+                    <div class="flex items-center gap-1.5">
+                        <span>Font:</span>
+                        <select id="honor-sk-font-size" onchange="updateHonorSkConfigQuickField('fontSizePt', this.value)" class="rounded-lg border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-800 outline-none cursor-pointer">
                             <option value="10">10pt</option>
                             <option value="10.5">10.5pt</option>
                             <option value="11">11pt</option>
@@ -875,8 +747,8 @@
                             <option value="12">12pt</option>
                         </select>
                     </div>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700" title="Tambahkan kolom tanda tangan Pihak Kedua di sebelah kiri Kepala Sekolah">
-                        <input type="checkbox" id="honor-sk-show-p2-sig" onchange="updateHonorSkConfigQuickField('showPihakKeduaSig', this.checked)" class="accent-[#107c41]">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700" title="Tambahkan kolom tanda tangan Pihak Kedua di sebelah kiri Kepala Sekolah">
+                        <input type="checkbox" id="honor-sk-show-p2-sig" onchange="updateHonorSkConfigQuickField('showPihakKeduaSig', this.checked)" class="accent-[#0d5da6]">
                         <span>TTD Pihak II</span>
                     </label>
                 </div>
@@ -889,44 +761,31 @@
 
     <!-- SHEET 3.3A: SK / SURAT TUGAS PEMBINA EKSTRAKURIKULER (PORTRAIT) -->
     <div id="honor-sheet-sk" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-3.5 space-y-2.5 no-print">
+        <div class="max-w-[210mm] mx-auto mb-3 spj-card p-4 space-y-3 no-print">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
-                    </span>
-                    <div class="min-w-0">
-                        <div class="font-bold text-xs sm:text-sm text-slate-900">SK / Surat Tugas Pembina Ekstrakurikuler (Otomatis)</div>
-                        <p class="text-[11px] text-slate-500">Kop surat, Kepala Sekolah &amp; daftar pembina otomatis ditarik dari aplikasi. Klik teks pada kertas untuk mengedit langsung.</p>
-                    </div>
+                <div class="min-w-0">
+                    <div class="font-bold text-sm text-[#0f172a]">SK / Surat Tugas Pembina Ekstrakurikuler</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Kop surat, Kepala Sekolah &amp; daftar pembina terisi otomatis. Klik teks pada kertas untuk mengedit langsung.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" onclick="regenerateEkskulSkAuto()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent transition">
-                        <i class="fa-solid fa-arrows-rotate"></i><span>Sinkron Otomatis</span>
-                    </button>
-                    <button type="button" onclick="copyEkskulSkToAllPeriods()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition" title="Salin SK ini ke seluruh periode bulan ekskul agar konsisten 1 tahun">
-                        <i class="fa-regular fa-copy"></i><span>Salin ke Semua Bulan</span>
-                    </button>
-                    <button type="button" onclick="printCurrentHonorSheet()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition">
-                        <i class="fa-solid fa-print"></i><span>Cetak SK</span>
-                    </button>
-                    <button type="button" onclick="exportEkskulSkToWord()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-blue-50 text-[#0d5da6] border border-blue-200 transition">
-                        <i class="fa-solid fa-file-word"></i><span>Unduh Word (.doc)</span>
-                    </button>
+                    <button type="button" onclick="openProfilForEkskulTrainers()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-[#0d5da6] border border-slate-200 transition">Pembina luar (Profil)</button>
+                    <button type="button" onclick="regenerateEkskulSkAuto()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white transition">Sinkron otomatis</button>
+                    <button type="button" onclick="copyEkskulSkToAllPeriods()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition">Salin ke semua bulan</button>
+                    <button type="button" onclick="exportEkskulSkToWord()" class="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 transition">Word (.doc)</button>
                 </div>
             </div>
-            <div class="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+            <div class="pt-2.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
                 <div class="sm:col-span-5">
-                    <label for="ekskul-sk-nomor" class="block text-[10.5px] font-semibold text-slate-500 mb-0.5">Nomor SK / Surat Tugas</label>
-                    <input type="text" id="ekskul-sk-nomor" oninput="updateEkskulSkQuickField('nomorSk', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+                    <label for="ekskul-sk-nomor" class="block text-[11px] font-medium text-slate-500 mb-0.5">Nomor SK / Surat Tugas</label>
+                    <input type="text" id="ekskul-sk-nomor" oninput="updateEkskulSkQuickField('nomorSk', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
                 </div>
                 <div class="sm:col-span-4">
-                    <label for="ekskul-sk-tanggal" class="block text-[10.5px] font-semibold text-slate-500 mb-0.5">Tanggal Ditetapkan</label>
-                    <input type="date" id="ekskul-sk-tanggal" onchange="updateEkskulSkQuickField('tanggalSkIso', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
+                    <label for="ekskul-sk-tanggal" class="block text-[11px] font-medium text-slate-500 mb-0.5">Tanggal Ditetapkan</label>
+                    <input type="date" id="ekskul-sk-tanggal" onchange="updateEkskulSkQuickField('tanggalSkIso', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-[#0d5da6]">
                 </div>
                 <div class="sm:col-span-3">
-                    <label for="ekskul-sk-ta" class="block text-[10.5px] font-semibold text-slate-500 mb-0.5">Tahun Pelajaran</label>
-                    <input type="text" id="ekskul-sk-ta" oninput="updateEkskulSkQuickField('tahunPelajaran', this.value)" placeholder="2026/2027" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-[#0d5da6]">
+                    <label for="ekskul-sk-ta" class="block text-[11px] font-medium text-slate-500 mb-0.5">Tahun Pelajaran</label>
+                    <input type="text" id="ekskul-sk-ta" oninput="updateEkskulSkQuickField('tahunPelajaran', this.value)" placeholder="2026/2027" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#0d5da6]">
                 </div>
             </div>
         </div>
@@ -937,11 +796,11 @@
 
     <!-- SHEET 3.3B: JADWAL & KEHADIRAN PEMBINA EKSKUL (LANDSCAPE) -->
     <div id="honor-sheet-jadwal" class="hidden">
-        <div class="max-w-[297mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-300 p-3">
+        <div class="max-w-[297mm] mx-auto mb-3 spj-card p-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2">
-                    <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-bold">ORIENTASI: LANDSCAPE</span>
-                    <span class="text-slate-600">Jadwal pertemuan, materi kegiatan &amp; daftar kehadiran pembina ekstrakurikuler (edit pada tab 1. MASTER)</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-semibold">Landscape</span>
+                    <span class="text-slate-500">Jadwal pertemuan, materi kegiatan &amp; daftar kehadiran pembina ekstrakurikuler (edit pada tab Data Penerima).</span>
                 </div>
             </div>
         </div>
@@ -952,11 +811,11 @@
 
     <!-- SHEET 3.3C: DOKUMENTASI FOTO KEGIATAN EKSKUL (PORTRAIT) -->
     <div id="honor-sheet-foto" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-300 p-3">
+        <div class="max-w-[210mm] mx-auto mb-3 spj-card p-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2">
-                    <span class="px-2 py-0.5 rounded bg-pink-100 text-pink-900 font-bold">ORIENTASI: PORTRAIT</span>
-                    <span class="text-slate-600">Lampiran dokumentasi foto kegiatan ekstrakurikuler (unggah &amp; atur tata letak pada tab 1. MASTER)</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-semibold">Portrait</span>
+                    <span class="text-slate-500">Lampiran dokumentasi foto kegiatan ekstrakurikuler (unggah &amp; atur tata letak pada tab Data Penerima).</span>
                 </div>
             </div>
         </div>
@@ -965,32 +824,25 @@
         </div>
     </div>
 
-    <!-- SHEET 3.3D: UPLOAD & CETAK SERTIFIKAT PEMBINA EKSTRAKURIKULER (LPJ BOSP - PORTRAIT) -->
+    <!-- SHEET 3.3D: UPLOAD & CETAK SERTIFIKAT PEMBINA EKSTRAKURIKULER -->
     <div id="honor-sheet-sertifikat" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-200 p-3.5 space-y-3 no-print">
+        <div class="max-w-[210mm] mx-auto mb-3 spj-card p-4 space-y-3 no-print">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-certificate" aria-hidden="true"></i>
-                    </span>
-                    <div class="min-w-0">
-                        <div class="font-bold text-xs sm:text-sm text-slate-900">Upload Sertifikat / Bukti Kompetensi Pembina (Pendukung LPJ)</div>
-                        <p class="text-[11px] text-slate-500">Mendukung unggah <strong>Gambar (.jpg / .png / .webp)</strong> maupun <strong>PDF (.pdf)</strong> sertifikat KMD/pelatih, siap cetak utuh untuk lampiran LPJ BOSP.</p>
-                    </div>
+                <div class="min-w-0">
+                    <div class="font-bold text-sm text-[#0f172a]">Sertifikat / Bukti Kompetensi Pembina (LPJ)</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Mendukung unggah Gambar (.jpg / .png) maupun PDF sertifikat KMD/pelatih.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <select id="ekskul-cert-pick-pembina" title="Pilih Pembina pemilik sertifikat" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none max-w-[200px]"></select>
-                    <label class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent transition">
-                        <i class="fa-solid fa-upload"></i><span>+ Upload Sertifikat (Gambar/PDF)</span>
+                    <select id="ekskul-cert-pick-pembina" title="Pilih Pembina pemilik sertifikat" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none max-w-[190px]"></select>
+                    <label class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white transition">
+                        <span>+ Upload sertifikat</span>
                         <input type="file" multiple accept="image/*,.pdf,application/pdf" onchange="handleEkskulCertUpload(this)" class="hidden">
                     </label>
-                    <select id="ekskul-cert-layout" onchange="updateEkskulCertLayout(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none cursor-pointer">
-                        <option value="1">1 Sertifikat Penuh / Hal</option>
+                    <select id="ekskul-cert-layout" onchange="updateEkskulCertLayout(this.value)" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none cursor-pointer">
+                        <option value="1">1 Sertifikat / Hal</option>
                         <option value="2">2 Sertifikat / Hal</option>
                     </select>
-                    <button type="button" onclick="copyEkskulCertsToAllPeriods()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition" title="Salin sertifikat pembina ini ke seluruh bulan ekskul (Jan–Des) agar tidak perlu unggah ulang">
-                        <i class="fa-regular fa-copy"></i><span>Salin ke Semua Bulan</span>
-                    </button>
+                    <button type="button" onclick="copyEkskulCertsToAllPeriods()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition">Salin ke semua bulan</button>
                 </div>
             </div>
             <div id="ekskul-certs-editor-list" class="space-y-2"></div>
@@ -1000,18 +852,30 @@
         </div>
     </div>
 
-    <!-- SHEET 3.4: LAMPIRAN BUKTI STRUK / RESI PEMBAYARAN LISTRIK PLN (PORTRAIT) -->
+    <!-- SHEET 3.4: LAMPIRAN BUKTI TRANSFER & STRUK PEMBAYARAN LISTRIK PLN -->
     <div id="honor-sheet-struk_listrik" class="hidden">
-        <div class="max-w-[210mm] mx-auto mb-3 bg-white rounded-xl shadow-sm border border-slate-300 p-3 no-print">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex items-center gap-2">
-                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">ORIENTASI: PORTRAIT</span>
-                    <span class="text-slate-600">Lampiran bukti struk/resi pembayaran tagihan listrik PLN (unggah atau atur tata letak pada tab <strong>Data Pembayaran Listrik</strong>).</span>
+        <div class="max-w-[210mm] mx-auto mb-3 spj-card p-4 space-y-3 no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div class="min-w-0">
+                    <div class="font-bold text-sm text-[#0f172a]">Bukti Transfer Bank &amp; Struk PLN Asli</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Unggah 1&ndash;4 foto bukti transfer atau struk PLN agar tersusun rapi pada satu halaman cetak.</p>
                 </div>
-                <button type="button" onclick="printCurrentHonorSheet()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white transition">
-                    <i class="fa-solid fa-print"></i><span>Cetak Lampiran Struk</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <select id="listrik-struk-bar-vendor" onchange="selectListrikVendor(this.value)" title="Pilih Agen / Toko Pembayaran Listrik dari Master Rekanan" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none max-w-[210px] cursor-pointer">
+                        <option value="">-- Bayar Langsung (Bank/PLN) --</option>
+                    </select>
+                    <select id="listrik-struk-bar-layout" onchange="updateListrikStrukLayout(this.value)" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none cursor-pointer">
+                        <option value="1">1 Bukti / Hal</option>
+                        <option value="2" selected>2 Bukti / Hal</option>
+                        <option value="4">4 Bukti / Hal</option>
+                    </select>
+                    <label class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white transition">
+                        <span>+ Upload struk / bukti</span>
+                        <input type="file" multiple accept="image/*" onchange="handleListrikStrukUpload(this)" class="hidden">
+                    </label>
+                </div>
             </div>
+            <div id="listrik-struk-sheet-photos-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
         </div>
         <div class="overflow-x-auto pb-4">
             <div id="render-honor-struk-listrik-single" class="max-w-[210mm] mx-auto"></div>

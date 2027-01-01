@@ -179,12 +179,16 @@ async function _executeRkasImportFromBuffer(buf, fileName, ext, autoRedirected =
     }
     applyParsedRkasRincianToState(res, fileName);
     const enrichedCount = enrichAllSpjItemsFromRkas(true);
+    const enrichedKonsCount = typeof enrichAllKonsumsiHargaFromRkas === 'function' ? enrichAllKonsumsiHargaFromRkas(true) : 0;
     renderDualUploadStatusPills();
     const rec = typeof computeRkasVsBkuReconciliation === 'function' ? computeRkasVsBkuReconciliation() : null;
     const prefix = autoRedirected
         ? 'Anti-Tubrukan Aktif: File terdeteksi sebagai Kertas Kerja RKAS (bukan BKU), otomatis disimpan ke Pagu RKAS tanpa mengubah BKU! '
         : '';
-    const enrichInfo = enrichedCount > 0 ? ` • ${enrichedCount} rincian nota SPJ diperkaya Volume & Harga Satuan` : '';
+    const enrichParts = [];
+    if (enrichedCount > 0) enrichParts.push(`${enrichedCount} rincian nota SPJ diperkaya Volume & Harga Satuan`);
+    if (enrichedKonsCount > 0) enrichParts.push(`${enrichedKonsCount} konsumsi disesuaikan ke Harga Satuan RKAS`);
+    const enrichInfo = enrichParts.length > 0 ? ` • ${enrichParts.join(' & ')}` : '';
     const sisaInfo = rec ? ` (${rec.counts.unspentTotal} kegiatan belum lunas: ${fmtRp(rec.totalSisaPositif)})` : '';
     toast(`${prefix}RKAS "${fileName}" tersimpan (${res.items.length} rincian • ${fmtRp(rec ? rec.totalRkas : res.detectedPagu)})${sisaInfo}${enrichInfo}.`, 'success');
 }
@@ -207,8 +211,25 @@ async function _executeBkuImportFromBuffer(buf, fileName, ext, autoRedirected = 
     if (autoRedirected) {
         toast('Anti-Tubrukan Aktif: File terdeteksi sebagai Realisasi BKU (memuat Tanggal & BNU), otomatis dialihkan ke Buku Kas Umum tanpa menimpa Pagu RKAS!', 'info');
     }
+    // Pra-sinkronisasi Kaldik & Libur Nasional bila file BKU berasal dari tahun baru (mis. 2028/2029) sebelum distribusi tanggal otomatis
+    if (typeof ensureCalendarYearsSynced === 'function') {
+        const bkuYears = Array.from(new Set([
+            ...drafts.map(d => String(d?.bulanKey || d?.tanggal || '').slice(0, 4)),
+            ...ledgerRows.map(r => String(r?.bulanKey || r?.tanggal || '').slice(0, 4))
+        ].map(y => parseInt(y, 10)).filter(y => Number.isFinite(y) && y >= 2024 && y <= 2099)));
+        const needPreSync = bkuYears.some(y => typeof getCalendarYearCoverage === 'function' ? !getCalendarYearCoverage(y).isFullyCovered : true);
+        if (needPreSync && bkuYears.length > 0) {
+            await ensureCalendarYearsSynced(bkuYears, { timeoutMs: 3500 }).catch(() => {});
+        }
+    }
     await mergeImportedDraftsByMonth(drafts, ledgerRows);
     renderDualUploadStatusPills();
+    if (typeof computeRkasVsBkuReconciliation === 'function') {
+        const recCheck = computeRkasVsBkuReconciliation();
+        if (recCheck.hasRkasItems && recCheck.totalRkas > 0 && recCheck.totalRealisasi > recCheck.totalRkas + 1000) {
+            toast(`Perhatian: Realisasi BKU (${fmtRp(recCheck.totalRealisasi)}) melebihi Pagu RKAS tersimpan (${fmtRp(recCheck.totalRkas)}). Jika Anda berganti sekolah atau revisi anggaran, unggah juga Kertas Kerja RKAS yang sesuai di Kotak B.`, 'info');
+        }
+    }
 }
 
 async function routeSmartArkasUpload(file, intendedTarget = 'bku') {
@@ -388,6 +409,8 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
             jumlahPeserta: m.jumlahPeserta,
             volumePerOrang: m.volumePerOrang,
             hargaSatuan: m.hargaSatuan,
+            hargaManual: Boolean(m.hargaManual),
+            hargaSource: m.hargaSource || '',
             totalPorsi: m.totalPorsi,
             ketTamu: m.ketTamu || '',
             namaTamu: m.namaTamu || '',
@@ -482,15 +505,17 @@ function captureManualEditsSnapshotByBnu(importedMonths) {
         if (!mk || !bnu || bnu === '-') return;
         const meta = {
             tanggalBayar: pj.tanggalBayar || '',
+            tanggalNtpn: pj.tanggalNtpn || '',
             ntpn: pj.ntpn || '',
             kodeBilling: pj.kodeBilling || '',
             keterangan: pj.keterangan || ''
         };
-        if (!meta.ntpn && !meta.kodeBilling && !meta.tanggalBayar && !meta.keterangan) return;
+        if (!meta.ntpn && !meta.kodeBilling && !meta.tanggalBayar && !meta.tanggalNtpn && !meta.keterangan) return;
         const mergeInto = (k) => {
             const cur = snap.pajakByKey[k] || {};
             snap.pajakByKey[k] = {
                 tanggalBayar: cur.tanggalBayar || meta.tanggalBayar,
+                tanggalNtpn: cur.tanggalNtpn || meta.tanggalNtpn,
                 ntpn: cur.ntpn || meta.ntpn,
                 kodeBilling: cur.kodeBilling || meta.kodeBilling,
                 keterangan: cur.keterangan || meta.keterangan
@@ -671,7 +696,18 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
             if (saved.jumlahPeserta) m.jumlahPeserta = saved.jumlahPeserta;
             if (saved.volumePerOrang) m.volumePerOrang = saved.volumePerOrang;
             if (saved.hargaSatuan) m.hargaSatuan = saved.hargaSatuan;
+            if (saved.hargaManual) m.hargaManual = true;
+            if (saved.hargaSource) m.hargaSource = saved.hargaSource;
             if (saved.totalPorsi) m.totalPorsi = saved.totalPorsi;
+        } else if (saved.hargaManual && Number(saved.hargaSatuan) > 0) {
+            m.hargaSatuan = Number(saved.hargaSatuan);
+            m.hargaManual = true;
+            m.hargaSource = 'manual';
+            if (Number(m.nominal) > 0) {
+                m.totalPorsi = Math.max(1, Math.round(Number(m.nominal) / m.hargaSatuan));
+                m.jumlahPeserta = m.totalPorsi;
+                m.volumePerOrang = 1;
+            }
         }
         if (saved.photoGrid) {
             m.photoGrid = _deepClonePlain(saved.photoGrid);
@@ -793,6 +829,7 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
             if (!pj.ntpn && saved.ntpn) { pj.ntpn = saved.ntpn; touched = true; }
             if (!pj.kodeBilling && saved.kodeBilling) { pj.kodeBilling = saved.kodeBilling; touched = true; }
             if (!pj.tanggalBayar && saved.tanggalBayar) { pj.tanggalBayar = saved.tanggalBayar; touched = true; }
+            if (!pj.tanggalNtpn && saved.tanggalNtpn) { pj.tanggalNtpn = saved.tanggalNtpn; touched = true; }
             if (saved.keterangan && (!pj.keterangan || pj.keterangan === 'BOS Reguler')) { pj.keterangan = saved.keterangan; }
             if (touched) stats.pajakRestored++;
         });

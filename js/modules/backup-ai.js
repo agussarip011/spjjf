@@ -476,16 +476,12 @@ function buildFocusedBnuTableFooterRow(colspan, shownCount, totalInMonthCount, f
     if (hiddenCount <= 0) return '';
     const monthLbl = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(appState.activeMonth || 'all') : (appState.activeMonth || '');
     return `
-        <tr class="bg-blue-50/75 border-t border-blue-200">
+        <tr class="bg-slate-50/75 border-t border-slate-100">
             <td colspan="${colspan}" class="py-2 px-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                    <div class="flex items-center gap-2 text-slate-700">
-                        <span class="px-2 py-0.5 rounded-md bg-[#0d5da6] text-white font-mono text-[10.5px] font-bold">Fokus ${esc(focusNoBukti)}</span>
-                        <span>Menampilkan khusus <strong>${esc(focusNoBukti)}</strong> (${shownCount} ${esc(unitLabel)}) agar tidak menumpuk &mdash; ${hiddenCount} ${esc(unitLabel)} lain pada <strong>${esc(monthLbl)}</strong> disembunyikan sementara.</span>
-                    </div>
-                    <button type="button" onclick="clearActiveBnuFocus(true)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100 border border-blue-300 text-[#0d5da6] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0">
-                        <i class="fa-solid fa-layer-group text-[10px]"></i>
-                        <span>Tampilkan Semua (${totalInMonthCount})</span>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-slate-500">
+                    <span>Menampilkan khusus <strong class="font-mono text-slate-800">${esc(focusNoBukti)}</strong> &middot; ${hiddenCount} ${esc(unitLabel)} lain pada ${esc(monthLbl)} disembunyikan sementara.</span>
+                    <button type="button" onclick="clearActiveBnuFocus(true)" class="text-[#0d5da6] hover:underline text-[11.5px] font-semibold cursor-pointer shrink-0 transition">
+                        Tampilkan semua (${totalInMonthCount})
                     </button>
                 </div>
             </td>
@@ -651,42 +647,40 @@ function renderSpjReturnBanner() {
         const curInfo = curIdx >= 0 ? breakdown[curIdx] : null;
         const prevMonthInfo = curIdx > 0 ? breakdown[curIdx - 1] : null;
         const nextMonthInfo = (curIdx >= 0 && curIdx < breakdown.length - 1) ? breakdown[curIdx + 1] : null;
-        let statusPill = '';
+        let statusText = '';
         if (curInfo) {
             if (curInfo.status === 'done') {
-                statusPill = `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10.5px] shrink-0">${curInfo.bnuCount} BNU &bull; ${curInfo.belanjaCount} rincian</span>`;
+                statusText = `${curInfo.bnuCount} BNU · ${curInfo.belanjaCount} rincian`;
             } else if (curInfo.status === 'nihil') {
-                statusPill = `<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 font-bold text-[10.5px] shrink-0">Bulan Nihil Belanja</span>`;
+                statusText = 'Bulan Nihil Belanja';
             } else {
-                statusPill = `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10.5px] shrink-0">Belum Dikerjakan</span>`;
+                statusText = 'Belum Dikerjakan';
             }
         }
         el.classList.remove('hidden');
         el.innerHTML = `
-            <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex flex-wrap items-center gap-2 min-w-0">
-                    <button type="button" onclick="returnFromBnuJump()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition shrink-0">
-                        <i class="fa-solid fa-arrow-left text-[11px]"></i>
+            <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button type="button" onclick="returnFromBnuJump()" class="min-h-[38px] px-4 py-2 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[13px] font-semibold cursor-pointer inline-flex items-center gap-2 shadow-xs transition shrink-0">
+                        <i class="fa-solid fa-arrow-left text-xs text-white/95"></i>
                         <span>Kembali ke ${esc(ctx.originLabel || 'Smart Import BKU')}</span>
                     </button>
-                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold shrink-0"><i class="fa-regular fa-calendar mr-1 text-[10px]"></i>${esc(monthLbl)}</span>
-                        ${statusPill}
-                        <span class="hidden md:inline text-[11px] text-slate-600 font-medium">Menampilkan rincian Referensi BKU bulan terpilih</span>
-                    </div>
+                    <span class="h-3.5 w-px bg-slate-200 shrink-0 hidden sm:inline-block"></span>
+                    <span class="font-semibold text-slate-800 shrink-0">${esc(monthLbl)}</span>
+                    ${statusText ? `<span class="hidden sm:inline text-[11px] text-slate-500 truncate">&middot; ${esc(statusText)}</span>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${prevMonthInfo ? `
-                        <button type="button" onclick="stepImportReferensiMonth(-1)" title="Pindah ke bulan ${esc(prevMonthInfo.namaBulan)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
-                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        <button type="button" onclick="stepImportReferensiMonth(-1)" title="Pindah ke bulan ${esc(prevMonthInfo.namaBulan)}" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1 transition">
+                            <i class="fa-solid fa-chevron-left text-[9px]"></i>
                             <span>${esc(prevMonthInfo.shortBulan)}</span>
                         </button>` : ''}
                     ${nextMonthInfo ? `
-                        <button type="button" onclick="stepImportReferensiMonth(1)" title="Pindah ke bulan ${esc(nextMonthInfo.namaBulan)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
+                        <button type="button" onclick="stepImportReferensiMonth(1)" title="Pindah ke bulan ${esc(nextMonthInfo.namaBulan)}" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1 transition">
                             <span>${esc(nextMonthInfo.shortBulan)}</span>
-                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            <i class="fa-solid fa-chevron-right text-[9px]"></i>
                         </button>` : ''}
-                    <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition">
+                    <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition">
                         <i class="fa-solid fa-xmark text-xs"></i>
                     </button>
                 </div>
@@ -698,22 +692,22 @@ function renderSpjReturnBanner() {
     if (ctx.kind === 'sk_to_profil') {
         el.classList.remove('hidden');
         el.innerHTML = `
-            <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex flex-wrap items-center gap-2 min-w-0">
-                    <button type="button" onclick="returnFromBnuJump()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition shrink-0">
-                        <i class="fa-solid fa-arrow-left text-[11px]"></i>
+            <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button type="button" onclick="returnFromBnuJump()" class="min-h-[38px] px-4 py-2 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[13px] font-semibold cursor-pointer inline-flex items-center gap-2 shadow-xs transition shrink-0">
+                        <i class="fa-solid fa-arrow-left text-xs text-white/95"></i>
                         <span>Kembali ke ${esc(ctx.originLabel || 'SK Honor (1 Tahun)')}</span>
                     </button>
-                    <span class="text-[11px] text-slate-700 font-medium">Lengkapi <strong>Status</strong>, <strong>Tugas / Mengajar Kelas</strong>, <strong>TTL</strong>, <strong>Pendidikan</strong> &amp; <strong>Alamat</strong>${ctx.uraian ? ` untuk <strong>${esc(ctx.uraian)}</strong>` : ''}, lalu klik Kembali.</span>
+                    <span class="text-[11px] text-slate-600 truncate">Lengkapi Status, Tugas, TTL, Pendidikan &amp; Alamat${ctx.uraian ? ` untuk <strong class="text-slate-800">${esc(ctx.uraian)}</strong>` : ''}, lalu klik Kembali.</span>
                 </div>
-                <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition">
+                <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition shrink-0">
                     <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
             </div>`;
         return;
     }
 
-    // MODE C: Lompatan BNU (Referensi BKU / Audit BNU / Konsumsi -> PBJ)
+    // MODE C: Lompatan BNU (Referensi BKU / Audit BNU / Konsumsi -> PBJ) — 1 baris tipis anti-slop
     const backLabel = ctx.originLabel
         ? `Kembali ke ${ctx.originLabel}`
         : (ctx.source === 'audit' ? 'Kembali ke Audit BNU' : (ctx.source === 'konsumsi' ? 'Kembali ke Konsumsi & Rapat' : 'Kembali ke Referensi BKU'));
@@ -722,56 +716,48 @@ function renderSpjReturnBanner() {
     const hasPrev = idx > 0;
     const hasNext = idx >= 0 && idx < queue.length - 1;
     const posBadge = (idx >= 0 && queue.length > 1)
-        ? `<span class="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-[10.5px] font-bold text-[#0d5da6] tabular-nums shrink-0">${idx + 1} / ${queue.length} BNU</span>`
+        ? `<span class="text-[11px] font-semibold text-slate-500 tabular-nums shrink-0 px-1">${idx + 1}/${queue.length}</span>`
         : '';
-    const catLbl = SPJ_JUMP_CAT_LABEL[ctx.kategori] || String(ctx.kategori || 'SPJ').toUpperCase();
     const monthLbl = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(ctx.bulanKey || 'all') : (ctx.bulanKey || '');
     const canFocus = Boolean(ctx.noBukti && ctx.noBukti !== '-' && ctx.kategori !== 'pajak');
-    let konsumsiPbjBtnHtml = '';
-    if (ctx.kategori === 'konsumsi' && ctx.noBukti && ctx.noBukti !== '-') {
-        const bnuUp = String(ctx.noBukti).trim().toUpperCase();
-        const kDraft = (appState.drafts || []).find(d => d.kategori === 'konsumsi' && getDraftMonthKey(d) === ctx.bulanKey && String(d.noBukti || '').trim().toUpperCase() === bnuUp);
-        const kMtg = (appState.meetings || []).find(m => getMeetingMonthKey(m) === ctx.bulanKey && String(m.nomorBnu || '').trim().toUpperCase() === bnuUp);
-        const isKonsNon = kDraft?.jalurPengadaan === 'non_siplah' || kMtg?.jalurPengadaan === 'non_siplah';
-        konsumsiPbjBtnHtml = `<button type="button" onclick="openKonsumsiPbjDoc('${esc(ctx.bulanKey || 'all')}', '${esc(bnuUp)}')" class="px-2.5 py-1.5 rounded-lg ${isKonsNon ? 'bg-violet-700 hover:bg-violet-800 text-white' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'} font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition" title="${isKonsNon ? 'Buka 7 Sheet PBJ Lengkap (Non-SIPLah)' : 'Buka Workplan (SIPLah)'} untuk ${esc(bnuUp)}"><i class="fa-solid ${isKonsNon ? 'fa-folder-open' : 'fa-file-invoice-dollar'} text-[10px]"></i><span>${isKonsNon ? 'Buka 7 Sheet (Non-SIPLah)' : 'Buka Workplan (SIPLah)'}</span></button>`;
-    }
+    // Catatan: Untuk kategori 'konsumsi', tombol Buka Workplan (SIPLah) / Non-SIPLah sudah tersedia
+    // sebagai tombol utama pada kartu Rincian BNU di panel kanan sehingga tidak diduplikasi di banner.
     const focusBtnHtml = canFocus
         ? (ctx.focusOnly
-            ? `<button type="button" onclick="toggleActiveBnuFocus()" title="Sedang menampilkan khusus ${esc(ctx.noBukti)}. Klik untuk melihat seluruh BNU di bulan ini." class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold cursor-pointer inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-layer-group text-[10px]"></i><span class="hidden md:inline">Tampilkan Semua</span></button>`
-            : `<button type="button" onclick="toggleActiveBnuFocus()" title="Saring kembali agar hanya menampilkan ${esc(ctx.noBukti)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 border border-blue-300 text-[#0d5da6] font-bold cursor-pointer inline-flex items-center gap-1.5 transition"><i class="fa-solid fa-crosshairs text-[10px]"></i><span class="hidden md:inline">Fokus ${esc(ctx.noBukti)}</span></button>`)
+            ? `<button type="button" onclick="toggleActiveBnuFocus()" title="Sedang menampilkan khusus ${esc(ctx.noBukti)}. Klik untuk melihat seluruh BNU di bulan ini." class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0"><span>Tampilkan semua</span></button>`
+            : `<button type="button" onclick="toggleActiveBnuFocus()" title="Saring kembali agar hanya menampilkan ${esc(ctx.noBukti)}" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-[#0d5da6] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0"><span>Fokus ${esc(ctx.noBukti)}</span></button>`)
         : '';
 
     el.classList.remove('hidden');
     el.innerHTML = `
-        <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-2 min-w-0">
-                <button type="button" onclick="returnFromBnuJump()" class="px-3 py-1.5 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition shrink-0">
-                    <i class="fa-solid fa-arrow-left text-[11px]"></i>
+        <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2 flex items-center justify-between gap-2.5 text-xs">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <button type="button" onclick="returnFromBnuJump()" class="min-h-[38px] px-4 py-2 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[13px] font-semibold cursor-pointer inline-flex items-center gap-2 shadow-xs transition shrink-0">
+                    <i class="fa-solid fa-arrow-left text-xs text-white/95"></i>
                     <span>${esc(backLabel)}</span>
                 </button>
                 ${breadcrumbHtml}
-                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-mono text-[11px] font-bold shrink-0">${esc(ctx.noBukti || 'PAJAK')}</span>
-                    <span class="px-2 py-0.5 rounded-md bg-blue-100 text-[#0b4f90] font-bold text-[10.5px] shrink-0">${esc(catLbl)}</span>
-                    ${monthLbl ? `<span class="hidden sm:inline text-[11px] font-semibold text-slate-500 shrink-0">&bull; ${esc(monthLbl)}</span>` : ''}
-                    ${ctx.uraian ? `<span class="hidden md:inline text-[11px] text-slate-700 font-medium truncate max-w-sm" title="${esc(ctx.uraian)}">&mdash; ${esc(ctx.uraian)}</span>` : ''}
-                </div>
+                <span class="h-3.5 w-px bg-slate-200 shrink-0 hidden sm:inline-block"></span>
+                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-[#0d5da6] border border-blue-200/70 font-mono text-[11px] font-bold shrink-0">${esc(ctx.noBukti || 'PAJAK')}</span>
+                ${monthLbl ? `<span class="hidden sm:inline text-[11px] text-slate-500 shrink-0">${esc(monthLbl)}</span>` : ''}
+                ${ctx.uraian ? `<span class="hidden lg:inline text-[11px] text-slate-600 truncate min-w-0" title="${esc(ctx.uraian)}">&mdash; ${esc(ctx.uraian)}</span>` : ''}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-                ${konsumsiPbjBtnHtml}
                 ${focusBtnHtml}
                 ${posBadge}
                 ${queue.length > 1 ? `
-                    <button type="button" onclick="stepBnuJumpQueue(-1)" ${hasPrev ? '' : 'disabled'} title="Kerjakan BNU Sebelumnya" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
-                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                        <span class="hidden sm:inline">BNU Seb.</span>
-                    </button>
-                    <button type="button" onclick="stepBnuJumpQueue(1)" ${hasNext ? '' : 'disabled'} title="Lanjut ke BNU Berikutnya" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 text-slate-700 font-bold cursor-pointer inline-flex items-center gap-1 transition">
-                        <span class="hidden sm:inline">BNU Berik.</span>
-                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                    </button>
+                    <div class="inline-flex items-center">
+                        <button type="button" onclick="stepBnuJumpQueue(-1)" ${hasPrev ? '' : 'disabled'} title="Kerjakan BNU Sebelumnya" aria-label="BNU Sebelumnya" class="px-2 py-1 rounded-l-lg bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-200 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1 transition">
+                            <i class="fa-solid fa-chevron-left text-[9px]"></i>
+                            <span class="hidden xl:inline">Seb.</span>
+                        </button>
+                        <button type="button" onclick="stepBnuJumpQueue(1)" ${hasNext ? '' : 'disabled'} title="Lanjut ke BNU Berikutnya" aria-label="BNU Berikutnya" class="px-2 py-1 rounded-r-lg -ml-px bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-200 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1 transition">
+                            <span class="hidden xl:inline">Berik.</span>
+                            <i class="fa-solid fa-chevron-right text-[9px]"></i>
+                        </button>
+                    </div>
                 ` : ''}
-                <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali & tampilkan semua data" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition">
+                <button type="button" onclick="dismissSpjReturnBanner()" title="Tutup bilah kembali & tampilkan semua data" aria-label="Tutup bilah kembali" class="w-7 h-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition">
                     <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
             </div>
@@ -875,6 +861,17 @@ function returnFromBnuJump() {
             switchMainModule('honor', { preserveFocus: true });
             if (typeof switchHonorSheet === 'function') switchHonorSheet('sk_honor');
             if (typeof renderHonorSkSheet === 'function') renderHonorSkSheet();
+            return;
+        }
+
+        // Kembali ke Honor Pembina Ekskul dari Master Pembina Luar di Profil
+        if (frame.kind === 'ekskul_to_profil') {
+            if (typeof appState !== 'undefined') appState.activeHonorMode = 'ekskul';
+            switchMainModule('honor', { preserveFocus: true });
+            if (typeof applyHonorModeUI === 'function') applyHonorModeUI();
+            if (typeof switchHonorSheet === 'function') switchHonorSheet(frame.originSub || 'master');
+            if (typeof renderEkskulEmpPickDropdown === 'function') renderEkskulEmpPickDropdown();
+            if (typeof renderHonorActivePrintSheets === 'function') renderHonorActivePrintSheets();
             return;
         }
 
@@ -1002,6 +999,20 @@ function stepBnuJumpQueue(delta) {
 
 function jumpToBnuModuleItem(bulanKey, noBukti, kategori, originOpts = null) {
     const bnu = String(noBukti || '').trim().toUpperCase();
+    // Pengaman anti salah-arahan: verifikasi kategori kanonik berdasarkan kode rekening asli BNU di BKU
+    if (bnu && kategori !== 'pajak' && kategori !== 'kuota' && kategori !== 'pemeliharaan') {
+        const matchDrafts = (appState.drafts || []).filter(d =>
+            String(d.noBukti || '').trim().toUpperCase() === bnu &&
+            (!bulanKey || bulanKey === 'all' || getDraftMonthKey(d) === bulanKey)
+        );
+        const nonKuotaDraft = matchDrafts.find(d => d.kategori !== 'kuota') || matchDrafts[0];
+        if (nonKuotaDraft && typeof resolveCanonicalLockedCategory === 'function') {
+            const lockedKat = resolveCanonicalLockedCategory(nonKuotaDraft.rekening, nonKuotaDraft.uraian);
+            if (lockedKat && lockedKat !== kategori) {
+                kategori = lockedKat;
+            }
+        }
+    }
     const prevMonthBeforeJump = (originOpts && originOpts.prevMonth !== undefined)
         ? originOpts.prevMonth
         : (appState.activeMonth || 'all');
@@ -1094,10 +1105,16 @@ function jumpToBnuModuleItem(bulanKey, noBukti, kategori, originOpts = null) {
             const cfgM = typeof getPayModeConfig === 'function' ? getPayModeConfig(modeKey) : null;
             let matchedPer = null;
             if (cfgM) {
-                const pool = appState[cfgM.periodKey] || [];
-                matchedPer = pool.find(p => getHonorPeriodMonthKey(p) === bulanKey && periodHasBnuToken(p.nomorBnu, bnu))
-                    || pool.find(p => periodHasBnuToken(p.nomorBnu, bnu))
-                    || (modeKey === 'listrik' ? null : pool.find(p => getHonorPeriodMonthKey(p) === bulanKey));
+                let pool = appState[cfgM.periodKey] || [];
+                const findMatch = (arr) => arr.find(p => getHonorPeriodMonthKey(p) === bulanKey && periodHasBnuToken(p.nomorBnu, bnu))
+                    || arr.find(p => periodHasBnuToken(p.nomorBnu, bnu))
+                    || (modeKey === 'listrik' ? null : arr.find(p => getHonorPeriodMonthKey(p) === bulanKey));
+                matchedPer = findMatch(pool);
+                if (!matchedPer && modeKey === 'listrik' && typeof autoSendDraftsToListrik === 'function') {
+                    autoSendDraftsToListrik(true, bulanKey && bulanKey !== 'all' ? [bulanKey] : null);
+                    pool = appState[cfgM.periodKey] || [];
+                    matchedPer = findMatch(pool);
+                }
                 if (matchedPer) {
                     const idx = pool.findIndex(p => p.id === matchedPer.id);
                     if (idx >= 0) appState[cfgM.activeIdxKey] = idx;

@@ -90,7 +90,7 @@ function buildModelA2Doc(tx, extraClass = '') {
         <div class="box-a2">
             <div class="flex-between" style="border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:10px;">
                 <div style="flex:1; text-align:center;">
-                    <div class="bold" style="font-size:9.5pt;">${esc((sc.instansi || '').replace(/\n/g, ' - '))}</div>
+                    <div class="bold" style="font-size:9.5pt;">${esc((typeof normalizeKopInstansiText === 'function' ? normalizeKopInstansiText(sc.instansi) : (sc.instansi || '')).replace(/\n/g, ' - '))}</div>
                     <div class="bold" style="font-size:11.5pt;">${esc(sc.sekolah)}</div>
                     <div class="italic" style="font-size:8pt;">${esc(sc.alamat)}</div>
                 </div>

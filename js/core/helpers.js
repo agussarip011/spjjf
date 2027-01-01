@@ -177,6 +177,136 @@ function getNotulisForPrint(mtg) {
 // --- SMART PERHITUNGAN KONSUMSI (AUTO-LINK BKU TAHUNAN + RKAS TAHUNAN + GURU & TAMU) ---
 const KONSUMSI_TAMU_REKENING_CODES = ['5.1.02.01.01.0052', '5.1.02.01.01.0053'];
 
+function detectKonsumsiSubtypeFromText(text = '') {
+    const raw = String(text || '').trim();
+    if (!raw) return 'other';
+    // Lepas nomor urut RKAS (mis. "002. ") dan awalan nama rekening ARKAS agar kata "Makanan" pada "Beban Makanan dan Minuman ..." tidak menipu deteksi Snack
+    const stripped = raw
+        .replace(/^\s*\d{1,3}(?:\.\.\d{1,3})?\.\s*/, '')
+        .replace(/(?:beban|belanja)?\s*makanan\s+dan\s+minuman\s+(?:rapat|jamuan\s+tamu|aktivitas\s+lapangan|kegiatan|pada\s+fasilitas[^-:]*)?\s*[-–—:]?\s*/gi, ' ')
+        .trim();
+    const hasSnack = /\b(snack|snak|snek|kudapan|kudap|kue|jajanan|jajan|roti|cemilan|camilan|penganan|ringan|coffee\s*break|teh|kopi|air\s*mineral|minuman\s*ringan)\b|snack\s*box|snackbox/i.test(raw);
+    const hasExplicitMakan = /\b(makan|makanan|nasi|prasmanan|lauk|bento|santap)\b|makan\s*box|makanbox|nasi\s*box|nasibox|nasi\s*kotak/i.test(stripped);
+    if (hasSnack && hasExplicitMakan) return 'makan';
+    if (hasSnack) return 'snack';
+    if (hasExplicitMakan) return 'makan';
+    return 'other';
+}
+
+function reconcileKonsumsiPairAndResumeFlags(meetingsList) {
+    if (!Array.isArray(meetingsList) || meetingsList.length === 0) return meetingsList;
+    const byBnu = new Map();
+    meetingsList.forEach((m, idx) => {
+        if (!m || typeof m !== 'object') return;
+        const mk = m.bulanKey || getMonthKeyFromIso(m.tanggalLunas || m.tanggal);
+        const bnu = String(m.nomorBnu || '').replace(/\s+/g, '').trim().toUpperCase();
+        const gKey = (bnu && bnu !== '-') ? `${mk}||${bnu}` : (m.pairGroupId ? `pg||${m.pairGroupId}` : `solo||${m.id || idx}`);
+        if (!byBnu.has(gKey)) byBnu.set(gKey, []);
+        byBnu.get(gKey).push(m);
+    });
+
+    byBnu.forEach((grp, gKey) => {
+        if (grp.length === 1) {
+            const m = grp[0];
+            const txtType = detectKonsumsiSubtypeFromText(m.agenda);
+            const sub = (txtType !== 'other') ? txtType : (m.konsumsiSubtype === 'snack' ? 'snack' : 'makan');
+            m.konsumsiSubtype = sub;
+            if (sub === 'snack') {
+                m.cetakResume = false;
+                m.cetakDaftarHadir = false;
+            } else {
+                if (typeof m.cetakDaftarHadir !== 'boolean') m.cetakDaftarHadir = true;
+                if (typeof m.cetakResume !== 'boolean') m.cetakResume = true;
+            }
+            return;
+        }
+
+        const classified = grp.map(m => ({
+            m,
+            txtType: detectKonsumsiSubtypeFromText(m.agenda),
+            nom: Math.max(0, Math.round(Number(m.nominal) || 0))
+        }));
+
+        // Penalaran sekolah lain: jika 1 BNU memiliki 2 baris tanpa label "snack" eksplisit (keduanya "other" atau "makan")
+        // dengan rasio nominal wajar (mis. 300rb vs 150rb, 330rb vs 220rb, 100rb vs 40rb), nominal lebih tinggi = Makan, lebih rendah = Snack!
+        if (classified.length === 2) {
+            const [a, b] = classified;
+            const bothNonSnack = a.txtType !== 'snack' && b.txtType !== 'snack';
+            const bothSnack = a.txtType === 'snack' && b.txtType === 'snack';
+            if (bothNonSnack && a.nom > 0 && b.nom > 0 && a.nom !== b.nom) {
+                const hi = a.nom > b.nom ? a : b;
+                const lo = a.nom > b.nom ? b : a;
+                const ratio = hi.nom / lo.nom;
+                if (ratio >= 1.15 && ratio <= 4.0) {
+                    hi.txtType = 'makan';
+                    lo.txtType = 'snack';
+                }
+            } else if (bothNonSnack && a.nom === b.nom) {
+                // Jika nominal sama & tidak ada label snack, hanya baris pertama yang cetak resume agar tidak ganda
+                a.txtType = 'makan';
+            } else if (bothSnack && a.nom > 0 && b.nom > 0 && a.nom !== b.nom) {
+                // Tetap snack keduanya
+            }
+            const makanRow = classified.find(x => x.txtType === 'makan') || (bothSnack ? null : classified[0]);
+            const snackRow = classified.find(x => x !== makanRow && x.txtType === 'snack') || null;
+            if (makanRow && snackRow) {
+                const sharedPg = makanRow.m.pairGroupId || snackRow.m.pairGroupId || `pair-${gKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+                makanRow.m.pairGroupId = sharedPg;
+                snackRow.m.pairGroupId = sharedPg;
+                makanRow.m.konsumsiSubtype = 'makan';
+                snackRow.m.konsumsiSubtype = 'snack';
+                makanRow.m.cetakDaftarHadir = true;
+                if (typeof makanRow.m.cetakResume !== 'boolean') makanRow.m.cetakResume = true;
+                snackRow.m.cetakDaftarHadir = false;
+                snackRow.m.cetakResume = false;
+                return;
+            }
+        }
+
+        // Untuk BNU dengan >2 baris: pasangkan Makan <-> Snack & pastikan setiap Snack tidak pernah mencentang Resume
+        const makanList = classified.filter(x => x.txtType === 'makan' || x.txtType === 'other');
+        const snackList = classified.filter(x => x.txtType === 'snack');
+        if (makanList.length >= 2 && snackList.length === 0) {
+            // Cek apakah setengah baris bernominal lebih kecil merupakan Snack berlabel generik
+            const sortedByNom = [...makanList].sort((x, y) => y.nom - x.nom);
+            if (sortedByNom.length % 2 === 0 && sortedByNom[0].nom > 0 && sortedByNom[sortedByNom.length - 1].nom > 0) {
+                const half = sortedByNom.length / 2;
+                const hiMin = sortedByNom[half - 1].nom;
+                const loMax = sortedByNom[half].nom;
+                if (hiMin > loMax && (hiMin / loMax) >= 1.15 && (hiMin / loMax) <= 4.0) {
+                    sortedByNom.slice(0, half).forEach(x => { x.txtType = 'makan'; });
+                    sortedByNom.slice(half).forEach(x => { x.txtType = 'snack'; });
+                }
+            }
+        }
+        const finalMakan = classified.filter(x => x.txtType !== 'snack');
+        const finalSnack = classified.filter(x => x.txtType === 'snack');
+        const usedSnack = new Set();
+        finalMakan.forEach((mkItem, mIdx) => {
+            mkItem.m.konsumsiSubtype = 'makan';
+            mkItem.m.cetakDaftarHadir = true;
+            if (typeof mkItem.m.cetakResume !== 'boolean') mkItem.m.cetakResume = true;
+            const snMatch = finalSnack.find(sn => !usedSnack.has(sn) && (
+                (mkItem.m.pairGroupId && sn.m.pairGroupId === mkItem.m.pairGroupId) ||
+                true
+            ));
+            if (snMatch) {
+                usedSnack.add(snMatch);
+                const sharedPg = mkItem.m.pairGroupId || snMatch.m.pairGroupId || `pair-${gKey.replace(/[^a-zA-Z0-9_-]/g, '-')}-${mIdx + 1}`;
+                mkItem.m.pairGroupId = sharedPg;
+                snMatch.m.pairGroupId = sharedPg;
+            }
+        });
+        finalSnack.forEach(snItem => {
+            snItem.m.konsumsiSubtype = 'snack';
+            snItem.m.cetakDaftarHadir = false;
+            snItem.m.cetakResume = false;
+        });
+    });
+
+    return meetingsList;
+}
+
 function isKonsumsiTamuEntry(rekening = '', agenda = '') {
     const cleanRek = String(rekening || '').replace(/\s+/g, '').trim();
     const u = String(agenda || '').toLowerCase();
@@ -228,14 +358,152 @@ function getContextualGuestRole(agenda, program = '', rekening = '') {
     return { jabatan: 'Narasumber / Komite Sekolah', keterangan: 'Tamu Undangan / Narasumber', mode: 'guru_plus_tamu', isKonsumsiTamu: false };
 }
 
-function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', empCount = 10, program = '', tahunRef = '') {
+function getKonsumsiSshCeiling(isKonsumsiTamu, isSnack, yrNum = 2026) {
+    if (isKonsumsiTamu) {
+        if (isSnack) return yrNum >= 2027 ? 21000 : 20000;
+        return 50000;
+    }
+    return isSnack ? 20000 : 30000;
+}
+
+function getKonsumsiTarifConfigSafe(overrideCfg = null) {
+    const src = (overrideCfg && typeof overrideCfg === 'object')
+        ? overrideCfg
+        : ((typeof appState === 'object' && appState?.konsumsiTarifConfig && typeof appState.konsumsiTarifConfig === 'object')
+            ? appState.konsumsiTarifConfig
+            : {});
+    const toPosInt = (v, fb) => {
+        const n = Math.round(Number(v) || 0);
+        return n > 0 ? n : fb;
+    };
+    return {
+        biasaMakan: toPosInt(src.biasaMakan, 30000),
+        biasaSnack: toPosInt(src.biasaSnack, 20000),
+        tamuMakan: Math.max(0, Math.round(Number(src.tamuMakan) || 0)),
+        tamuSnack: Math.max(0, Math.round(Number(src.tamuSnack) || 0))
+    };
+}
+
+function findRkasKonsumsiUnitPrice(rekening = '', agenda = '', program = '', nominal = 0, rkasItemsOverride = null, forceSubtype = '') {
+    const items = Array.isArray(rkasItemsOverride)
+        ? rkasItemsOverride
+        : (typeof appState === 'object' && Array.isArray(appState?.rkasRincian?.items) ? appState.rkasRincian.items : []);
+    if (!items.length) return null;
+
+    const cleanRek = String(rekening || '').replace(/\s+/g, '').replace(/\.$/, '').trim();
+    const normProg = typeof normRkasProgCode === 'function' ? normRkasProgCode(program) : String(program || '').trim();
+    const isSnackTarget = forceSubtype ? (forceSubtype === 'snack') : (detectKonsumsiSubtypeFromText(agenda) === 'snack');
+    const targetKey = typeof normRkasItemMatchKey === 'function'
+        ? normRkasItemMatchKey(agenda)
+        : String(agenda || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const nom = Math.max(0, Math.round(Number(nominal) || 0));
+
+    const candidates = [];
+    items.forEach(it => {
+        const hs = Math.round(Number(it?.hargaSatuan) || 0);
+        if (hs <= 0) return;
+        const itRek = String(it?.rekening || '').replace(/\s+/g, '').replace(/\.$/, '').trim();
+        if (cleanRek && itRek && itRek !== cleanRek) return;
+        const itUraian = String(it?.uraian || '');
+        const itIsSnack = detectKonsumsiSubtypeFromText(itUraian) === 'snack';
+        if (itIsSnack !== isSnackTarget) return;
+
+        const itProg = typeof normRkasProgCode === 'function' ? normRkasProgCode(it?.program) : String(it?.program || '').trim();
+        const itKey = typeof normRkasItemMatchKey === 'function'
+            ? normRkasItemMatchKey(itUraian)
+            : itUraian.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const sim = typeof _calcTokenSimilarity === 'function' ? _calcTokenSimilarity(targetKey, itKey) : (targetKey === itKey ? 1 : 0);
+        const sameProg = Boolean(normProg && itProg && normProg === itProg);
+        const exactDiv = nom > 0 && hs <= nom && (nom % hs === 0);
+        const score = (sameProg ? 2.0 : 0) + sim + (exactDiv ? 0.6 : 0);
+        candidates.push({
+            hargaSatuan: hs,
+            volumeRkas: Math.round(Number(it?.volume) || 0),
+            satuan: String(it?.satuan || '').trim(),
+            matchedUraian: itUraian,
+            sameProg,
+            exactDiv,
+            sim,
+            score
+        });
+    });
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0];
+    if (nom > 0 && !best.exactDiv) {
+        const exactAlt = candidates.find(c => c.exactDiv && (c.sameProg || c.sim >= 0.25));
+        if (exactAlt) return { ...exactAlt, source: 'rkas' };
+    }
+    return { ...best, source: 'rkas' };
+}
+
+function solvePairedKonsumsiTariff(makanNominal, snackNominal, isKonsumsiTamu = true, yrNum = 2026, empCount = 10) {
+    const mNom = Math.max(0, Math.round(Number(makanNominal) || 0));
+    const sNom = Math.max(0, Math.round(Number(snackNominal) || 0));
+    if (mNom <= 0 || sNom <= 0) return null;
+
+    const maxMakan = isKonsumsiTamu ? 50000 : 40000;
+    const maxSnack = isKonsumsiTamu ? 21000 : 25000;
+    let best = null;
+    let bestScore = -1;
+
+    for (let n = 1; n <= 240; n++) {
+        if (mNom % n !== 0 || sNom % n !== 0) continue;
+        const hM = Math.round(mNom / n);
+        const hS = Math.round(sNom / n);
+        if (hM < 15000 || hM > maxMakan || hM % 500 !== 0) continue;
+        if (hS < 5000 || hS > maxSnack || hS % 500 !== 0) continue;
+        if (hM <= hS) continue;
+
+        let score = 0;
+        if (hM % 5000 === 0) score += 25;
+        else if (hM % 1000 === 0) score += 12;
+
+        if (hS % 5000 === 0) score += 25;
+        else if (hS === 21000 && yrNum >= 2027) score += 28;
+        else if (hS === 21000) score += 18;
+        else if (hS % 1000 === 0) score += 12;
+
+        if (hM >= 30000 && hM <= 50000) score += 30;
+        else if (hM >= 25000) score += 15;
+
+        if (hS >= 15000 && hS <= maxSnack) score += 25;
+        else if (hS >= 10000) score += 10;
+
+        if (isKonsumsiTamu) {
+            const commonTamuPair = (hM === 50000 && (hS === 20000 || hS === 21000))
+                || (hM === 30000 && (hS === 15000 || hS === 20000))
+                || (hM === 40000 && (hS === 15000 || hS === 20000))
+                || (hM === 35000 && (hS === 15000 || hS === 20000))
+                || (hM === 25000 && hS === 15000);
+            if (commonTamuPair) score += 18;
+        } else {
+            if (hM === 30000 && hS === 20000) score += 35;
+            if (empCount > 0 && (n === empCount || n === empCount + 1 || n % empCount === 0 || n % (empCount + 1) === 0)) {
+                score += 15;
+            }
+        }
+
+        if (score > bestScore) {
+            bestScore = score;
+            best = { porsi: n, hargaMakan: hM, hargaSnack: hS, score };
+        }
+    }
+    return best;
+}
+
+function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', empCount = 10, program = '', tahunRef = '', opts = null) {
     const nom = Math.max(0, Math.round(Number(nominal) || 0));
     const u = String(agenda || '').toLowerCase();
     const rek = String(kodeRekening || '').replace(/\s+/g, '').trim();
-    const isSnack = /\b(snack|kudapan|kue|ringan)\b/i.test(u);
+    const optObj = (opts && typeof opts === 'object') ? opts : {};
+    const forcedSub = optObj.forceSubtype === 'snack' || optObj.forceSubtype === 'makan' ? optObj.forceSubtype : '';
+    const isSnack = forcedSub ? (forcedSub === 'snack') : (detectKonsumsiSubtypeFromText(agenda) === 'snack');
     const isKonsumsiTamu = isKonsumsiTamuEntry(rek, agenda);
     const roleInfo = getContextualGuestRole(agenda, program, rek);
     const gCount = Math.max(1, Number(empCount) || 10);
+
     let safeYear = String(tahunRef || '').trim();
     if (!safeYear) {
         try {
@@ -243,27 +511,83 @@ function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', 
         } catch (e) {}
     }
     const yrNum = parseInt(safeYear || '2026', 10) || 2026;
+    const sshCeiling = getKonsumsiSshCeiling(isKonsumsiTamu, isSnack, yrNum);
+    const tarifCfg = getKonsumsiTarifConfigSafe(optObj.tarifConfig);
+    const manualHarga = Math.max(0, Math.round(Number(optObj.manualHarga) || 0));
+    const pairedNominal = Math.max(0, Math.round(Number(optObj.pairedNominal) || 0));
 
-    let hargaSatuan;
-    if (isKonsumsiTamu) {
-        if (isSnack) {
-            // SSH 2027 (BARJAS.ods) = Rp 21.000 untuk 0052 & 0053; BKU 2026 = Rp 20.000
-            const snackOrder = yrNum >= 2027
-                ? [21000, 20000, 25000, 15000, 10000]
-                : [20000, 21000, 25000, 15000, 10000];
-            hargaSatuan = nom > 0 ? (snackOrder.find(c => nom % c === 0) || snackOrder[0]) : snackOrder[0];
+    let hargaSatuan = 0;
+    let hargaSource = 'estimasi';
+    let isAmbiguousEstimate = false;
+    let rkasMatchedUraian = '';
+
+    // 1. Prioritas 1: Harga dikunci manual oleh bendahara pada baris rapat
+    if (manualHarga > 0) {
+        hargaSatuan = manualHarga;
+        hargaSource = 'manual';
+    }
+
+    // 2. Prioritas 2: Harga Satuan langsung dari file RKAS Pertahun yang diimpor sekolah
+    if (!hargaSatuan) {
+        const rkasHit = findRkasKonsumsiUnitPrice(rek, agenda, program, nom, optObj.rkasItems, forcedSub);
+        if (rkasHit && rkasHit.hargaSatuan > 0) {
+            hargaSatuan = rkasHit.hargaSatuan;
+            hargaSource = 'rkas';
+            rkasMatchedUraian = rkasHit.matchedUraian || '';
+        }
+    }
+
+    // 3. Prioritas 3: Pengaturan Standar Tarif Konsumsi Sekolah
+    if (!hargaSatuan) {
+        const cfgTarif = isKonsumsiTamu
+            ? (isSnack ? tarifCfg.tamuSnack : tarifCfg.tamuMakan)
+            : (isSnack ? tarifCfg.biasaSnack : tarifCfg.biasaMakan);
+        if (isKonsumsiTamu && cfgTarif > 0) {
+            hargaSatuan = cfgTarif;
+            hargaSource = 'tarif_sekolah';
+        } else if (!isKonsumsiTamu && cfgTarif > 0 && (nom === 0 || nom % cfgTarif === 0)) {
+            hargaSatuan = cfgTarif;
+            hargaSource = (cfgTarif !== (isSnack ? 20000 : 30000)) ? 'tarif_sekolah' : 'tarif_sekolah';
+        }
+    }
+
+    // 4. Prioritas 4: Analisis Pasangan Makan + Snack Se-BNU (mencegah salah baca 300rb+150rb jadi 6 org x 50rb)
+    if (!hargaSatuan && nom > 0 && pairedNominal > 0) {
+        const makanNom = isSnack ? pairedNominal : nom;
+        const snackNom = isSnack ? nom : pairedNominal;
+        const pairSolved = solvePairedKonsumsiTariff(makanNom, snackNom, isKonsumsiTamu, yrNum, gCount);
+        if (pairSolved) {
+            hargaSatuan = isSnack ? pairSolved.hargaSnack : pairSolved.hargaMakan;
+            hargaSource = 'pair_bku';
+        }
+    }
+
+    // 5. Prioritas 5: Estimasi Fallback (Plafon SSH hanya acuan batas atas, ditandai bila ambigu)
+    if (!hargaSatuan) {
+        if (isKonsumsiTamu) {
+            if (isSnack) {
+                const snackOrder = yrNum >= 2027
+                    ? [21000, 20000, 15000, 10000]
+                    : [20000, 15000, 21000, 10000];
+                const matching = nom > 0 ? snackOrder.filter(c => nom % c === 0) : [];
+                hargaSatuan = matching.length > 0 ? matching[0] : snackOrder[0];
+                isAmbiguousEstimate = matching.length >= 2 && nom >= 60000;
+            } else {
+                const makanOrder = [50000, 45000, 40000, 35000, 30000, 25000];
+                const matching = nom > 0 ? makanOrder.filter(c => nom % c === 0) : [];
+                hargaSatuan = matching.length > 0 ? matching[0] : 50000;
+                isAmbiguousEstimate = matching.length >= 2 && nom >= 150000;
+            }
         } else {
-            // SSH 2026 & 2027 (BARJAS.ods) = Rp 50.000 untuk 0052 & 0053
-            const makanOrder = [50000, 45000, 40000, 35000, 30000, 25000];
-            hargaSatuan = nom > 0 ? (makanOrder.find(c => nom % c === 0) || 50000) : 50000;
+            const defTarif = isSnack ? tarifCfg.biasaSnack : tarifCfg.biasaMakan;
+            hargaSatuan = defTarif;
+            if (nom > 0 && (nom % hargaSatuan !== 0)) {
+                const candidates = isSnack ? [20000, 15000, 21000, 25000, 10000] : [30000, 35000, 25000, 40000, 50000];
+                const found = candidates.find(c => nom % c === 0);
+                if (found) hargaSatuan = found;
+            }
         }
-    } else {
-        hargaSatuan = isSnack ? 20000 : 30000;
-        if (nom > 0 && (nom % hargaSatuan !== 0)) {
-            const candidates = isSnack ? [20000, 21000, 15000, 25000, 10000] : [30000, 50000, 25000, 35000, 40000];
-            const found = candidates.find(c => nom % c === 0);
-            if (found) hargaSatuan = found;
-        }
+        hargaSource = 'estimasi';
     }
 
     const totalPorsi = nom > 0 ? Math.max(1, Math.round(nom / hargaSatuan)) : (roleInfo.mode === 'tamu_only' ? 2 : gCount);
@@ -319,6 +643,11 @@ function inferSmartKonsumsiFromNominal(nominal, agenda = '', kodeRekening = '', 
         isKonsumsiTamu,
         jenisLabel: isSnack ? 'Snack' : 'Makan',
         hargaSatuan,
+        hargaSource,
+        sshCeiling,
+        isOverSsh: hargaSatuan > sshCeiling,
+        isAmbiguousEstimate,
+        rkasMatchedUraian,
         totalPorsi,
         jumlahPeserta,
         volumePerOrang,
@@ -362,6 +691,22 @@ function getValidPorsiCombinations(totalPorsi, empCount = 10, participantMode = 
 }
 
 // ==================== MODUL DATA PENDUKUNG: BUKTI REKAP RINCIAN PEMBAYARAN PAJAK (AUTO-LINK BKU) ====================
+function detectSchoolJenjang(schoolNameOverride = '', ignoreManual = false) {
+    const cfg = (typeof appState === 'object' && appState?.pajakConfig) ? appState.pajakConfig : {};
+    const manual = ignoreManual ? '' : String(cfg.jenjang || '').trim();
+    if (manual && manual.toUpperCase() !== 'AUTO') return manual;
+    const nm = String(schoolNameOverride || appState?.school?.sekolah || '').toUpperCase().trim();
+    if (/\b(SMK|SMKN|SMKS)\b/.test(nm)) return 'SMK';
+    if (/\b(SMA|SMAN|SMAS|MA|MAN)\b/.test(nm)) return 'SMA';
+    if (/\b(SMP|SMPN|SMPS)\b/.test(nm)) return 'SMP';
+    if (/\b(MTS|MTSN)\b/.test(nm)) return 'MTs';
+    if (/\b(MI|MIN|MIS)\b/.test(nm)) return 'MI';
+    if (/\b(TK|TKN|TKS|RA|PAUD|KB|SPS|TPA)\b/.test(nm)) return 'PAUD/TK';
+    if (/\b(SLB|SDLB|SMPLB|SMALB)\b/.test(nm)) return 'SLB';
+    if (/\b(SD|SDN|SDS|SDI|SDIT)\b/.test(nm)) return 'SD';
+    return 'SD';
+}
+
 function ensurePajakState() {
     if (!Array.isArray(appState.pajakItems)) appState.pajakItems = [];
     if (!appState.pajakConfig || typeof appState.pajakConfig !== 'object') {
@@ -370,11 +715,13 @@ function ensurePajakState() {
             modeRincian: 'per_bnu',
             tampilBulanKosong: false,
             _emptyDefaultV2: true,
+            jenjang: '',
             kotaTtd: 'BANDUNG BARAT',
             tanggalTtd: ''
         };
     }
     if (!appState.pajakConfig.modeRincian) appState.pajakConfig.modeRincian = 'per_bnu';
+    if (typeof appState.pajakConfig.jenjang !== 'string') appState.pajakConfig.jenjang = '';
     if (!appState.pajakConfig._emptyDefaultV2) {
         appState.pajakConfig.tampilBulanKosong = false;
         appState.pajakConfig._emptyDefaultV2 = true;
@@ -489,6 +836,7 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
         if (!existing) return { ...incoming };
         return {
             tanggalBayar: existing.tanggalBayar || incoming.tanggalBayar || '',
+            tanggalNtpn: existing.tanggalNtpn || incoming.tanggalNtpn || '',
             ntpn: existing.ntpn || incoming.ntpn || '',
             kodeBilling: existing.kodeBilling || incoming.kodeBilling || '',
             keterangan: existing.keterangan || incoming.keterangan || ''
@@ -502,6 +850,7 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
         if (it.isManual && !forceRebuild) return;
         const userMeta = {
             tanggalBayar: it.tanggalBayar || '',
+            tanggalNtpn: it.tanggalNtpn || '',
             ntpn: it.ntpn || '',
             kodeBilling: it.kodeBilling || '',
             keterangan: it.keterangan || ''
@@ -599,6 +948,7 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
                     jenisPajak,
                     nominalPajak: itemTax,
                     tanggalBayar: prev.tanggalBayar || autoTanggalBayar || '',
+                    tanggalNtpn: prev.tanggalNtpn || prev.tanggalBayar || autoTanggalBayar || '',
                     ntpn: prev.ntpn || autoNtpn || '',
                     kodeBilling: prev.kodeBilling || autoBilling || '',
                     keterangan: prev.keterangan || detectDefaultBosSumberPajak(`${d.uraian || ''} ${tr.uraian || ''}`),
@@ -638,6 +988,7 @@ function autoSyncPajakFromBku(silent = true, forceRebuild = false) {
                 jenisPajak,
                 nominalPajak: taxAmt,
                 tanggalBayar: prev.tanggalBayar || autoTanggalBayar || '',
+                tanggalNtpn: prev.tanggalNtpn || prev.tanggalBayar || autoTanggalBayar || '',
                 ntpn: prev.ntpn || autoNtpn || '',
                 kodeBilling: prev.kodeBilling || autoBilling || '',
                 keterangan: prev.keterangan || detectDefaultBosSumberPajak(`${combinedUraian} ${tr.uraian || ''}`),
@@ -715,11 +1066,32 @@ function updatePajakItemField(id, field, val) {
             });
         }
     } else {
+        const prevBayar = field === 'tanggalBayar' ? (item.tanggalBayar || '') : '';
         item[field] = val;
-        if (field === 'tanggalBayar' && item.noBukti && item.noBukti !== '-' && val) {
+        if (field === 'tanggalBayar') {
+            if (!item.tanggalNtpn || item.tanggalNtpn === prevBayar) {
+                item.tanggalNtpn = val;
+                const ntpnDateInp = document.getElementById(`pajak-tgl-ntpn-${item.id}`);
+                if (ntpnDateInp) ntpnDateInp.value = val || '';
+            }
+            if (item.noBukti && item.noBukti !== '-' && val) {
+                (appState.pajakItems || []).forEach(sib => {
+                    if (sib.id !== item.id && sib.bulanKey === item.bulanKey && sib.noBukti === item.noBukti && sib.jenisPajak === item.jenisPajak) {
+                        if (!sib.tanggalBayar) sib.tanggalBayar = val;
+                        if (!sib.tanggalNtpn) {
+                            sib.tanggalNtpn = val;
+                            const sibInp = document.getElementById(`pajak-tgl-ntpn-${sib.id}`);
+                            if (sibInp) sibInp.value = val || '';
+                        }
+                    }
+                });
+            }
+        } else if (field === 'tanggalNtpn' && item.noBukti && item.noBukti !== '-' && val) {
             (appState.pajakItems || []).forEach(sib => {
-                if (sib.id !== item.id && sib.bulanKey === item.bulanKey && sib.noBukti === item.noBukti && sib.jenisPajak === item.jenisPajak && !sib.tanggalBayar) {
-                    sib.tanggalBayar = val;
+                if (sib.id !== item.id && sib.bulanKey === item.bulanKey && sib.noBukti === item.noBukti && sib.jenisPajak === item.jenisPajak && !sib.tanggalNtpn) {
+                    sib.tanggalNtpn = val;
+                    const sibInp = document.getElementById(`pajak-tgl-ntpn-${sib.id}`);
+                    if (sibInp) sibInp.value = val || '';
                 }
             });
         }
@@ -739,7 +1111,11 @@ function applyBulkTanggalBayarPajak() {
         return;
     }
     const filtered = getFilteredPajakItems();
-    filtered.forEach(it => { it.tanggalBayar = dt; });
+    filtered.forEach(it => {
+        const prevBayar = it.tanggalBayar || '';
+        it.tanggalBayar = dt;
+        if (!it.tanggalNtpn || it.tanggalNtpn === prevBayar) it.tanggalNtpn = dt;
+    });
     if (typeof syncPajakRekapToTransactions === 'function') syncPajakRekapToTransactions();
     if (typeof saveCurrentToFiscalWorkspace === 'function') saveCurrentToFiscalWorkspace();
     saveState();
@@ -767,6 +1143,7 @@ function addManualPajakRow(defaultKeterangan = 'BOS Reguler') {
         jenisPajak: 'pph23',
         nominalPajak: 10000,
         tanggalBayar: '',
+        tanggalNtpn: '',
         ntpn: '',
         kodeBilling: '',
         keterangan: defaultKeterangan || 'BOS Reguler',
@@ -861,7 +1238,7 @@ function updatePajakHeaderSummary() {
             <td class="py-2 px-2 text-right font-mono">${fmtRp(tot.belanja, false)}</td>
             <td class="py-2 px-1.5 text-center text-[10px] text-emerald-800">TOTAL PAJAK</td>
             <td class="py-2 px-2 text-right font-mono text-emerald-800">${fmtRp(tot.totalPajak, false)}</td>
-            <td colspan="5" class="py-2 px-3 text-[11px] text-slate-600">PPh 21: ${fmtRp(tot.pph21)} | PPh 22: ${fmtRp(tot.pph22)} | PPh 23: ${fmtRp(tot.pph23)} | PPN: ${fmtRp(tot.ppn)}</td>
+            <td colspan="6" class="py-2 px-3 text-[11px] text-slate-600">PPh 21: ${fmtRp(tot.pph21)} | PPh 22: ${fmtRp(tot.pph22)} | PPh 23: ${fmtRp(tot.pph23)} | PPN: ${fmtRp(tot.ppn)}</td>
         </tr>`;
     }
 }
@@ -887,8 +1264,12 @@ function backfillEmptyPajakMetaFromBku() {
                 : (/^\d{4}-\d{2}-\d{2}$/.test(String(it.tanggalBku || '')) ? String(it.tanggalBku) : '');
             if (candidateDate) {
                 it.tanggalBayar = candidateDate;
+                if (!it.tanggalNtpn) it.tanggalNtpn = candidateDate;
                 changed = true;
             }
+        } else if (typeof it.tanggalNtpn === 'undefined') {
+            it.tanggalNtpn = it.tanggalBayar;
+            changed = true;
         }
         if (matchedTaxRow) {
             const codes = extractTaxIdentifiersFromText(matchedTaxRow.uraian, matchedTaxRow.noBukti);
@@ -1057,9 +1438,15 @@ function matchAndApplyTaxRecordsToPajakItems(records) {
             usedGroups.add(bestGroup.key);
             matchedGroups++;
             bestGroup.items.forEach(it => {
+                const prevBayar = it.tanggalBayar || '';
                 if (rec.ntpn) it.ntpn = rec.ntpn;
                 if (rec.kodeBilling) it.kodeBilling = rec.kodeBilling;
                 if (rec.tanggalBayar) it.tanggalBayar = rec.tanggalBayar;
+                if (rec.tanggalNtpn) {
+                    it.tanggalNtpn = rec.tanggalNtpn;
+                } else if (rec.tanggalBayar && (!it.tanggalNtpn || it.tanggalNtpn === prevBayar)) {
+                    it.tanggalNtpn = rec.tanggalBayar;
+                }
                 updatedRows++;
             });
         } else {
@@ -1104,10 +1491,11 @@ async function handleImportPajakNtpnFiles(inputEl) {
                         if (!colMap && (low.some(c => c.includes('ntpn')) || low.some(c => c.includes('billing')))) {
                             colMap = {
                                 bukti: low.findIndex(c => c.includes('bukti') || c.includes('bnu') || c.includes('bpu')),
-                                tgl: low.findIndex(c => c.includes('tgl') || c.includes('tanggal')),
-                                ntpn: low.findIndex(c => c.includes('ntpn')),
+                                tgl: low.findIndex(c => (c.includes('tgl') || c.includes('tanggal')) && !c.includes('ntpn')),
+                                tglNtpn: low.findIndex(c => (c.includes('tgl') || c.includes('tanggal')) && c.includes('ntpn')),
+                                ntpn: low.findIndex(c => c.includes('ntpn') && !c.includes('tgl') && !c.includes('tanggal')),
                                 billing: low.findIndex(c => c.includes('billing')),
-                                nominal: low.findIndex(c => c.includes('setoran') || c.includes('nominal') || c.includes('pajak') || c.includes('jumlah')),
+                                nominal: low.findIndex(c => c.includes('setoran') || c.includes('nominal') || c.includes('pajak') || c.includes('jumlah') || c === 'total'),
                                 jenis: low.findIndex(c => c.includes('jenis'))
                             };
                             continue;
@@ -1120,12 +1508,16 @@ async function handleImportPajakNtpnFiles(inputEl) {
                             const tanggalBayar = (typeof normDateIso === 'function' && rawTgl)
                                 ? (typeof rawTgl === 'number' ? normDateIso(rawTgl) : parseIndonesianFlexibleDateToIso(rawTgl))
                                 : parseIndonesianFlexibleDateToIso(rawTgl);
+                            const rawTglNtpn = colMap.tglNtpn >= 0 ? row[colMap.tglNtpn] : '';
+                            const tanggalNtpn = (typeof normDateIso === 'function' && rawTglNtpn)
+                                ? (typeof rawTglNtpn === 'number' ? normDateIso(rawTglNtpn) : parseIndonesianFlexibleDateToIso(rawTglNtpn))
+                                : parseIndonesianFlexibleDateToIso(rawTglNtpn);
                             const nominalPajak = (colMap.nominal >= 0 && typeof parseIdNumber === 'function') ? parseIdNumber(row[colMap.nominal]) : 0;
                             const noBukti = colMap.bukti >= 0 ? String(row[colMap.bukti] || '').replace(/\s+/g, '').toUpperCase() : '';
                             const jenisRaw = colMap.jenis >= 0 ? String(row[colMap.jenis] || '') : row.join(' ');
                             const jenisPajak = /(pph|ppn|411)/i.test(jenisRaw) ? detectTaxTypeFromUraian(jenisRaw) : '';
-                            if (codes.ntpn || codes.kodeBilling || tanggalBayar) {
-                                records.push({ ntpn: codes.ntpn, kodeBilling: codes.kodeBilling, tanggalBayar, nominalPajak, jenisPajak, noBukti, sourceName: f.name });
+                            if (codes.ntpn || codes.kodeBilling || tanggalBayar || tanggalNtpn) {
+                                records.push({ ntpn: codes.ntpn, kodeBilling: codes.kodeBilling, tanggalBayar, tanggalNtpn, nominalPajak, jenisPajak, noBukti, sourceName: f.name });
                             }
                         } else {
                             const parsed = parseBpnTaxReceiptText(row.join(' '), f.name);
@@ -1173,6 +1565,15 @@ function renderPendukungPajakView() {
     if (selMode) selMode.value = cfg.modeRincian || 'per_bnu';
     const chkEmpty = document.getElementById('pajak-show-empty-months');
     if (chkEmpty) chkEmpty.checked = cfg.tampilBulanKosong === true;
+    const selJenjang = document.getElementById('pajak-jenjang-select');
+    if (selJenjang) {
+        selJenjang.value = cfg.jenjang || '';
+        const autoOpt = selJenjang.querySelector('option[value=""]');
+        if (autoOpt) {
+            const autoVal = detectSchoolJenjang(appState.school?.sekolah || '', true);
+            autoOpt.textContent = `Otomatis (${autoVal})`;
+        }
+    }
     const inpKota = document.getElementById('pajak-kota-ttd');
     if (inpKota && document.activeElement !== inpKota) inpKota.value = cfg.kotaTtd || 'BANDUNG BARAT';
     const inpTglTtd = document.getElementById('pajak-tgl-ttd');
@@ -1181,7 +1582,7 @@ function renderPendukungPajakView() {
     const tbody = document.getElementById('pajak-master-tbody');
     if (tbody) {
         if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-400 italic">Belum ada data Lapor/Setor Pajak pada periode ini. Klik <strong>"Sinkron dari BKU"</strong> atau <strong>"+ Tambah Baris"</strong>.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="13" class="py-8 text-center text-slate-400 italic">Belum ada data Lapor/Setor Pajak pada periode ini. Klik <strong>"Sinkron dari BKU"</strong> atau <strong>"+ Tambah Baris"</strong>.</td></tr>`;
         } else {
             const monthOpts = NAMA_BULAN.map((b, idx) => {
                 const mk = `${yr}-${String(idx + 1).padStart(2, '0')}`;
@@ -1208,6 +1609,7 @@ function renderPendukungPajakView() {
                     </td>
                     <td class="p-0"><input type="number" min="0" step="100" value="${Number(it.nominalPajak) || 0}" oninput="updatePajakItemField('${esc(it.id)}', 'nominalPajak', this.value)" class="excel-cell-input text-right font-mono font-bold text-emerald-800"></td>
                     <td class="p-0 bg-amber-50/60"><input type="date" value="${esc(it.tanggalBayar || '')}" onchange="updatePajakItemField('${esc(it.id)}', 'tanggalBayar', this.value)" class="excel-cell-input font-bold text-slate-900"></td>
+                    <td class="p-0 bg-teal-50/60"><input type="date" id="pajak-tgl-ntpn-${esc(it.id)}" value="${esc(it.tanggalNtpn || '')}" onchange="updatePajakItemField('${esc(it.id)}', 'tanggalNtpn', this.value)" class="excel-cell-input font-bold text-teal-950"></td>
                     <td class="p-0 bg-emerald-50/60"><input type="text" maxlength="20" placeholder="Isi 16 digit NTPN..." value="${esc(it.ntpn || '')}" oninput="updatePajakItemField('${esc(it.id)}', 'ntpn', this.value)" class="excel-cell-input font-mono font-extrabold text-emerald-950 uppercase"></td>
                     <td class="p-0 bg-sky-50/60"><input type="text" maxlength="20" placeholder="Kode Billing (15 digit)..." value="${esc(it.kodeBilling || '')}" oninput="updatePajakItemField('${esc(it.id)}', 'kodeBilling', this.value)" class="excel-cell-input font-mono font-semibold text-sky-950"></td>
                     <td class="p-0 ${/kinerja/i.test(String(it.keterangan || '')) ? 'bg-violet-50/80' : (it.keterangan === 'BOS Reguler' ? 'bg-blue-50/50' : '')}">

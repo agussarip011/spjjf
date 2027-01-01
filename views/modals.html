@@ -556,41 +556,111 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL IMPOR DATA GURU / PEGAWAI (EXCEL / COPY-PASTE)                  -->
+<!-- MODAL IMPOR DATA GURU & TENDIK DAPODIK (EXCEL / COPY-PASTE)           -->
 <!-- ===================================================================== -->
 <div id="modal-import-employees" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300">
-        <div class="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between">
-            <h3 class="font-bold text-xs sm:text-sm"><i class="fa-solid fa-file-import mr-1.5"></i> Impor Data Guru &amp; Tenaga Kependidikan</h3>
-            <button type="button" onclick="closeModal('modal-import-employees')" class="text-white/80 hover:text-white cursor-pointer" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
+    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200">
+        <div class="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <h3 class="font-bold text-sm sm:text-[15px] text-[#0f172a]">Impor Data Guru &amp; Tendik dari Dapodik</h3>
+                <p class="text-[11.5px] text-slate-500 mt-0.5">Mendukung unggah langsung <strong>Daftar Guru</strong> &amp; <strong>Daftar Tendik</strong> Dapodik (.xlsx / .xls) sekaligus dengan deteksi otomatis Kepala Sekolah &amp; Bendahara BOS.</p>
+            </div>
+            <button type="button" onclick="closeModal('modal-import-employees')" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition shrink-0" aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="p-4 space-y-4 text-xs text-slate-700 max-h-[80vh] overflow-y-auto">
-            <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2">
-                <div class="font-bold text-sky-900">Cara 1: Unggah File Excel (.xlsx / .xls / .csv)</div>
-                <p class="text-[11px] text-slate-600">Urutan kolom wajib: <strong>Nama Lengkap | NIP/NUPTK | Jabatan | Gol./Ruang</strong>. Kolom opsional pelengkap SK Honor: <strong>Status | Tugas/Mengajar Kelas | Tempat, Tgl Lahir | Pendidikan | Alamat</strong>.</p>
-                <div class="flex flex-wrap items-center gap-2 pt-1">
-                    <label class="px-3 py-2 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                        <i class="fa-solid fa-folder-open"></i><span>Pilih File Excel / CSV</span>
-                        <input type="file" id="import-emp-file" accept=".xlsx,.xls,.csv" onchange="handleEmployeeExcelFile(this)" class="hidden">
+
+        <div class="p-5 space-y-4 text-xs text-slate-700 max-h-[78vh] overflow-y-auto">
+            <!-- Blok 1: Unggah File Dapodik (Multi-file Guru + Tendik) -->
+            <div class="rounded-xl border border-[#c4d7ec] bg-[#f3f8fd] p-4 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-[#0f172a] text-[13px]">1. Unggah File Excel Dapodik (Daftar Guru &amp; Daftar Tendik)</div>
+                        <p class="text-[11.5px] text-slate-600 mt-0.5">Bisa pilih <strong>2 file sekaligus</strong> (tahan <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px]">Ctrl</kbd> saat memilih <em>Daftar Guru</em> + <em>Daftar Tendik</em>) atau unggah satu per satu. Kepala Sekolah yang ada di Tendik maupun di Guru (lewat <em>Tugas Tambahan</em>) akan otomatis dikenali.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                    <label class="min-h-[38px] px-4 py-2 rounded-[10px] font-semibold cursor-pointer inline-flex items-center gap-2 bg-[#0d5da6] hover:bg-[#0b4f90] text-white shadow-xs transition">
+                        <i class="fa-solid fa-file-excel"></i><span>Pilih File Dapodik (.xlsx / .xls)</span>
+                        <input type="file" id="import-emp-file" accept=".xlsx,.xls,.csv" multiple onchange="handleEmployeeExcelFile(this, false)" class="hidden">
                     </label>
-                    <button type="button" onclick="downloadEmployeeTemplate()" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold cursor-pointer inline-flex items-center gap-1.5">
-                        <i class="fa-solid fa-file-arrow-down text-[#107c41]"></i><span>Unduh Template Excel Guru</span>
+                    <button type="button" onclick="downloadEmployeeTemplate()" class="min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium cursor-pointer inline-flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-file-arrow-down text-[#107c41]"></i><span>Unduh Template Biasa</span>
                     </button>
                 </div>
             </div>
-            <div class="space-y-1.5">
-                <div class="font-bold text-slate-800">Cara 2: Copy-Paste Langsung dari Tabel Excel</div>
-                <textarea id="import-emp-paste" rows="5" class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-[11px] focus:border-sky-600 outline-none" placeholder="BUDI SANTOSO, S.Pd	198501012010011001	GURU	III/c&#10;SITI AMINAH, S.Pd	199005122022212005	GURU	PPPK/IX"></textarea>
+
+            <!-- Blok Pratinjau Cerdas (Muncul otomatis setelah file Dapodik dipilih) -->
+            <div id="import-emp-preview-box" class="hidden rounded-xl border border-slate-200 bg-white overflow-hidden">
+                <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div id="import-emp-preview-summary" class="text-xs"></div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <label class="px-2.5 py-1 rounded-lg bg-white hover:bg-[#edf4fc] border border-[#b9d2ec] text-[#0d5da6] font-semibold text-[11px] cursor-pointer inline-flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-plus text-[10px]"></i><span>Tambah File Lain (Tendik / Guru)</span>
+                            <input type="file" id="import-emp-file-more" accept=".xlsx,.xls,.csv" multiple onchange="handleEmployeeExcelFile(this, true)" class="hidden">
+                        </label>
+                        <button type="button" onclick="clearStagedEmployeeImport()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 text-slate-600 hover:text-rose-700 font-medium text-[11px] cursor-pointer transition">Reset</button>
+                    </div>
+                </div>
+                <div id="import-emp-detected-roles" class="px-3.5 py-2 bg-white border-b border-slate-100 flex flex-wrap items-center gap-2"></div>
+                <div class="overflow-x-auto max-h-[240px]">
+                    <table class="w-full text-[11.5px] border-collapse">
+                        <thead class="sticky top-0 z-10 bg-slate-50 text-slate-500 font-semibold border-b border-slate-200 text-[10.5px]">
+                            <tr>
+                                <th class="px-2 py-2 text-center w-9">No</th>
+                                <th class="px-2 py-2 text-left">Nama</th>
+                                <th class="px-2 py-2 text-left">NIP / NUPTK</th>
+                                <th class="px-2 py-2 text-center">Status</th>
+                                <th class="px-2 py-2 text-left">Jabatan</th>
+                                <th class="px-2 py-2 text-center">Gol.</th>
+                                <th class="px-2 py-2 text-left">Tempat, Tgl Lahir</th>
+                                <th class="px-2 py-2 text-left">Alamat</th>
+                            </tr>
+                        </thead>
+                        <tbody id="import-emp-preview-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
             </div>
-            <div class="flex flex-wrap items-center gap-4 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-                <span class="font-semibold text-slate-700">Mode:</span>
-                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-emp-mode" value="append" checked class="accent-sky-700"><span>Tambahkan ke daftar lama</span></label>
-                <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="import-emp-mode" value="replace" class="accent-sky-700"><span>Ganti seluruh pegawai lama</span></label>
+
+            <!-- Pengaturan Mode & Sinkronisasi Profil KS/Bendahara -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <span class="font-semibold text-slate-700">Mode Impor:</span>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-800">
+                        <input type="radio" name="import-emp-mode" value="merge" checked class="accent-[#0d5da6]">
+                        <span>Gabung &amp; Perbarui Cerdas <span class="text-slate-500 font-normal">(anti duplikat, gelar tetap aman)</span></span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+                        <input type="radio" name="import-emp-mode" value="replace" class="accent-[#0d5da6]">
+                        <span>Ganti seluruh pegawai lama</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+                        <input type="radio" name="import-emp-mode" value="append" class="accent-[#0d5da6]">
+                        <span>Tambahkan saja</span>
+                    </label>
+                </div>
+                <label class="flex items-start gap-2 pt-2 border-t border-slate-200/80 cursor-pointer text-[11.5px] text-slate-700">
+                    <input type="checkbox" id="import-emp-sync-profile" checked class="mt-0.5 w-4 h-4 accent-[#0d5da6] cursor-pointer">
+                    <span>Otomatis perbarui <strong>Nama &amp; NIP Kepala Sekolah</strong> dan <strong>Bendahara BOS</strong> di Profil Sekolah bila terdeteksi dari kolom <em>Jenis PTK / Tugas Tambahan</em> Dapodik.</span>
+                </label>
             </div>
+
+            <!-- Blok 2 (Opsional Terlipat): Copy-Paste Manual dari Excel -->
+            <details class="spj-disclosure rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+                <summary class="cursor-pointer font-semibold text-slate-700 hover:text-[#0d5da6] inline-flex items-center gap-1.5 text-xs">
+                    <span class="spj-disclosure-caret inline-block text-[9px] text-slate-400 transition-transform duration-150" aria-hidden="true">&#9656;</span>
+                    <span>Alternatif: Copy-Paste manual dari tabel Excel</span>
+                </summary>
+                <div class="pt-2.5 space-y-1.5">
+                    <p class="text-[11px] text-slate-500">Urutan kolom: <strong>Nama | NIP/NUPTK | Jabatan | Gol. | Status | Tugas/Kelas | TTL | Pendidikan | Alamat</strong> (atau salin langsung baris beserta header Dapodik).</p>
+                    <textarea id="import-emp-paste" rows="4" class="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-[11px] focus:border-[#0d5da6] outline-none" placeholder="BUDI SANTOSO, S.Pd	198501012010011001	GURU	III/c&#10;SITI AMINAH, S.Pd	199005122022212005	GURU	IX"></textarea>
+                </div>
+            </details>
         </div>
-        <div class="bg-slate-50 px-4 py-3 flex justify-end gap-2 border-t border-slate-200">
-            <button type="button" onclick="closeModal('modal-import-employees')" class="px-4 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">Batal</button>
-            <button type="button" onclick="processPasteEmployees()" class="px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300"><i class="fa-solid fa-check"></i><span>Proses Impor</span></button>
+
+        <div class="bg-slate-50 px-5 py-3 flex items-center justify-end gap-2 border-t border-slate-200">
+            <button type="button" onclick="closeModal('modal-import-employees')" class="min-h-[36px] px-4 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">Batal</button>
+            <button type="button" id="btn-commit-import-emp" onclick="commitImportEmployeesModal()" class="min-h-[36px] px-4 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white shadow-xs transition">
+                <i class="fa-solid fa-check"></i><span>Proses Impor</span>
+            </button>
         </div>
     </div>
 </div>

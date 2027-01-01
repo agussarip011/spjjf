@@ -36,10 +36,16 @@
     </script>
     <link rel="stylesheet" href="css/app.css">
 </head>
-<body class="min-h-screen bg-[#f4f6fa]">
-    <!-- Guard sinkron agar konten tidak berkedip sebelum Vault terbuka -->
+<body class="min-h-screen bg-[#f4f6fa] mod-dashboard-active">
+    <!-- Guard sinkron agar konten tidak berkedip sebelum Vault terbuka & Tema langsung aktif -->
     <script>
         try {
+            const _earlyTheme = localStorage.getItem('spj_bos_ui_theme_v1');
+            if (_earlyTheme && ['figma-ui3', 'figma-figjam', 'figma-blueprint', 'agy-emerald', 'agy-aurora', 'agy-dusk'].includes(_earlyTheme)) {
+                document.documentElement.setAttribute('data-spj-theme', _earlyTheme);
+            } else {
+                document.documentElement.setAttribute('data-spj-theme', 'figma-ui3');
+            }
             const _earlySecMeta = JSON.parse(localStorage.getItem('spj_bos_terpadu_sec_v1') || 'null');
             if (_earlySecMeta && _earlySecMeta.enabled) {
                 document.body.classList.add('vault-locked');
@@ -202,47 +208,44 @@
         <div class="flex-1 min-w-0 flex flex-col min-h-screen">
             <header class="no-print spj-glass-header sticky top-0 z-30">
                 <div class="w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-2.5">
-                    <!-- Kiri: Tombol Titik Tiga + Judul Modul (Subjudul disembunyikan di HP < 640px) -->
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <button type="button" id="nav-hamburger-btn" onclick="toggleMainNavMenu(event)" aria-expanded="true" aria-label="Buka atau Tutup Menu Navigasi" title="Menu Navigasi (Titik Tiga)" class="hamburger-btn min-w-[38px] min-h-[38px] sm:min-w-9 sm:min-h-9 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-[#0d5da6] flex items-center justify-center cursor-pointer transition shrink-0">
+                    <!-- Kiri: Tombol Titik Tiga + Judul Modul Lega (Tanpa Terpotong di 1440px) -->
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <button type="button" id="nav-hamburger-btn" onclick="toggleMainNavMenu(event)" aria-expanded="true" aria-label="Buka atau Tutup Menu Navigasi" title="Menu Navigasi (Titik Tiga)" class="hamburger-btn min-w-[36px] min-h-[36px] rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-[#0d5da6] flex items-center justify-center cursor-pointer transition shrink-0">
                             <i id="nav-hamburger-icon" class="fa-solid fa-ellipsis-vertical text-sm"></i>
                         </button>
-                        <span class="hidden md:flex w-8 h-8 rounded-lg bg-slate-100 text-slate-700 items-center justify-center shrink-0">
-                            <i id="nav-cur-mod-icon" class="fa-solid fa-table-columns text-xs"></i>
-                        </span>
+                        <i id="nav-cur-mod-icon" class="hidden" style="display:none" aria-hidden="true"></i>
                         <div class="min-w-0">
-                            <h2 id="nav-cur-mod-label" tabindex="-1" class="text-[15px] sm:text-base font-bold text-slate-900 leading-tight truncate outline-none">Dashboard</h2>
-                            <p id="nav-cur-mod-subtitle" class="hidden sm:block text-[11px] text-slate-500 truncate">Ringkasan realisasi BKU, pajak &amp; dokumen SPJ ARKAS</p>
+                            <h2 id="nav-cur-mod-label" tabindex="-1" class="text-[16px] sm:text-[17px] font-bold text-[#0f172a] leading-tight truncate outline-none tracking-tight">Dashboard</h2>
+                            <p id="nav-cur-mod-subtitle" class="hidden sm:block text-[11.5px] text-slate-500 truncate mt-0.5">Ringkasan realisasi BKU, pajak &amp; dokumen SPJ ARKAS</p>
                         </div>
                     </div>
 
-                    <!-- Kanan: Kontrol Netral Tanpa Tumpukan Pil Warna-Warni -->
-                    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <!-- Kanan: Kontrol Ringkas Netral (Spasi Lega) -->
+                    <div class="flex items-center gap-1.5 shrink-0">
                         <!-- Tombol Cari di HP -->
-                        <button type="button" onclick="openSmartCommandPalette()" aria-label="Cari BNU atau Dokumen" title="Cari BNU / Dokumen (Ctrl+K)" class="md:hidden min-w-[38px] min-h-[38px] rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition">
+                        <button type="button" onclick="openSmartCommandPalette()" aria-label="Cari BNU atau Dokumen" title="Cari BNU / Dokumen (Ctrl+K)" class="md:hidden min-w-[36px] min-h-[36px] rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition">
                             <i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i>
                         </button>
 
-                        <!-- Kotak Pencarian Cepat Desktop -->
-                        <div class="hidden md:flex items-center relative w-56 lg:w-68">
-                            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 pointer-events-none" aria-hidden="true"></i>
-                            <input type="text" id="global-top-search" aria-label="Pencarian cepat BNU, SPJ, atau rapat" autocomplete="off" onkeydown="if(event.key==='Enter') handleGlobalTopSearch(this.value)" placeholder="Cari BNU, SPJ, rapat…" class="w-full pl-8 pr-15 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100/80 border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:border-[#0d5da6] outline-none transition">
-                            <button type="button" onclick="openSmartCommandPalette(document.getElementById('global-top-search')?.value || '')" title="Pencarian Lintas Modul (Ctrl+K)" class="absolute right-1.5 px-1.5 py-0.5 rounded bg-white hover:bg-slate-50 border border-slate-200 text-[10px] font-mono font-semibold text-slate-500 hover:text-slate-800 cursor-pointer transition">
+                        <!-- Kotak Pencarian Cepat Desktop (Kompak agar Judul Modul & Tombol Tema Lega) -->
+                        <div class="hidden md:flex items-center relative w-36 xl:w-40">
+                            <i class="fa-solid fa-magnifying-glass text-slate-400 text-[11px] absolute left-2.5 pointer-events-none" aria-hidden="true"></i>
+                            <input type="text" id="global-top-search" aria-label="Pencarian cepat BNU, SPJ, atau rapat" autocomplete="off" onkeydown="if(event.key==='Enter') handleGlobalTopSearch(this.value)" placeholder="Cari BNU…" class="w-full pl-7 pr-11 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#0d5da6] outline-none transition">
+                            <button type="button" onclick="openSmartCommandPalette(document.getElementById('global-top-search')?.value || '')" title="Pencarian Lintas Modul (Ctrl+K)" class="absolute right-1.5 px-1.5 py-0.5 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-500 hover:text-slate-800 cursor-pointer transition">
                                 Ctrl K
                             </button>
                         </div>
 
-                        <!-- Filter Bulan Aktif (Hanya menyala bila sedang memfilter 1 bulan) -->
-                        <button type="button" id="header-active-month-pill" onclick="handleHeaderMonthPillClick()" title="Cakupan bulan aktif" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-semibold cursor-pointer transition">
-                            <i class="fa-regular fa-calendar text-slate-400"></i>
+                        <!-- Filter Bulan Aktif -->
+                        <button type="button" id="header-active-month-pill" onclick="handleHeaderMonthPillClick()" title="Cakupan bulan aktif" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11.5px] font-semibold cursor-pointer transition">
                             <span id="header-active-month-label">Semua Bulan</span>
                         </button>
 
-                        <!-- Tahun Anggaran BOSP (1 Badge Konteks) -->
+                        <!-- Tahun Anggaran BOSP -->
                         <div id="wrap-header-fy" class="relative inline-block">
-                            <button type="button" onclick="renderArkasFiscalYearCards(); document.getElementById('header-fy-dropdown')?.classList.toggle('hidden')" title="Tahun Anggaran BOSP" class="min-h-[36px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-slate-800 border border-slate-200 text-[11px] font-bold cursor-pointer transition">
+                            <button type="button" onclick="renderArkasFiscalYearCards(); document.getElementById('header-fy-dropdown')?.classList.toggle('hidden')" title="Tahun Anggaran BOSP" class="min-h-[34px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-[11.5px] font-semibold cursor-pointer transition">
                                 <span id="dash-fiscal-year">TA 2026</span>
-                                <i class="fa-solid fa-chevron-down text-[9px] text-slate-500"></i>
+                                <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
                             </button>
                             <div id="header-fy-dropdown" class="hidden absolute right-0 mt-1.5 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs spj-modal-card">
                                 <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
@@ -253,11 +256,30 @@
                             </div>
                         </div>
 
-                        <!-- Indikator Auto-Save & Titik Pulih Otomatis -->
-                        <button type="button" id="btn-header-disk-status" onclick="handleHeaderDiskStatusClick()" title="Penyimpanan harddisk lokal, optimasi media foto &amp; riwayat titik pulih otomatis" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-medium cursor-pointer transition">
-                            <i id="header-disk-icon" class="fa-solid fa-circle-check text-[#107c41] text-[10px]"></i>
-                            <span id="header-disk-label">Tersimpan</span>
+                        <!-- Indikator Auto-Save & Titik Pulih Otomatis (Ikon ringkas di 1440px, teks lengkap di layar lebar 2XL) -->
+                        <button type="button" id="btn-header-disk-status" onclick="handleHeaderDiskStatusClick()" title="Penyimpanan harddisk lokal, optimasi media foto &amp; riwayat titik pulih otomatis" aria-label="Status penyimpanan lokal" class="hidden lg:inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-medium cursor-pointer transition">
+                            <i id="header-disk-icon" class="fa-solid fa-circle-check text-[#107c41] text-[12px]"></i>
+                            <span id="header-disk-label" class="hidden 2xl:inline">Tersimpan</span>
                         </button>
+
+                        <!-- Pemilih 6 Tema Tampilan (3 Referensi Figma + 3 Rekomendasi Antigravity) -->
+                        <div id="wrap-header-theme" class="relative inline-block">
+                            <button type="button" id="btn-header-theme" onclick="toggleHeaderThemeDropdown(event)" title="Ganti Tema Latar &amp; Warna Aplikasi (6 Pilihan Tema)" aria-label="Pilih Tema Tampilan" aria-expanded="false" class="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                                <span id="header-theme-swatch" class="w-3 h-3 rounded-full border border-black/15 shrink-0" style="background:#0d5da6" aria-hidden="true"></span>
+                                <span class="hidden sm:inline">Tema</span>
+                                <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+                            </button>
+                            <div id="header-theme-dropdown" class="hidden absolute right-0 mt-1.5 w-[312px] sm:w-[336px] bg-white rounded-2xl shadow-2xl border border-slate-200 p-2.5 z-50 text-xs spj-modal-card">
+                                <div class="px-1.5 pb-2 mb-2 border-b border-slate-100 flex items-center justify-between">
+                                    <div>
+                                        <div class="font-bold text-slate-900 text-[12.5px]">Tema Latar &amp; Ruang Kerja</div>
+                                        <div class="text-[10.5px] text-slate-500">Kertas cetak F4/A4 tetap putih resmi</div>
+                                    </div>
+                                    <span id="header-theme-active-badge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">Figma UI3</span>
+                                </div>
+                                <div id="header-theme-list" class="space-y-2.5"></div>
+                            </div>
+                        </div>
 
                         <!-- Tombol Sekunder Netral: AI & Keamanan -->
                         <button type="button" onclick="toggleAiAgentDrawer(true)" title="Asisten Operator BOS" class="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
@@ -276,7 +298,7 @@
             </header>
 
             <!-- Bilah Navigasi Kembali Cepat (Muncul saat membuka SPJ dari Referensi BKU / Audit BNU) -->
-            <div id="spj-return-banner" class="no-print hidden sticky top-[57px] z-[25] bg-[#eff6ff]/95 backdrop-blur-xs border-b border-blue-200/90 shadow-2xs"></div>
+            <div id="spj-return-banner" class="no-print hidden sticky top-[57px] z-[25] bg-white/95 backdrop-blur-xs border-b border-slate-200"></div>
 
             <!-- ===================================================================== -->
             <!-- KONTEN UTAMA SPA (z-10)                                               -->
@@ -337,6 +359,7 @@
     <script src="js/data/sample-rkas-kertas-kerja.js"></script>
     <script src="js/data/sample-bku.js"></script>
     <script src="js/core/helpers.js"></script>
+    <script src="js/core/calendar-intelligence.js"></script>
     <script src="js/core/state.js"></script>
     <script src="js/core/media-excel-utils.js"></script>
     <script src="js/core/web-storage-adapter.js"></script>

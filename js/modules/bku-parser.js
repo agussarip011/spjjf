@@ -55,6 +55,7 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
     const structuredRows = [['Tanggal', 'Kode Kegiatan', 'Kode Rekening', 'No. Bukti', 'Uraian', 'Penerimaan', 'Pengeluaran', 'Saldo']];
     let pageW = 842; let cachedRekBounds = null;
     let cachedAmountMinX = null; let cachedAnchorMaxX = 140;
+    let cachedHdrX = null;
     for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p); const vp = page.getViewport({ scale: 1 });
         pageW = vp.width || pageW; const tc = await page.getTextContent();
@@ -79,7 +80,29 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
             if (sekM && !/NPSN/i.test(sekM[1])) appState.school.sekolah = sekM[1].trim();
             const sdM = text.match(/Sumber\s+Dana\s*:\s*(.+)$/i); if (sdM) appState.school.sumberDana = sdM[1].trim();
             const isColNums = /^1\s+2\s+3\s+4\s+5\s+6\s+7\s+8$/.test(text);
-            const isTableHdr = /TANGGAL/i.test(text) && /URAIAN/i.test(text) && /PENGELUARAN/i.test(text); if (isColNums || isTableHdr) {
+            const isTableHdr = /TANGGAL/i.test(text) && /URAIAN/i.test(text) && (/PENGELUARAN/i.test(text) || /KREDIT/i.test(text));
+            if (isTableHdr) {
+                const findHdrX = (rx) => {
+                    const hit = ln.items.find(i => rx.test(i.str));
+                    return hit ? hit.x : null;
+                };
+                const hRek = findHdrX(/REKENING/i);
+                const hBukti = findHdrX(/BUKTI/i);
+                const hUraian = findHdrX(/URAIAN/i);
+                const hPen = findHdrX(/PENERIMAAN|DEBIT/i);
+                const hPeng = findHdrX(/PENGELUARAN|KREDIT/i);
+                const hSaldo = findHdrX(/SALDO/i);
+                if (hPen || hPeng || hRek) {
+                    cachedHdrX = { rek: hRek, bukti: hBukti, uraian: hUraian, pen: hPen, peng: hPeng, saldo: hSaldo };
+                    if (hRek && hBukti && hBukti > hRek) {
+                        cachedRekBounds = { min: hRek - 14, max: hBukti - 6 };
+                    }
+                    if (hPen && hPen > pageW * 0.48) {
+                        cachedAmountMinX = Math.min(cachedAmountMinX || Infinity, hPen - 22);
+                    }
+                }
+            }
+            if (isColNums || isTableHdr) {
                 tableTopY = Math.min(tableTopY, ln.y - 3); }
             if (/^(Jumlah|Pada hari ini|Saldo\s+Buku\s+Kas\s+Umum)/i.test(text) && ln.y < tableTopY) {
                 tableBottomY = Math.max(tableBottomY, ln.y + 3); }
@@ -127,7 +150,7 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
                 return (xPos <= rekBounds.max + 115) || /[A-Z]/.test(c);
             };
             const isLikelyUraian = it.x > (rekBounds.max + 15) && it.x < amountMinX &&
-                !/^(BNU|BPU|BBU|KKP|STS)[-\s]?\d+[A-Z0-9]*$/i.test(it.str.replace(/\s+/g, '')) &&
+                !/^(BNU|BPU|BBU|BKK|BKM|KKP|STS|BPN)[-\s]?\d+[A-Z0-9\/-]*$/i.test(it.str.replace(/\s+/g, '')) &&
                 !isNtpnToken(it.str, it.x) &&
                 !/^\d{2}\.\d{2}(\.\d{2})?\.?$/.test(it.str.replace(/\s+/g, '')); if (isLikelyUraian) uraianItems.push(it);
             else otherItems.push(it); }); const findBestAnchor = (targetY) => {
@@ -165,9 +188,10 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
                     urItems.push(it); return; }
                 if (/^\d{2}\.\d{2}(\.\d{2})?\.?$/.test(compact)) {
                     if (!program) program = compact; return; }
-                if (/^5\.[12]\.\d{2}\.\d{2}\.\d{2}(\.\d{2})?$/.test(compact) || (/^\d{2}$/.test(compact) && it.x >= rekBounds.min && it.x <= rekBounds.max)) {
+                // Tangkap Kode Rekening utuh maupun terpecah 2 baris pada kolom PDF sempit (mis. "5.1.02.01.01." + "0055" / "0052" / "01.0053")
+                if (/^5\.[12]\.\d{2}(?:\.\d{2}){0,2}(?:\.\d{2,4})?\.?$/.test(compact) || (/^(?:\.?\d{2,4}|\d{2}\.\d{2,4})$/.test(compact) && it.x >= rekBounds.min && it.x <= rekBounds.max)) {
                     rekParts.push(it); return; }
-                if (/^(BNU|BPU|BBU|KKP|STS)[-\s]?\d+[A-Z0-9]*$/i.test(s)) {
+                if (/^(BNU|BPU|BBU|BKK|BKM|KKP|STS|BPN)[-\s]?\d+[A-Z0-9\/-]*$/i.test(s)) {
                     if (!noBukti) noBukti = compact.toUpperCase(); return; }
                 if (/^[A-Z0-9]{16}$/i.test(compact) && /\d/.test(compact) && !noBukti) {
                     noBukti = compact.toUpperCase(); return; }
@@ -176,13 +200,17 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
                 // Sisanya di kolom Uraian (misal BNU/Kode tidak match exact atau teks pendek di x antara noBukti & amount)
                 if (it.x > (rekBounds.max + 10) && it.x < amountMinX) {
                     urItems.push(it); } }); rekParts.sort((a, b) => Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x);
-            const rekening = rekParts.map(x => x.str.replace(/\s+/g, '')).join('');
+            const rawRekJoined = rekParts.map(x => x.str.replace(/\s+/g, '')).join('').replace(/\.{2,}/g, '.').replace(/\.$/, '');
+            const rekMatch = rawRekJoined.match(/5\.[12]\.\d{2}\.\d{2}\.\d{2}(?:\.\d{2,4})?/);
+            const rekening = rekMatch ? rekMatch[0] : rawRekJoined;
             urItems.sort((a, b) => Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x);
             const uraian = urItems.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim(); amtNums.sort((a, b) => a.x - b.x);
             let pen = 0, peng = 0, saldo = 0; if (amtNums.length >= 3) {
                 pen = parseIdNumber(amtNums[amtNums.length - 3].str); peng = parseIdNumber(amtNums[amtNums.length - 2].str);
                 saldo = parseIdNumber(amtNums[amtNums.length - 1].str); } else if (amtNums.length === 2) {
-                peng = parseIdNumber(amtNums[0].str); saldo = parseIdNumber(amtNums[1].str);
+                const isCloserToPen = Boolean(cachedHdrX?.pen && cachedHdrX?.peng && Math.abs(amtNums[0].x - cachedHdrX.pen) < Math.abs(amtNums[0].x - cachedHdrX.peng));
+                if (isCloserToPen) { pen = parseIdNumber(amtNums[0].str); saldo = parseIdNumber(amtNums[1].str); }
+                else { peng = parseIdNumber(amtNums[0].str); saldo = parseIdNumber(amtNums[1].str); }
             } else if (amtNums.length === 1) {
                 peng = parseIdNumber(amtNums[0].str); }
             if (uraian) {
@@ -206,9 +234,9 @@ function parsePastedBkuToMatrix(rawText) {
         if (!dMatch) return; const tgl = normDateIso(dMatch[1]);
         rest = rest.slice(dMatch[0].length); let program = '';
         rest = rest.replace(/\b(\d{2}\.\d{2}\.\d{2}\.?)\b/, (_m, g1) => { program = g1; return ' '; }); let rekening = '';
-        rest = rest.replace(/\b(5\.[12]\.\d{2}\.\d{2}\.\d{2})\s*(\d{2})?\b/, (_m, g1, g2) => {
-            rekening = g1 + (g2 || ''); return ' '; });
-        let noBukti = ''; rest = rest.replace(/\b((?:BNU|BPU|BBU|KKP|STS)[-\s]?\d+[A-Z0-9]*)\b/i, (_m, g1) => {
+        rest = rest.replace(/\b(5\.[12]\.\d{2}\.\d{2}\.\d{2})\.?\s*(\d{2,4})?\b/, (_m, g1, g2) => {
+            rekening = g2 ? `${g1}.${g2}`.replace(/\.{2,}/g, '.') : g1; return ' '; });
+        let noBukti = ''; rest = rest.replace(/\b((?:BNU|BPU|BBU|BKK|BKM|KKP|STS|BPN)[-\s]?\d+[A-Z0-9\/-]*)\b/i, (_m, g1) => {
             noBukti = g1.replace(/\s+/g, '').toUpperCase(); return ' '; });
         let pen = 0, peng = 0, saldo = 0;
         const tripletRegex = /(?:^|\s)(0|\d{1,3}(?:\.\d{3})+)\s+(0|\d{1,3}(?:\.\d{3})+)\s+(\d{1,3}(?:\.\d{3})+)(?=\s|$)/;
@@ -278,7 +306,7 @@ function parseMatrixToBkuData(aoa) {
                 if (/^\d{2}\.\d{2}(\.\d{2})?\.?$/.test(compact)) { if (!program) program = compact; return; }
                 if (/^5\.[12]\.\d{2}\.\d{2}\.\d{2}(\.\d{2,4})?$/.test(compact)) {
                     if (!rekening || compact.length > rekening.length) rekening = compact; return; }
-                if (/^(BNU|BPU|BBU|KKP|STS)[-\s]?\d+[A-Z0-9]*$/i.test(s)) { if (!noBukti) noBukti = compact.toUpperCase(); sawExplicitDateOrBukti = true; return; }
+                if (/^(BNU|BPU|BBU|BKK|BKM|KKP|STS|BPN)[-\s]?\d+[A-Z0-9\/-]*$/i.test(s)) { if (!noBukti) noBukti = compact.toUpperCase(); sawExplicitDateOrBukti = true; return; }
                 if (/^[A-Z0-9]{16}$/i.test(compact) && /[A-Z]/i.test(compact) && /\d/.test(compact)) { if (!ntpn) ntpn = compact.toUpperCase(); return; }
                 if (/^\d{15}$/.test(compact)) { if (!kodeBilling) kodeBilling = compact; return; }
                 if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) || (/^-?\d+$/.test(s) && s.length <= 13)) {
@@ -375,10 +403,13 @@ function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
         ...norm.map(d => getDraftMonthKey(d)),
         ...normLedger.map(r => r.bulanKey)
     ])).filter(Boolean).sort();
-    // Jika BKU yang diunggah berasal dari Tahun Anggaran berbeda (misal 2027), amankan tahun aktif (2026) & pindah otomatis ke kantong tahun tersebut
+    // Jika BKU yang diunggah berasal dari Tahun Anggaran berbeda (misal 2027/2028), amankan tahun aktif & pindah otomatis ke kantong tahun tersebut
     const impYears = Array.from(new Set(importedMonths.map(m => String(m || '').slice(0, 4)).filter(y => /^20\d{2}$/.test(y))));
     if (impYears.length === 1 && impYears[0] !== String(appState.school?.tahun || '2026') && typeof switchFiscalYearWorkspace === 'function') {
         switchFiscalYearWorkspace(impYears[0], true);
+    }
+    if (impYears.length > 0 && typeof ensureCalendarYearsSynced === 'function') {
+        ensureCalendarYearsSynced(impYears.map(Number), { background: true }).catch(() => {});
     }
     runBkuDistributorPreSyncs();
     const keptDrafts = (appState.drafts || []).filter(d => !importedMonths.includes(getDraftMonthKey(d)));
@@ -476,12 +507,22 @@ async function processUploadedArkasFile() {
         if (btn) {
             btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Proses File BKU'; }
     } }
-function processPastedBkuText() {
+async function processPastedBkuText() {
     const raw = (document.getElementById('inp-paste-bku')?.value || '').trim();
     if (!raw) { toast('Tempelkan baris tabel BKU terlebih dahulu.', 'error'); return; }
     const aoa = parsePastedBkuToMatrix(raw); const { drafts, ledgerRows } = parseMatrixToBkuData(aoa);
     if (drafts.length === 0 && ledgerRows.length === 0) {
         toast('Format teks tidak dikenali. Pastikan menyertakan No. Bukti/Rekening & Pengeluaran.', 'error'); } else {
+        if (typeof ensureCalendarYearsSynced === 'function') {
+            const pasteYears = Array.from(new Set([
+                ...drafts.map(d => String(d?.bulanKey || d?.tanggal || '').slice(0, 4)),
+                ...ledgerRows.map(r => String(r?.bulanKey || r?.tanggal || '').slice(0, 4))
+            ].map(y => parseInt(y, 10)).filter(y => Number.isFinite(y) && y >= 2024 && y <= 2099)));
+            const needPreSync = pasteYears.some(y => typeof getCalendarYearCoverage === 'function' ? !getCalendarYearCoverage(y).isFullyCovered : true);
+            if (needPreSync && pasteYears.length > 0) {
+                await ensureCalendarYearsSynced(pasteYears, { timeoutMs: 3500 }).catch(() => {});
+            }
+        }
         mergeImportedDraftsByMonth(drafts, ledgerRows); } }
 function loadSampleBkuTahunan2026() {
     if (typeof getSampleBkuTahunan2026Drafts !== 'function' || typeof getSampleBkuTahunan2026Ledger !== 'function') return;
@@ -752,8 +793,8 @@ function clearDraftSearch() {
 function setBkuLedgerTab(tab) {
     bkuActiveLedgerTab = tab === 'pajak' ? 'pajak' : 'belanja'; const btnB = document.getElementById('bku-subtab-belanja');
     const btnP = document.getElementById('bku-subtab-pajak');
-    const onCls = 'py-2.5 px-4 rounded-full text-xs sm:text-sm font-extrabold bg-[#0b4fd4] text-white shadow-sm cursor-pointer transition flex items-center justify-center gap-1.5';
-    const offCls = 'py-2.5 px-4 rounded-full text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 cursor-pointer transition flex items-center justify-center gap-1.5';
+    const onCls = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0d5da6] text-white shadow-2xs cursor-pointer transition inline-flex items-center gap-1.5 whitespace-nowrap';
+    const offCls = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-white cursor-pointer transition inline-flex items-center gap-1.5 whitespace-nowrap';
     if (btnB) btnB.className = bkuActiveLedgerTab === 'belanja' ? onCls : offCls;
     if (btnP) btnP.className = bkuActiveLedgerTab === 'pajak' ? onCls : offCls; renderDraftsTable(); }
 function toggleBkuSmartGrouping() {
@@ -830,27 +871,27 @@ function renderBku12MonthsTracker() {
         gridEl.innerHTML = breakdown.map(m => {
             const isAct = curMonth === m.monthKey; if (m.status === 'done') {
                 return `
-                <button type="button" data-import-month="${esc(m.monthKey)}" onclick="openReferensiBkuMonthFromImport('${esc(m.monthKey)}')" title="Klik untuk langsung membuka Referensi BKU bulan ${esc(m.namaBulan)}" class="p-2.5 rounded-xl border text-left transition hover:-translate-y-0.5 hover:shadow-sm cursor-pointer flex flex-col justify-between ${isAct ? 'bg-[#0b4fd4] text-white border-[#0b4fd4] shadow-md ring-2 ring-blue-200' : 'bg-emerald-50/50 hover:bg-emerald-50 border-emerald-200 text-slate-800'}">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="font-extrabold text-xs ${isAct ? 'text-white' : 'text-slate-900'}">${esc(m.shortBulan)}</span>
-                        <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${isAct ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}">${m.bnuCount} BNU</span>
+                <button type="button" data-import-month="${esc(m.monthKey)}" onclick="openReferensiBkuMonthFromImport('${esc(m.monthKey)}')" title="Klik untuk langsung membuka Referensi BKU bulan ${esc(m.namaBulan)}" class="p-3 rounded-xl border text-left transition hover:-translate-y-0.5 hover:shadow-xs cursor-pointer flex flex-col justify-between tabular-nums ${isAct ? 'bg-[#0d5da6] text-white border-[#0d5da6] shadow-sm' : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'}">
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="font-bold text-xs ${isAct ? 'text-white' : 'text-slate-900'}">${esc(m.namaBulan)}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${isAct ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${m.bnuCount} BNU</span>
                     </div>
-                    <div class="mt-1.5 text-[10px] font-bold truncate ${isAct ? 'text-blue-100' : 'text-emerald-700'}">${fmtRp(m.belanja)}</div>
-                    <div class="text-[9px] ${isAct ? 'text-blue-200' : 'text-slate-400'}">${m.belanjaCount} rincian</div> </button>`; }
+                    <div class="mt-2 text-xs font-bold whitespace-nowrap ${isAct ? 'text-white' : 'text-slate-900'}">${fmtRp(m.belanja)}</div>
+                    <div class="text-[10.5px] mt-0.5 ${isAct ? 'text-blue-100' : 'text-slate-500'}">${m.belanjaCount} rincian</div> </button>`; }
             if (m.status === 'nihil') {
                 return `
-                <button type="button" data-import-month="${esc(m.monthKey)}" onclick="openReferensiBkuMonthFromImport('${esc(m.monthKey)}')" title="Klik untuk melihat Referensi BKU bulan ${esc(m.namaBulan)}" class="p-2.5 rounded-xl border text-left transition hover:-translate-y-0.5 hover:shadow-sm cursor-pointer flex flex-col justify-between ${isAct ? 'bg-[#0b4fd4] text-white border-[#0b4fd4] shadow-md ring-2 ring-blue-200' : 'bg-sky-50/50 hover:bg-sky-50 border-sky-200 text-slate-700'}">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="font-extrabold text-xs ${isAct ? 'text-white' : 'text-slate-800'}">${esc(m.shortBulan)}</span>
-                        <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold ${isAct ? 'bg-white/20 text-white' : 'bg-sky-100 text-sky-800'}">Nihil</span>
-                    </div> <div class="mt-1.5 text-[10px] font-bold truncate ${isAct ? 'text-blue-100' : 'text-sky-700'}">Rp 0</div>
-                    <div class="text-[9px] ${isAct ? 'text-blue-200' : 'text-slate-400'}">Mutasi Bank (${m.ledgerCount})</div> </button>`; }
+                <button type="button" data-import-month="${esc(m.monthKey)}" onclick="openReferensiBkuMonthFromImport('${esc(m.monthKey)}')" title="Klik untuk melihat Referensi BKU bulan ${esc(m.namaBulan)}" class="p-3 rounded-xl border text-left transition hover:-translate-y-0.5 hover:shadow-xs cursor-pointer flex flex-col justify-between tabular-nums ${isAct ? 'bg-[#0d5da6] text-white border-[#0d5da6] shadow-sm' : 'bg-slate-50/70 hover:bg-slate-100/70 border-slate-200 text-slate-700'}">
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="font-bold text-xs ${isAct ? 'text-white' : 'text-slate-800'}">${esc(m.namaBulan)}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${isAct ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'}">Nihil</span>
+                    </div> <div class="mt-2 text-xs font-bold whitespace-nowrap ${isAct ? 'text-white' : 'text-slate-600'}">Rp 0</div>
+                    <div class="text-[10.5px] mt-0.5 ${isAct ? 'text-blue-100' : 'text-slate-500'}">Mutasi Bank (${m.ledgerCount})</div> </button>`; }
             return `
-            <button type="button" data-import-month="${esc(m.monthKey)}" onclick="openReferensiBkuMonthFromImport('${esc(m.monthKey)}')" title="Klik untuk memeriksa status bulan ${esc(m.namaBulan)} di Referensi BKU" class="p-2.5 rounded-xl border-2 border-dashed text-left transition hover:-translate-y-0.5 hover:shadow-sm cursor-pointer flex flex-col justify-between ${isAct ? 'bg-amber-600 text-white border-amber-700 shadow-md ring-2 ring-amber-200' : 'bg-amber-50/70 hover:bg-amber-100/70 border-amber-300 text-amber-950'}">
-                <div class="flex items-center justify-between gap-1"> <span class="font-extrabold text-xs">${esc(m.shortBulan)}</span>
+            <button type="button" data-import-month="${esc(m.monthKey)}" onclick="openReferensiBkuMonthFromImport('${esc(m.monthKey)}')" title="Klik untuk memeriksa status bulan ${esc(m.namaBulan)} di Referensi BKU" class="p-3 rounded-xl border border-dashed text-left transition hover:-translate-y-0.5 hover:shadow-xs cursor-pointer flex flex-col justify-between tabular-nums ${isAct ? 'bg-amber-600 text-white border-amber-700 shadow-sm' : 'bg-amber-50/50 hover:bg-amber-50 border-amber-300 text-amber-950'}">
+                <div class="flex items-center justify-between gap-1.5"> <span class="font-bold text-xs">${esc(m.namaBulan)}</span>
                     <i class="fa-solid fa-clock text-[10px] ${isAct ? 'text-amber-100' : 'text-amber-600'}"></i> </div>
-                <div class="mt-1.5 text-[9px] font-extrabold uppercase tracking-tight ${isAct ? 'text-white' : 'text-amber-800'}">Belum Dikerjakan</div>
-                <div class="text-[9px] truncate ${isAct ? 'text-amber-100' : 'text-amber-700'}">Sisa: ${fmtRp(m.endSaldo)}</div> </button>`;
+                <div class="mt-2 text-[10px] font-bold uppercase tracking-tight ${isAct ? 'text-white' : 'text-amber-800'}">Belum Dikerjakan</div>
+                <div class="text-[10.5px] mt-0.5 truncate ${isAct ? 'text-amber-100' : 'text-amber-700'}">Sisa: ${fmtRp(m.endSaldo)}</div> </button>`;
         }).join(''); }
     if (selectEl) {
         selectEl.innerHTML = `<option value="all" ${curMonth === 'all' ? 'selected' : ''}>Semua Bulan (${year})</option>` +
@@ -880,7 +921,11 @@ function renderBkuKasCards(breakdown) {
     const saldoAwalScope = curMonth === 'all' ? 0 : (monthInfo ? monthInfo.saldoAwal : 0); const saldoAkhirScope = scopedLedger.length > 0
         ? (Number(scopedLedger[scopedLedger.length - 1].saldo) || 0)
         : saldoAwalScope; const isKlop = Math.abs((saldoAwalScope + totPen - totPeng) - saldoAkhirScope) <= 5;
-    const txCountEl = document.getElementById('bku-hdr-tx-count'); if (txCountEl) txCountEl.textContent = `${allLedger.length} transaksi`;
+    const txCountEl = document.getElementById('bku-hdr-tx-count'); if (txCountEl) {
+        txCountEl.textContent = curMonth === 'all'
+            ? `${allLedger.length} transaksi setahun`
+            : `${scopedLedger.length} baris bulan ini (${allLedger.length} setahun)`;
+    }
     const balBadge = document.getElementById('bku-hdr-balance-badge'); if (balBadge) {
         if (monthInfo && monthInfo.status === 'unworked') {
             balBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-extrabold';
@@ -896,15 +941,19 @@ function renderBkuKasCards(breakdown) {
     const penSubEl = document.getElementById('bku-card-penerimaan-sub'); if (penValEl) penValEl.textContent = fmtRp(totPen);
     if (penSubEl) {
         penSubEl.textContent = curMonth === 'all'
-            ? `${penCnt} transaksi penerimaan`
-            : `${penCnt} penerimaan bulan ini${saldoAwalScope > 0 ? ` • Saldo Awal ${fmtRp(saldoAwalScope)}` : ''}`; }
+            ? `${penCnt} transaksi penerimaan setahun`
+            : `${saldoAwalScope > 0 ? `Saldo Awal ${fmtRp(saldoAwalScope)} • ` : ''}+${penCnt} penerimaan bulan ini`; }
     const pengValEl = document.getElementById('bku-card-pengeluaran-val');
     const pengSubEl = document.getElementById('bku-card-pengeluaran-sub'); if (pengValEl) pengValEl.textContent = fmtRp(totPeng);
     if (pengSubEl) pengSubEl.textContent = `${pengCnt} transaksi pengeluaran`;
     const sldValEl = document.getElementById('bku-card-saldo-val'); const sldSubEl = document.getElementById('bku-card-saldo-sub');
     if (sldValEl) sldValEl.textContent = fmtRp(saldoAkhirScope); if (sldSubEl) {
-        const filterLbl = curMonth === 'all' ? `Semua Bulan (${tahun})` : (monthInfo ? `${monthInfo.namaBulan}${monthInfo.status === 'unworked' ? ' • Belum Dikerjakan' : ''}` : formatMonthKeyLabel(curMonth));
-        sldSubEl.textContent = `Filter: ${filterLbl}`; }
+        if (curMonth === 'all') {
+            sldSubEl.textContent = `Saldo Akhir Tahun (${tahun})`;
+        } else {
+            const filterLbl = monthInfo ? `${monthInfo.namaBulan}${monthInfo.status === 'unworked' ? ' • Belum Dikerjakan' : ''}` : formatMonthKeyLabel(curMonth);
+            sldSubEl.innerHTML = `<span class="inline-flex flex-wrap items-center justify-between gap-2 w-full"><span>Sisa Kas s.d. ${esc(filterLbl)}</span><button type="button" onclick="setActiveMonth('all')" class="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-white text-[10.5px] font-semibold cursor-pointer transition">Lihat 1 Tahun</button></span>`;
+        } }
     const totalBelanjaTabAll = allLedger.filter(r => r.rowType !== 'pajak').length;
     const totalPajakTabAll = allLedger.filter(r => r.rowType === 'pajak').length;
     const tabBelCntEl = document.getElementById('bku-tab-belanja-count');
@@ -1007,11 +1056,18 @@ function renderDraftsTable() {
     const pajakBnuSet = typeof buildBkuPajakBnuSet === 'function'
         ? buildBkuPajakBnuSet(allLedger, appState.pajakItems || [])
         : new Set();
+    const getEffectiveRowKat = (row) => {
+        if (!row) return 'spj';
+        if (typeof resolveCanonicalCategoryByRekening === 'function') {
+            return resolveCanonicalCategoryByRekening(row.rekening, row.uraian, row.kategori, row.program);
+        }
+        return row.kategori || 'spj';
+    };
     const buildSpecificCategoryControlHtml = (rowOrItems, isGroup = false, groupBukti = '', groupMonth = '', extraKuotaTag = false) => {
         const itemsArr = Array.isArray(rowOrItems) ? rowOrItems.filter(Boolean) : [rowOrItems].filter(Boolean);
-        const primary = itemsArr.find(it => it.kategori !== 'kuota') || itemsArr[0];
+        const primary = itemsArr.find(it => getEffectiveRowKat(it) !== 'kuota') || itemsArr[0];
         if (!primary) return '<span class="text-slate-300">-</span>';
-        const curCat = primary.kategori || 'spj';
+        const curCat = getEffectiveRowKat(primary);
         const rek = String(primary.rekening || '').replace(/\s+/g, '').trim();
         const mk = groupMonth || primary.bulanKey || getMonthKeyFromIso(primary.tanggal);
         const bnuUp = String(groupBukti || primary.noBukti || '').trim().toUpperCase();
@@ -1111,19 +1167,20 @@ function renderDraftsTable() {
         const rowKey = `${mk}::${bnuUp}`;
         const isDone = bnuUp && typeof isBnuCompleted === 'function' && isBnuCompleted(mk, bnuUp);
         const canOpenSpj = r.rowType === 'belanja' && Boolean(bnuUp);
+        const effRowKat = canOpenSpj ? getEffectiveRowKat(r) : (r.kategori || 'spj');
         const canOpenPajak = r.rowType === 'pajak' && (pen > 0 || peng > 0) && !/pajak\s+bunga/i.test(String(r.uraian || ''));
-        if (canOpenSpj && !isChild) pushRefQueueItem(mk, bnuUp, r.kategori || 'spj', r.uraian || '');
+        if (canOpenSpj && !isChild) pushRefQueueItem(mk, bnuUp, effRowKat, r.uraian || '');
         if (canOpenPajak) pushRefQueueItem(mk, bnuUp || 'PAJAK', 'pajak', r.uraian || '');
 
         let actionBtnsHtml = '<span class="text-slate-200">-</span>';
         if (isChild) {
-            const childOpenBtn = (isMixedGroupChild && r.kategori === 'kuota' && bnuUp)
+            const childOpenBtn = (isMixedGroupChild && effRowKat === 'kuota' && bnuUp)
                 ? `<button type="button" onclick="event.stopPropagation(); openSpjFromReferensiBku('${esc(mk)}', '${esc(bnuUp)}', 'kuota')" class="px-1.5 py-0.5 rounded bg-cyan-600 hover:bg-cyan-700 text-white text-[10px] font-bold cursor-pointer inline-flex items-center gap-1" title="Buka Bukti Penerima Pulsa &amp; Kuota"><i class="fa-solid fa-wifi text-[9px]"></i><span>Kuota</span></button>`
                 : '';
             actionBtnsHtml = `<div class="inline-flex items-center justify-center gap-1 whitespace-nowrap">${childOpenBtn}${canDelete ? `<button type="button" onclick="event.stopPropagation(); deleteDraftRow('${esc(delId)}')" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer" title="Hapus rincian ini"><i class="fa-solid fa-trash-can text-[11px]"></i></button>` : (!childOpenBtn ? '<span class="text-slate-200">-</span>' : '')}</div>`;
         } else if (canOpenSpj) {
             actionBtnsHtml = `<div class="inline-flex items-center justify-center gap-1 whitespace-nowrap">
-                <button type="button" onclick="event.stopPropagation(); openSpjFromReferensiBku('${esc(mk)}', '${esc(bnuUp)}', '${esc(r.kategori || 'spj')}')" class="px-2 py-1 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 shadow-2xs transition" title="Buka langsung ${esc(bnuUp)} pada modul SPJ terkait">
+                <button type="button" onclick="event.stopPropagation(); openSpjFromReferensiBku('${esc(mk)}', '${esc(bnuUp)}', '${esc(effRowKat)}')" class="px-2 py-1 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 shadow-2xs transition" title="Buka langsung ${esc(bnuUp)} pada modul SPJ terkait">
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i><span>Buka SPJ</span>
                 </button>
                 <button type="button" onclick="event.stopPropagation(); deleteDraftRow('${esc(delId)}')" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer" title="Hapus baris"><i class="fa-solid fa-trash-can text-[11px]"></i></button>
@@ -1212,11 +1269,11 @@ function renderDraftsTable() {
             const groupTotal = groupItems.reduce((s, it) => s + (Number(it.pengeluaran) || 0), 0);
             const firstIt = groupItems[0];
             const lastIt = groupItems[groupItems.length - 1];
-            const nonKuotaItems = groupItems.filter(it => it.kategori !== 'kuota');
-            const hasKuotaChild = groupItems.some(it => it.kategori === 'kuota');
+            const nonKuotaItems = groupItems.filter(it => getEffectiveRowKat(it) !== 'kuota');
+            const hasKuotaChild = groupItems.some(it => getEffectiveRowKat(it) === 'kuota');
             const isMixedKuotaGroup = hasKuotaChild && nonKuotaItems.length > 0;
             const primaryIt = nonKuotaItems[0] || firstIt;
-            const primaryKat = primaryIt.kategori || 'spj';
+            const primaryKat = getEffectiveRowKat(primaryIt);
             const actInfo = typeof getArkasActivityInfo === 'function' ? getArkasActivityInfo(primaryIt.program, primaryIt.rekening) : null;
             const grpMk = grp.bulanKey;
             const grpBnu = grp.noBukti;

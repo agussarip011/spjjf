@@ -34,13 +34,21 @@ function renderRkasReconcileBadge() {
         badge.className = 'ml-1 px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold';
         return;
     }
-    if (rec.counts.unspentTotal > 0) {
+    if (rec.totalRealisasi > rec.totalRkas + 1000) {
+        badge.textContent = 'Cek RKAS';
+        badge.className = 'ml-1 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold';
+    } else if (rec.counts.unspentTotal > 0) {
         badge.textContent = `${rec.counts.unspentTotal} Sisa`;
         badge.className = 'ml-1 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold';
     } else {
         badge.textContent = 'Klop';
         badge.className = 'ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold';
     }
+}
+
+function _isRkasBkuSchoolOrPaguMismatch(rec) {
+    if (!rec || !rec.hasRkasItems) return false;
+    return rec.totalRkas > 0 && (rec.totalRealisasi > rec.totalRkas + 1000 || (rec.counts.over >= 5 && rec.sisaNettoRkas < -1000));
 }
 
 function renderRkasReconcileSummaryBanner() {
@@ -54,6 +62,31 @@ function renderRkasReconcileSummaryBanner() {
         return;
     }
     box.classList.remove('hidden');
+    if (_isRkasBkuSchoolOrPaguMismatch(rec)) {
+        const canRestore2026 = String(appState?.school?.tahun || '2026') === '2026' && Math.abs(rec.totalRealisasi - 162240000) <= 1000 && typeof resetRkas12ToVerified2026 === 'function';
+        box.className = 'rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        box.innerHTML = `
+            <div class="flex items-start gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-triangle-exclamation text-sm"></i>
+                </div>
+                <div class="min-w-0 text-xs">
+                    <div class="font-bold text-slate-900">
+                        Indikasi RKAS &amp; BKU Tidak Sepasang (Selisih <span class="text-rose-700 font-extrabold">${fmtRp(rec.sisaNettoRkas)}</span>)
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-0.5">
+                        Pagu Kertas Kerja RKAS tersimpan (<strong>${fmtRp(rec.totalRkas)}</strong>) lebih kecil dari realisasi BKU aktif (<strong>${fmtRp(rec.totalRealisasi)}</strong>). Biasanya terjadi bila Anda mengunggah ulang BKU sekolah lain tanpa ikut mengganti file <strong>Kertas Kerja RKAS</strong> di Kotak B.
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                ${canRestore2026 ? `<button type="button" onclick="resetRkas12ToVerified2026()" class="px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold cursor-pointer transition">Pulihkan RKAS 2026</button>` : ''}
+                <button type="button" onclick="document.getElementById('inp-file-rkas-main')?.click()" class="px-3.5 py-2 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition">
+                    <span>Upload RKAS Sekolah Ini</span>
+                </button>
+            </div>`;
+        return;
+    }
     if (rec.totalSisaPositif > 0) {
         box.className = 'rounded-2xl border border-amber-300 bg-amber-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
         box.innerHTML = `
@@ -131,7 +164,10 @@ function renderRkasReconcileView() {
             const msTxt = monthShortfalls.map(m => `<strong>${esc(m.monthName)}</strong> kurang ${fmtRp(m.selisihBulan)}`).join(', ');
             bullets.push(`<li><strong>Selisih Target Bulanan:</strong> bulan yang realisasi BKU-nya di bawah rencana bulanan: ${msTxt}.</li>`);
         }
-        if (rec.totalOverRealisasi > 0) {
+        if (_isRkasBkuSchoolOrPaguMismatch(rec)) {
+            const canRestore2026 = String(appState?.school?.tahun || '2026') === '2026' && Math.abs(rec.totalRealisasi - 162240000) <= 1000 && typeof resetRkas12ToVerified2026 === 'function';
+            bullets.unshift(`<li class="text-rose-800"><strong>Indikasi Kertas Kerja RKAS Tidak Sepasang dengan BKU (${fmtRp(rec.sisaNettoRkas)}):</strong> total realisasi BKU (${fmtRp(rec.totalRealisasi)}) melebihi Pagu RKAS tersimpan (${fmtRp(rec.totalRkas)} — <em>${esc(rec.sourceLabel)}</em>). Unggah ulang Kertas Kerja RKAS milik sekolah yang sama pada tombol <strong>1. Upload Kertas Kerja RKAS</strong>${canRestore2026 ? ' atau <button type="button" onclick="resetRkas12ToVerified2026()" class="underline font-bold text-[#0d5da6] cursor-pointer">pulihkan RKAS TA 2026 terverifikasi</button>' : ''}.</li>`);
+        } else if (rec.totalOverRealisasi > 0) {
             bullets.push(`<li class="text-rose-800"><strong>Perhatian Kelebihan Kode (${fmtRp(rec.totalOverRealisasi)}):</strong> terdapat ${rec.counts.over} kegiatan yang nilai BKU-nya melebihi RKAS (periksa kemungkinan salah pilih Kode Kegiatan/Rekening saat input BKU).</li>`);
         }
         findingsHtml = `
@@ -405,27 +441,27 @@ function renderRkasReconcileView() {
                 </div>
             </div>
 
-            <!-- 4 Kartu KPI Rekonsiliasi & Endapan Tabungan -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
-                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                    <div class="text-[11px] font-bold text-slate-600 uppercase">Total Anggaran RKAS</div>
-                    <div class="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">${fmtRp(rec.totalRkas)}</div>
+            <!-- 4 Kartu KPI Rekonsiliasi & Endapan Tabungan (Tenang & Konsisten) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs tabular-nums">
+                <div class="rounded-xl border border-slate-200 bg-white p-4">
+                    <div class="text-xs font-medium text-slate-500">Total Anggaran RKAS</div>
+                    <div class="text-lg font-extrabold text-[#0f172a] mt-1">${fmtRp(rec.totalRkas)}</div>
                     <div class="text-[11px] text-slate-500 mt-0.5">${rec.counts.totalKegiatan} kegiatan terdaftar di Kertas Kerja</div>
                 </div>
-                <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
-                    <div class="text-[11px] font-bold text-emerald-800 uppercase">Sudah Naik ke BKU</div>
-                    <div class="text-lg font-extrabold text-emerald-900 mt-1 tabular-nums">${fmtRp(rec.totalRealisasi)}</div>
-                    <div class="text-[11px] text-emerald-700 mt-0.5">${fmtPctId(rec.totalRkas > 0 ? (rec.totalRealisasi / rec.totalRkas) * 100 : 0)} terserap &bull; ${rec.counts.done} kegiatan tuntas</div>
+                <div class="rounded-xl border border-slate-200 bg-white p-4">
+                    <div class="text-xs font-medium text-slate-500">Sudah Naik ke BKU</div>
+                    <div class="text-lg font-extrabold text-[#107c41] mt-1">${fmtRp(rec.totalRealisasi)}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${fmtPctId(rec.totalRkas > 0 ? (rec.totalRealisasi / rec.totalRkas) * 100 : 0)} terserap &bull; ${rec.counts.done} kegiatan tuntas</div>
                 </div>
-                <div class="rounded-xl border ${rec.totalSisaPositif > 0 ? 'border-rose-200 bg-rose-50/60' : 'border-emerald-200 bg-emerald-50/50'} p-3.5">
-                    <div class="text-[11px] font-bold ${rec.totalSisaPositif > 0 ? 'text-rose-800' : 'text-emerald-800'} uppercase">Belum Terealisasi di RKAS</div>
-                    <div class="text-lg font-extrabold ${rec.totalSisaPositif > 0 ? 'text-rose-700' : 'text-emerald-800'} mt-1 tabular-nums">${fmtRp(rec.totalSisaPositif)}</div>
-                    <div class="text-[11px] ${rec.totalSisaPositif > 0 ? 'text-rose-700' : 'text-emerald-700'} mt-0.5">${rec.counts.zero} terlewat (0%) + ${rec.counts.partial} sisa parsial (${rec.counts.unspentItems} item)</div>
+                <div class="rounded-xl border ${rec.totalSisaPositif > 0 ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-white'} p-4">
+                    <div class="text-xs font-medium text-slate-500">Belum Terealisasi di RKAS</div>
+                    <div class="text-lg font-extrabold ${rec.totalSisaPositif > 0 ? 'text-rose-700' : 'text-[#107c41]'} mt-1">${fmtRp(rec.totalSisaPositif)}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${rec.counts.zero} terlewat (0%) + ${rec.counts.partial} sisa parsial (${rec.counts.unspentItems} item)</div>
                 </div>
-                <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
-                    <div class="text-[11px] font-bold text-amber-900 uppercase">Saldo Mengendap di Bank (BKU)</div>
-                    <div class="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">${fmtRp(rec.saldoMengendapBank)}</div>
-                    <div class="text-[11px] text-amber-800 mt-0.5">${esc(bankSubNote)}</div>
+                <div class="rounded-xl border border-slate-200 bg-white p-4">
+                    <div class="text-xs font-medium text-slate-500">Saldo Mengendap di Bank (BKU)</div>
+                    <div class="text-lg font-extrabold text-[#0f172a] mt-1">${fmtRp(rec.saldoMengendapBank)}</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">${esc(bankSubNote)}</div>
                 </div>
             </div>
 

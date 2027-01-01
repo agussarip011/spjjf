@@ -14,12 +14,12 @@ function getPayModeConfig(modeOverride = null) {
             rowPrefix: 'lst',
             perPrefix: 'lper',
             idPfx: 'lrec',
-            accentClass: 'accent-amber-600',
-            textAccent: 'text-amber-700',
-            bgActiveRow: 'bg-amber-50/90',
-            bgBtnActive: 'bg-amber-600 text-white',
-            bgTfoot: 'bg-amber-50',
-            badgeCls: 'bg-amber-100 text-amber-800',
+            accentClass: 'accent-[#0d5da6]',
+            textAccent: 'spj-theme-text-accent',
+            bgActiveRow: 'spj-theme-row-active',
+            bgBtnActive: 'spj-theme-btn-active',
+            bgTfoot: 'spj-theme-tfoot',
+            badgeCls: 'spj-theme-badge',
             shortLabel: 'LISTRIK (PLN)',
             defaultProgram: '06.07.01.',
             defaultRekening: '5.1.02.02.01.0061',
@@ -55,12 +55,12 @@ function getPayModeConfig(modeOverride = null) {
             rowPrefix: 'tkg',
             perPrefix: 'tper',
             idPfx: 'trec',
-            accentClass: 'accent-orange-600',
-            textAccent: 'text-orange-700',
-            bgActiveRow: 'bg-orange-50/90',
-            bgBtnActive: 'bg-orange-600 text-white',
-            bgTfoot: 'bg-orange-50',
-            badgeCls: 'bg-orange-100 text-orange-800',
+            accentClass: 'accent-[#0d5da6]',
+            textAccent: 'spj-theme-text-accent',
+            bgActiveRow: 'spj-theme-row-active',
+            bgBtnActive: 'spj-theme-btn-active',
+            bgTfoot: 'spj-theme-tfoot',
+            badgeCls: 'spj-theme-badge',
             shortLabel: 'UPAH TUKANG',
             defaultProgram: '05.08.01.',
             defaultRekening: '5.1.02.02.01.0016',
@@ -96,12 +96,12 @@ function getPayModeConfig(modeOverride = null) {
             rowPrefix: 'eks',
             perPrefix: 'eper',
             idPfx: 'erec',
-            accentClass: 'accent-indigo-600',
-            textAccent: 'text-indigo-700',
-            bgActiveRow: 'bg-indigo-50/90',
-            bgBtnActive: 'bg-indigo-600 text-white',
-            bgTfoot: 'bg-indigo-50',
-            badgeCls: 'bg-indigo-100 text-indigo-800',
+            accentClass: 'accent-[#0d5da6]',
+            textAccent: 'spj-theme-text-accent',
+            bgActiveRow: 'spj-theme-row-active',
+            bgBtnActive: 'spj-theme-btn-active',
+            bgTfoot: 'spj-theme-tfoot',
+            badgeCls: 'spj-theme-badge',
             shortLabel: 'HONOR EKSKUL',
             defaultProgram: '03.03.13.',
             defaultRekening: '5.1.02.02.01.0029',
@@ -137,12 +137,12 @@ function getPayModeConfig(modeOverride = null) {
             rowPrefix: 'kta',
             perPrefix: 'kper',
             idPfx: 'krec',
-            accentClass: 'accent-cyan-600',
-            textAccent: 'text-cyan-700',
-            bgActiveRow: 'bg-cyan-50/90',
-            bgBtnActive: 'bg-cyan-600 text-white',
-            bgTfoot: 'bg-cyan-50',
-            badgeCls: 'bg-cyan-100 text-cyan-800',
+            accentClass: 'accent-[#0d5da6]',
+            textAccent: 'spj-theme-text-accent',
+            bgActiveRow: 'spj-theme-row-active',
+            bgBtnActive: 'spj-theme-btn-active',
+            bgTfoot: 'spj-theme-tfoot',
+            badgeCls: 'spj-theme-badge',
             shortLabel: 'PULSA / KUOTA',
             defaultProgram: '06.07.05.',
             defaultRekening: '5.1.02.02.01.0063',
@@ -177,12 +177,12 @@ function getPayModeConfig(modeOverride = null) {
         rowPrefix: 'rec',
         perPrefix: 'per',
         idPfx: 'rec',
-        accentClass: 'accent-[#107c41]',
-        textAccent: 'text-[#107c41]',
-        bgActiveRow: 'bg-emerald-50/90',
-        bgBtnActive: 'bg-[#107c41] text-white',
-        bgTfoot: 'bg-emerald-50',
-        badgeCls: 'bg-emerald-100 text-emerald-800',
+        accentClass: 'accent-[#0d5da6]',
+        textAccent: 'spj-theme-text-accent',
+        bgActiveRow: 'spj-theme-row-active',
+        bgBtnActive: 'spj-theme-btn-active',
+        bgTfoot: 'spj-theme-tfoot',
+        badgeCls: 'spj-theme-badge',
         shortLabel: 'HONOR GURU/TENDIK',
         defaultProgram: '07.12.02.',
         defaultRekening: '5.1.02.02.01.0013',
@@ -317,11 +317,17 @@ function applyHonorModeUI() {
     const ekskulCnt = getActiveHonorTotals(ekskulPer?.recipients || appState.ekskulRecipients).count;
     const kuotaCnt = getActiveHonorTotals(kuotaPer?.recipients || appState.kuotaRecipients).count;
 
+    const calmTriggerCls = 'min-h-[34px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold cursor-pointer inline-flex items-center gap-2 border border-slate-300 transition';
+    const calmCaretCls = 'fa-solid fa-chevron-down text-[10px] text-slate-400 ml-0.5';
+    const calmRowActive = 'w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer bg-[#eff6ff] text-[#0d5da6] font-semibold';
+    const calmRowInactive = 'w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium';
+    const calmBadgeActive = 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0d5da6] text-white tabular-nums';
+
     const modeMetaMap = {
         guru: {
             active: isGuru,
             sec: secGuru,
-            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
+            secBase: 'space-y-4',
             btn: btnGuru,
             iconEl: document.getElementById('icon-mode-guru'),
             iconInactive: 'fa-chalkboard-user',
@@ -329,18 +335,18 @@ function applyHonorModeUI() {
             countEl: document.getElementById('badge-mode-guru-count'),
             countText: `${guruCnt} Org`,
             fullLabel: 'Honor Guru & Tendik Honorer',
-            triggerCls: 'px-3 py-1.5 rounded-xl bg-[#107c41] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-emerald-900/20 transition',
-            caretCls: 'fa-solid fa-chevron-down text-[10px] text-emerald-200 ml-0.5',
-            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 cursor-pointer bg-emerald-50/90 text-[#107c41] font-bold',
-            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
-            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#107c41] text-white',
-            iconColorCls: 'text-[#107c41]',
-            hint: 'Menampilkan khusus Data Master Honor Guru & Tendik (kategori lain disembunyikan).'
+            triggerCls: calmTriggerCls,
+            caretCls: calmCaretCls,
+            rowActiveCls: calmRowActive,
+            rowInactiveCls: calmRowInactive,
+            badgeActiveCls: calmBadgeActive,
+            iconColorCls: 'text-[#0d5da6]',
+            hint: 'Menampilkan khusus Data Master Honor Guru & Tendik.'
         },
         tukang: {
             active: isTukang,
             sec: secTukang,
-            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
+            secBase: 'space-y-4',
             btn: btnTukang,
             iconEl: document.getElementById('icon-mode-tukang'),
             iconInactive: 'fa-hammer',
@@ -348,18 +354,18 @@ function applyHonorModeUI() {
             countEl: document.getElementById('badge-mode-tukang-count'),
             countText: `${tukangCnt} Org`,
             fullLabel: 'Pembayaran Upah Tukang / Pekerja',
-            triggerCls: 'px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-orange-800/20 transition',
-            caretCls: 'fa-solid fa-chevron-down text-[10px] text-orange-200 ml-0.5',
-            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer bg-orange-50/90 text-orange-700 font-bold',
-            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
-            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-600 text-white',
-            iconColorCls: 'text-orange-600',
-            hint: 'Menampilkan khusus Data Master Upah Tukang / Pekerja (kategori lain disembunyikan).'
+            triggerCls: calmTriggerCls,
+            caretCls: calmCaretCls,
+            rowActiveCls: calmRowActive,
+            rowInactiveCls: calmRowInactive,
+            badgeActiveCls: calmBadgeActive,
+            iconColorCls: 'text-[#0d5da6]',
+            hint: 'Menampilkan khusus Data Master Upah Tukang / Pekerja.'
         },
         ekskul: {
             active: isEkskul,
             sec: secEkskul,
-            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
+            secBase: 'space-y-4',
             btn: btnEkskul,
             iconEl: document.getElementById('icon-mode-ekskul'),
             iconInactive: 'fa-medal',
@@ -367,18 +373,18 @@ function applyHonorModeUI() {
             countEl: document.getElementById('badge-mode-ekskul-count'),
             countText: `${ekskulCnt} Pmb`,
             fullLabel: 'Honor Pembina Ekstrakurikuler',
-            triggerCls: 'px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-indigo-800/20 transition',
-            caretCls: 'fa-solid fa-chevron-down text-[10px] text-indigo-200 ml-0.5',
-            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-indigo-50 flex items-center justify-between gap-2 cursor-pointer bg-indigo-50/90 text-indigo-700 font-bold',
-            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-indigo-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
-            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white',
-            iconColorCls: 'text-indigo-600',
-            hint: 'Menampilkan khusus Data Master Pembina Ekstrakurikuler, Jadwal & Foto (kategori lain disembunyikan).'
+            triggerCls: calmTriggerCls,
+            caretCls: calmCaretCls,
+            rowActiveCls: calmRowActive,
+            rowInactiveCls: calmRowInactive,
+            badgeActiveCls: calmBadgeActive,
+            iconColorCls: 'text-[#0d5da6]',
+            hint: 'Menampilkan khusus Data Master Pembina Ekstrakurikuler, Jadwal & Foto.'
         },
         kuota: {
             active: isKuota,
             sec: secKuota,
-            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
+            secBase: 'space-y-4',
             btn: btnKuota,
             iconEl: document.getElementById('icon-mode-kuota'),
             iconInactive: 'fa-wifi',
@@ -386,18 +392,18 @@ function applyHonorModeUI() {
             countEl: document.getElementById('badge-mode-kuota-count'),
             countText: `${kuotaCnt} Org`,
             fullLabel: 'Pulsa & Kuota Internet',
-            triggerCls: 'px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-cyan-800/20 transition',
-            caretCls: 'fa-solid fa-chevron-down text-[10px] text-cyan-200 ml-0.5',
-            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer bg-cyan-50/90 text-cyan-700 font-bold',
-            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-cyan-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
-            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-600 text-white',
-            iconColorCls: 'text-cyan-600',
-            hint: 'Menampilkan khusus Data Master Bukti Penerimaan / Pengisian Pulsa & Kuota Internet.'
+            triggerCls: calmTriggerCls,
+            caretCls: calmCaretCls,
+            rowActiveCls: calmRowActive,
+            rowInactiveCls: calmRowInactive,
+            badgeActiveCls: calmBadgeActive,
+            iconColorCls: 'text-[#0d5da6]',
+            hint: 'Menampilkan khusus Bukti Penerimaan Pulsa & Kuota Internet.'
         },
         listrik: {
             active: isListrik,
             sec: secListrik,
-            secBase: 'space-y-4 rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/85 shadow-2xs',
+            secBase: 'space-y-4',
             btn: btnListrik,
             iconEl: document.getElementById('icon-mode-listrik'),
             iconInactive: 'fa-bolt',
@@ -405,20 +411,20 @@ function applyHonorModeUI() {
             countEl: document.getElementById('badge-mode-listrik-count'),
             countText: `${(appState.listrikPeriods || []).length} Bln`,
             fullLabel: 'Pembayaran Listrik (PLN)',
-            triggerCls: 'px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-sm border border-amber-800/20 transition',
-            caretCls: 'fa-solid fa-chevron-down text-[10px] text-amber-200 ml-0.5',
-            rowActiveCls: 'w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 cursor-pointer bg-amber-50/90 text-amber-800 font-bold',
-            rowInactiveCls: 'w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium',
-            badgeActiveCls: 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-600 text-white',
-            iconColorCls: 'text-amber-600',
-            hint: 'Menampilkan khusus pencatatan tagihan listrik PLN, ID pelanggan & lampiran bukti struk pembayaran.'
+            triggerCls: calmTriggerCls,
+            caretCls: calmCaretCls,
+            rowActiveCls: calmRowActive,
+            rowInactiveCls: calmRowInactive,
+            badgeActiveCls: calmBadgeActive,
+            iconColorCls: 'text-[#0d5da6]',
+            hint: 'Menampilkan khusus pencatatan tagihan listrik PLN & lampiran struk.'
         }
     };
 
     Object.values(modeMetaMap).forEach(item => {
         if (item.countEl) {
             item.countEl.textContent = item.countText;
-            item.countEl.className = item.active ? item.badgeActiveCls : 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+            item.countEl.className = item.active ? item.badgeActiveCls : 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 tabular-nums';
         }
         if (item.btn) item.btn.className = item.active ? item.rowActiveCls : item.rowInactiveCls;
         if (item.iconEl) item.iconEl.className = `fa-solid ${item.active ? 'fa-circle-check ' + item.iconColorCls : item.iconInactive + ' text-slate-400'} text-[11px]`;
@@ -433,7 +439,7 @@ function applyHonorModeUI() {
     const ddCaret = document.getElementById('honor-mode-trigger-caret');
     const hintEl = document.getElementById('honor-mode-hint');
     if (ddTrigger) ddTrigger.className = activeMeta.triggerCls;
-    if (ddIcon) ddIcon.className = `fa-solid ${activeMeta.iconInactive} text-white/90`;
+    if (ddIcon) ddIcon.className = `fa-solid ${activeMeta.iconInactive} text-[#0d5da6]`;
     if (ddLabel) ddLabel.textContent = `${activeMeta.fullLabel} (${activeMeta.countText})`;
     if (ddCaret) ddCaret.className = activeMeta.caretCls;
     if (hintEl) hintEl.textContent = activeMeta.hint;
@@ -455,6 +461,12 @@ function applyHonorModeUI() {
         ribbonTitle.textContent = isListrik ? 'Pembayaran Tagihan Listrik (PLN)' : (isTukang ? 'Pembayaran Upah Tukang / Pekerja' : (isEkskul ? 'Honor Pembina Ekstrakurikuler' : (isKuota ? 'Pulsa & Kuota Internet' : 'Honorarium Guru & Tendik')));
     }
     document.getElementById('btn-honor-open-kuota-pbj')?.classList.toggle('hidden', !isKuota);
+    document.getElementById('honor-listrik-daftar-bar')?.classList.toggle('hidden', !isListrik);
+    document.getElementById('honor-daftar-landscape-bar')?.classList.toggle('hidden', isListrik);
+    if (isListrik) {
+        if (typeof renderListrikConfigFields === 'function') renderListrikConfigFields();
+        if (typeof renderListrikStrukPhotosList === 'function') renderListrikStrukPhotosList();
+    }
     if (typeof syncHonorSidebarSubmenuUI === 'function') syncHonorSidebarSubmenuUI(mode);
 }
 
@@ -508,6 +520,10 @@ function switchHonorSheet(sheetName) {
         document.getElementById('honor-sheet-' + s)?.classList.toggle('hidden', s !== sheetName);
         document.getElementById('honor-tab-' + s)?.classList.toggle('active', s === sheetName);
     });
+    if (appState.activeHonorMode === 'listrik') {
+        renderListrikConfigFields();
+        renderListrikStrukPhotosList();
+    }
     if (sheetName !== 'master') renderHonorActivePrintSheets();
 }
 
@@ -1185,23 +1201,51 @@ function openActiveKuotaPbjDoc() {
 }
 
 // ==================== IDENTITAS METERAN & STRUK PEMBAYARAN LISTRIK (PLN) ====================
+function getListrikVendorObj() {
+    const vid = String(appState.listrikConfig?.vendorId || '').trim();
+    if (!vid) return null;
+    return (appState.vendors || []).find(v => v.id === vid) || null;
+}
+
 function renderListrikConfigFields() {
     const cfg = appState.listrikConfig || (appState.listrikConfig = {
         idPelanggan: '',
         namaPelanggan: appState.school?.sekolah || '',
         tarifDaya: 'S-2 / 2200 VA',
         jenisLayanan: 'Pascabayar',
-        kanalBayar: 'Bank BJB / Loket Pembayaran PLN'
+        kanalBayar: 'Bank BJB / Loket Pembayaran PLN',
+        vendorId: '',
+        tampilTtdPenerima: false
     });
     const setVal = (id, v) => {
         const el = document.getElementById(id);
         if (el && document.activeElement !== el) el.value = v || '';
     };
     setVal('listrik-cfg-idpel', cfg.idPelanggan || '');
+    setVal('listrik-bar-idpel', cfg.idPelanggan || '');
     setVal('listrik-cfg-nama', cfg.namaPelanggan || appState.school?.sekolah || '');
     setVal('listrik-cfg-daya', cfg.tarifDaya || 'S-2 / 2200 VA');
     setVal('listrik-cfg-jenis', cfg.jenisLayanan || 'Pascabayar');
     setVal('listrik-cfg-kanal', cfg.kanalBayar || 'Bank BJB / Loket Pembayaran PLN');
+
+    const curVid = String(cfg.vendorId || '');
+    const validVid = (appState.vendors || []).some(v => v.id === curVid) ? curVid : '';
+    const vOptsHtml = ['<option value="">-- Bayar Langsung (Bank BJB / PLN Mobile / Loket) --</option>']
+        .concat((appState.vendors || []).map(v => {
+            const sub = v.pimpinan ? ` — ${v.pimpinan}` : '';
+            return `<option value="${esc(v.id)}" ${v.id === curVid ? 'selected' : ''}>${esc(v.nama)}${esc(sub)}</option>`;
+        })).join('');
+    ['listrik-cfg-vendor', 'listrik-bar-vendor', 'listrik-struk-bar-vendor'].forEach(selId => {
+        const vSel = document.getElementById(selId);
+        if (vSel) {
+            vSel.innerHTML = vOptsHtml;
+            vSel.value = validVid;
+        }
+    });
+    ['listrik-cfg-ttd-penerima', 'listrik-bar-ttd-penerima'].forEach(cbId => {
+        const cbTtd = document.getElementById(cbId);
+        if (cbTtd) cbTtd.checked = Boolean(cfg.tampilTtdPenerima);
+    });
 }
 
 function saveListrikConfigField(field, val) {
@@ -1211,11 +1255,43 @@ function saveListrikConfigField(field, val) {
             namaPelanggan: appState.school?.sekolah || '',
             tarifDaya: 'S-2 / 2200 VA',
             jenisLayanan: 'Pascabayar',
-            kanalBayar: 'Bank BJB / Loket Pembayaran PLN'
+            kanalBayar: 'Bank BJB / Loket Pembayaran PLN',
+            vendorId: '',
+            tampilTtdPenerima: false
         };
     }
     appState.listrikConfig[field] = String(val || '').trim();
     saveState({ immediate: true });
+    renderListrikConfigFields();
+    renderHonorActivePrintSheets();
+}
+
+function selectListrikVendor(vendorId) {
+    if (!appState.listrikConfig || typeof appState.listrikConfig !== 'object') renderListrikConfigFields();
+    const vid = String(vendorId || '').trim();
+    appState.listrikConfig.vendorId = vid;
+    const v = (appState.vendors || []).find(x => x.id === vid);
+    if (v) {
+        const ownerPart = v.pimpinan && v.pimpinan !== '-' ? ` (Pemilik: ${v.pimpinan})` : '';
+        appState.listrikConfig.kanalBayar = `Transfer Manual — ${v.nama}${ownerPart}`;
+        appState.listrikConfig.tampilTtdPenerima = true;
+        toast(`Agen pembayaran listrik disetel ke ${v.nama} (kolom tanda tangan penerima aktif).`, 'success');
+    } else {
+        appState.listrikConfig.kanalBayar = 'Bank BJB / Loket Resmi PLN';
+        appState.listrikConfig.tampilTtdPenerima = false;
+        toast('Kanal pembayaran listrik dikembalikan ke pembayaran langsung (Bank/Loket PLN).', 'info');
+    }
+    saveState({ immediate: true });
+    renderListrikConfigFields();
+    renderListrikStrukPhotosList();
+    renderHonorActivePrintSheets();
+}
+
+function toggleListrikTtdPenerima(checked) {
+    if (!appState.listrikConfig || typeof appState.listrikConfig !== 'object') renderListrikConfigFields();
+    appState.listrikConfig.tampilTtdPenerima = Boolean(checked);
+    saveState({ immediate: true });
+    renderListrikConfigFields();
     renderHonorActivePrintSheets();
 }
 
@@ -1242,31 +1318,82 @@ function applyListrikConfigToAllPeriods() {
 }
 
 function renderListrikStrukPhotosList() {
-    const container = document.getElementById('listrik-struk-photos-list');
-    const layEl = document.getElementById('listrik-struk-layout');
+    const containers = [
+        document.getElementById('listrik-struk-photos-list'),
+        document.getElementById('listrik-struk-sheet-photos-list')
+    ].filter(Boolean);
     const per = getActiveListrikPeriod();
-    if (layEl) layEl.value = per?.strukLayout || '2';
-    if (!container) return;
+    ['listrik-struk-layout', 'listrik-struk-bar-layout'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = per?.strukLayout || '2';
+    });
+    if (containers.length === 0) return;
     const photos = Array.isArray(per?.strukPhotos) ? per.strukPhotos : [];
+    let html = '';
     if (!per || photos.length === 0) {
-        container.innerHTML = `<div class="col-span-full py-6 px-4 text-center rounded-xl border border-dashed border-amber-300 bg-amber-50/40 text-xs text-amber-900/75">
-            Belum ada foto struk / resi PLN pada periode ini. Klik <strong>+ Upload Struk PLN</strong> di kanan atas untuk melampirkan bukti pembayaran listrik.
+        html = `<div class="col-span-full py-5 px-4 text-center rounded-xl border border-dashed border-amber-300 bg-amber-50/40 text-xs text-amber-900/75">
+            Belum ada bukti transfer atau struk PLN pada periode ini. Klik <strong>+ Upload Struk / Bukti Transfer</strong> di kanan atas untuk melampirkan bukti transfer bank (misal ke <strong>Raff Cell</strong>) dan/atau foto struk PLN asli.
         </div>`;
-        return;
+    } else {
+        const vendor = getListrikVendorObj();
+        const vName = vendor ? vendor.nama : 'Loket / Agen';
+        html = photos.map((ph, idx) => {
+            const enhOn = Boolean(ph.enhanceReadability);
+            return `
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2 flex flex-col justify-between">
+                <div class="relative rounded-lg overflow-hidden bg-white border border-slate-200 h-36 flex items-center justify-center">
+                    <img src="${esc(ph.dataUrl)}" alt="Bukti Pembayaran Listrik ${idx + 1}" style="${enhOn ? 'filter:contrast(1.24) brightness(1.04);' : ''}" class="max-w-full max-h-full object-contain">
+                    <button type="button" onclick="deleteListrikStrukPhoto(${idx})" title="Hapus lampiran foto ini" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-rose-600/90 hover:bg-rose-700 text-white text-[11px] flex items-center justify-center cursor-pointer shadow">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-1">
+                        <label class="text-[10px] font-bold text-slate-500">Keterangan Lampiran #${idx + 1}</label>
+                        <button type="button" onclick="toggleListrikStrukEnhance(${idx})" title="Perjelas kontras foto struk termal asli yang agak pudar (tanpa mengubah isi gambar)" class="px-1.5 py-0.5 rounded text-[9.5px] font-bold cursor-pointer border transition ${enhOn ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
+                            <i class="fa-solid fa-wand-sparkles mr-0.5"></i>${enhOn ? 'Diperjelas' : 'Perjelas Struk'}
+                        </button>
+                    </div>
+                    <input type="text" value="${esc(ph.caption || '')}" oninput="updateListrikStrukCaption(${idx}, this.value)" placeholder="Mis. Bukti Transfer Bank / Struk PLN ${esc(per.bulanTahun || '')}" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-800 outline-none focus:border-amber-500">
+                    <div class="flex flex-wrap gap-1 pt-0.5">
+                        <button type="button" onclick="setListrikStrukPresetCaption(${idx}, 'transfer')" class="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[9.5px] font-semibold cursor-pointer">Bukti Transfer (${esc(vName)})</button>
+                        <button type="button" onclick="setListrikStrukPresetCaption(${idx}, 'struk')" class="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[9.5px] font-semibold cursor-pointer">Struk / Token PLN Asli</button>
+                        <button type="button" onclick="setListrikStrukPresetCaption(${idx}, 'nota')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9.5px] font-semibold cursor-pointer">Nota Resmi Toko</button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
     }
-    container.innerHTML = photos.map((ph, idx) => `
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2 flex flex-col justify-between">
-            <div class="relative rounded-lg overflow-hidden bg-white border border-slate-200 h-36 flex items-center justify-center">
-                <img src="${esc(ph.dataUrl)}" alt="Struk PLN ${idx + 1}" class="max-w-full max-h-full object-contain">
-                <button type="button" onclick="deleteListrikStrukPhoto(${idx})" title="Hapus foto struk ini" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-rose-600/90 hover:bg-rose-700 text-white text-[11px] flex items-center justify-center cursor-pointer shadow">
-                    <i class="fa-solid fa-trash-can"></i>
-                </button>
-            </div>
-            <div>
-                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Keterangan Struk #${idx + 1}</label>
-                <input type="text" value="${esc(ph.caption || '')}" oninput="updateListrikStrukCaption(${idx}, this.value)" placeholder="Mis. Struk Pembayaran Listrik PLN ${esc(per.bulanTahun || '')}" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-800 outline-none focus:border-amber-500">
-            </div>
-        </div>`).join('');
+    containers.forEach(c => { c.innerHTML = html; });
+}
+
+function toggleListrikStrukEnhance(idx) {
+    const per = getActiveListrikPeriod();
+    if (!per || !Array.isArray(per.strukPhotos) || !per.strukPhotos[idx]) return;
+    per.strukPhotos[idx].enhanceReadability = !per.strukPhotos[idx].enhanceReadability;
+    saveState({ immediate: true });
+    renderListrikStrukPhotosList();
+    renderHonorActivePrintSheets();
+}
+
+function setListrikStrukPresetCaption(idx, kind) {
+    const per = getActiveListrikPeriod();
+    if (!per || !Array.isArray(per.strukPhotos) || !per.strukPhotos[idx]) return;
+    const vendor = getListrikVendorObj();
+    const bln = per.bulanTahun || '';
+    const bnu = per.nomorBnu || '';
+    let cap = '';
+    if (kind === 'transfer') {
+        cap = `Bukti Transfer Bank Pembayaran Listrik PLN ${bln} ke ${vendor ? vendor.nama : 'Loket/Agen'} (${bnu})`.trim();
+    } else if (kind === 'nota') {
+        cap = `Nota Resmi Pembayaran Listrik PLN ${bln} dari ${vendor ? vendor.nama : 'Toko/Agen'} (${bnu})`.trim();
+    } else {
+        cap = `Bukti Struk / Token Pembayaran Listrik (PLN) Asli ${bln} (${bnu})`.trim();
+    }
+    per.strukPhotos[idx].caption = cap;
+    saveState({ immediate: true });
+    renderListrikStrukPhotosList();
+    renderHonorActivePrintSheets();
 }
 
 async function handleListrikStrukUpload(inputEl) {
@@ -1340,5 +1467,6 @@ function updateListrikStrukLayout(val) {
     if (!per) return;
     per.strukLayout = ['1', '2', '4'].includes(String(val)) ? String(val) : '2';
     saveState({ immediate: true });
+    renderListrikStrukPhotosList();
     renderHonorActivePrintSheets();
 }

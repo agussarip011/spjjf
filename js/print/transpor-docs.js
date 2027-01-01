@@ -535,12 +535,36 @@ function getRekapPajakPeriodMeta() {
     };
 }
 
+function _formatPajakDateDisplay(isoStr) {
+    const s = String(isoStr || '').trim();
+    if (!s) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s) && typeof fmtDateId === 'function') {
+        return fmtDateId(s, false);
+    }
+    return s;
+}
+
+function _parseIsoToExcelUtcDate(isoStr) {
+    const s = String(isoStr || '').trim();
+    if (!s) return null;
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return s;
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    const d = parseInt(m[3], 10);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return s;
+    return new Date(Date.UTC(y, mo - 1, d));
+}
+
 function buildRekapPajakStructuredRows() {
     const cfg = ensurePajakState();
     const list = getFilteredPajakItems();
     const meta = getRekapPajakPeriodMeta();
+    const sc = appState.school || {};
+    const namaSekolah = String(sc.sekolah || 'SDN CIPTAGUMATI').trim().toUpperCase();
+    const jenjang = typeof detectSchoolJenjang === 'function' ? detectSchoolJenjang(namaSekolah) : 'SD';
     const rows = [];
-    let groupNo = 0;
+    let rowNo = 0;
 
     meta.monthIndices.forEach(mIdx => {
         const mm = String(mIdx + 1).padStart(2, '0');
@@ -549,19 +573,30 @@ function buildRekapPajakStructuredRows() {
         const mItems = list.filter(it => it.bulanKey === mk);
 
         if (mItems.length > 0) {
-            groupNo++;
-            mItems.forEach((it, idx) => {
+            mItems.forEach(it => {
+                rowNo++;
                 const nom = Math.round(Number(it.nominalPajak) || 0);
+                const pph21 = it.jenisPajak === 'pph21' ? nom : 0;
+                const pph22 = it.jenisPajak === 'pph22' ? nom : 0;
+                const pph23 = (!it.jenisPajak || it.jenisPajak === 'pph23') ? nom : 0;
+                const ppn = it.jenisPajak === 'ppn' ? nom : 0;
+                const totalPajak = pph21 + pph22 + pph23 + ppn;
+                const tglBayar = String(it.tanggalBayar || '').trim();
+                const tglNtpn = typeof it.tanggalNtpn === 'string' ? it.tanggalNtpn.trim() : tglBayar;
                 rows.push({
-                    no: idx === 0 ? String(groupNo) : '',
-                    bulan: idx === 0 ? monthName : '',
+                    no: String(rowNo),
+                    namaSekolah,
+                    jenjang,
+                    bulan: monthName,
                     uraian: it.uraianPajak || '',
                     nilaiBelanja: Math.round(Number(it.nilaiBelanja) || 0),
-                    pph21: it.jenisPajak === 'pph21' ? nom : 0,
-                    pph22: it.jenisPajak === 'pph22' ? nom : 0,
-                    pph23: (!it.jenisPajak || it.jenisPajak === 'pph23') ? nom : 0,
-                    ppn: it.jenisPajak === 'ppn' ? nom : 0,
-                    tanggalBayar: it.tanggalBayar || '',
+                    pph21,
+                    pph22,
+                    pph23,
+                    ppn,
+                    totalPajak,
+                    tanggalBayar: tglBayar,
+                    tanggalNtpn: tglNtpn,
                     ntpn: it.ntpn || '',
                     kodeBilling: it.kodeBilling || '',
                     keterangan: it.keterangan || '',
@@ -571,6 +606,8 @@ function buildRekapPajakStructuredRows() {
         } else if (cfg.tampilBulanKosong === true) {
             rows.push({
                 no: '',
+                namaSekolah,
+                jenjang,
                 bulan: monthName,
                 uraian: '',
                 nilaiBelanja: 0,
@@ -578,7 +615,9 @@ function buildRekapPajakStructuredRows() {
                 pph22: 0,
                 pph23: 0,
                 ppn: 0,
+                totalPajak: 0,
                 tanggalBayar: '',
+                tanggalNtpn: '',
                 ntpn: '',
                 kodeBilling: '',
                 keterangan: '',
@@ -586,7 +625,7 @@ function buildRekapPajakStructuredRows() {
             });
         }
     });
-    return { rows, tot: computePajakTotals(list), meta, cfg };
+    return { rows, tot: computePajakTotals(list), meta, cfg, namaSekolah, jenjang };
 }
 
 function buildRekapPajakDocHtml(extraClass = '') {
@@ -597,83 +636,104 @@ function buildRekapPajakDocHtml(extraClass = '') {
     const kotaTtd = (cfg.kotaTtd || sc.kota || 'BANDUNG BARAT').toUpperCase();
     const tglTtd = (cfg.tanggalTtd || '').trim() || meta.defaultSignDate;
 
-    const bdr = 'border:1px solid #000; padding:3.5px 5px; vertical-align:middle;';
-    const bodyRowsHtml = rows.map(r => `
+    const bdr = 'border:1px solid #000; padding:3px 4px; vertical-align:middle;';
+    const hdrBg = 'background:#a6a6a6;';
+    const bodyRowsHtml = rows.length > 0 ? rows.map(r => `
         <tr>
             <td style="${bdr} text-align:center;">${esc(r.no)}</td>
-            <td style="${bdr} text-align:left; font-weight:${r.bulan ? 'bold' : 'normal'};">${esc(r.bulan)}</td>
+            <td style="${bdr} text-align:left;">${esc(r.namaSekolah)}</td>
+            <td style="${bdr} text-align:center;">${esc(r.jenjang)}</td>
+            <td style="${bdr} text-align:left; font-weight:${r.bulan ? 'bold' : 'normal'}; white-space:nowrap;">${esc(r.bulan)}</td>
             <td style="${bdr} text-align:left;">${esc(r.uraian)}</td>
             <td style="${bdr} text-align:right; white-space:nowrap;">${r.nilaiBelanja > 0 ? fmtRp(r.nilaiBelanja, false) : ''}</td>
             <td style="${bdr} text-align:right; white-space:nowrap;">${r.pph21 > 0 ? fmtRp(r.pph21, false) : ''}</td>
             <td style="${bdr} text-align:right; white-space:nowrap;">${r.pph22 > 0 ? fmtRp(r.pph22, false) : ''}</td>
             <td style="${bdr} text-align:right; white-space:nowrap;">${r.pph23 > 0 ? fmtRp(r.pph23, false) : ''}</td>
             <td style="${bdr} text-align:right; white-space:nowrap;">${r.ppn > 0 ? fmtRp(r.ppn, false) : ''}</td>
-            <td style="${bdr} text-align:center; white-space:nowrap;">${esc(r.tanggalBayar)}</td>
-            <td style="${bdr} text-align:center; font-family:monospace; font-weight:bold;">${esc(r.ntpn)}</td>
-            <td style="${bdr} text-align:center; font-family:monospace;">${esc(r.kodeBilling)}</td>
+            <td style="${bdr} text-align:right; white-space:nowrap; font-weight:bold;">${!r.isEmptyMonth ? (r.totalPajak > 0 ? fmtRp(r.totalPajak, false) : '-') : ''}</td>
+            <td style="${bdr} text-align:center; white-space:nowrap;">${esc(_formatPajakDateDisplay(r.tanggalBayar))}</td>
+            <td style="${bdr} text-align:center; white-space:nowrap;">${esc(_formatPajakDateDisplay(r.tanggalNtpn))}</td>
+            <td style="${bdr} text-align:center; font-family:monospace; font-weight:bold; font-size:6.8pt; white-space:nowrap;">${esc(r.ntpn)}</td>
+            <td style="${bdr} text-align:center; font-family:monospace; font-size:6.8pt; white-space:nowrap;">${esc(r.kodeBilling)}</td>
             <td style="${bdr} text-align:center; white-space:nowrap; font-weight:${r.keterangan ? 'bold' : 'normal'};">${esc(r.keterangan)}</td>
-        </tr>`).join('');
+        </tr>`).join('') : `
+        <tr>
+            <td colspan="16" style="${bdr} text-align:center; color:#64748b; font-style:italic; padding:10px;">Belum ada data pajak pada periode ini.</td>
+        </tr>`;
 
-    const colNumHtml = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-        .map(n => `<th style="${bdr} text-align:center; font-size:7.8pt; background:#f8fafc; font-style:italic;">${n}</th>`)
+    const colNumHtml = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        .map(n => `<th style="${bdr} ${hdrBg} text-align:center; font-size:6.9pt; font-style:italic; font-weight:bold;">${n}</th>`)
         .join('');
 
+    const periodInfoHtml = (cfg.periodeFilter && cfg.periodeFilter !== 'all')
+        ? `<span style="font-weight:bold;">Periode : ${esc(meta.periodSubtitle)}</span>`
+        : '<span>&nbsp;</span>';
+
     return `
-    <div class="doc-page is-landscape ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; color:#000; font-size:8.6pt; padding:11mm 12mm;">
-        <div style="text-align:center; font-weight:bold; font-size:10.5pt; line-height:1.38; margin-bottom:10px;">
-            <div>REKAP RINCIAN PEMBAYARAN PAJAK</div>
-            <div>${esc((sc.sekolah || 'SDN CIPTAGUMATI').toUpperCase())}</div>
-            <div>TAHUN ${esc(meta.year)}</div>
-            <div>${esc(meta.periodSubtitle)}</div>
+    <div class="doc-page is-landscape ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; color:#000; font-size:7.4pt; padding:8mm 9mm;">
+        <div style="font-weight:bold; font-size:10.8pt; text-align:left; line-height:1.3; margin-bottom:4px;">
+            RINCIAN PAJAK SEKOLAH &nbsp;TA ${esc(meta.year)}
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; font-size:7.8pt; margin-bottom:3px;">
+            <div>${periodInfoHtml}</div>
+            <div style="padding-right:13.5%;">Catatan : tanggal diisi dengan format tanggal</div>
         </div>
 
-        <table style="width:100%; border-collapse:collapse; font-size:8.3pt;">
+        <table style="width:100%; border-collapse:collapse; font-size:7pt;">
             <thead>
-                <tr style="background:#f1f5f9; font-weight:bold;">
-                    <th rowspan="2" style="${bdr} width:3%; text-align:center;">NO</th>
-                    <th rowspan="2" style="${bdr} width:8.5%; text-align:center;">BULAN PAJAK</th>
-                    <th rowspan="2" style="${bdr} width:24.5%; text-align:center;">URAIAN PAJAK</th>
-                    <th rowspan="2" style="${bdr} width:8.5%; text-align:center;">NILAI BELANJA</th>
-                    <th colspan="4" style="${bdr} text-align:center;">JUMLAH/JENIS SETORAN PAJAK</th>
-                    <th rowspan="2" style="${bdr} width:7.5%; text-align:center;">TANGGAL BAYAR</th>
-                    <th rowspan="2" style="${bdr} width:11%; text-align:center;">NTPN</th>
-                    <th rowspan="2" style="${bdr} width:10.5%; text-align:center;">NOMOR KODE BILLING</th>
-                    <th rowspan="2" style="${bdr} width:8.5%; text-align:center;">KETERANGAN</th>
+                <tr style="${hdrBg} font-weight:bold;">
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:2.4%; text-align:center;">NO</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:9.6%; text-align:center;">Nama Sekolah</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:3.6%; text-align:center;">Jenjang</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:5.8%; text-align:center;">BULAN PAJAK</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:16.8%; text-align:center;">URAIAN PAJAK</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.2%; text-align:center;">NILAI BELANJA</th>
+                    <th colspan="4" style="${bdr} ${hdrBg} text-align:center;">JUMLAH/JENIS SETORAN PAJAK</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:5.2%; text-align:center;">Total</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.6%; text-align:center;">TANGGAL BAYAR</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.6%; text-align:center;">TANGGAL NTPN</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:7.2%; text-align:center;">NTPN</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:7.0%; text-align:center;">NOMOR KODE BILLING</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:5.4%; text-align:center;">KETERANGAN</th>
                 </tr>
-                <tr style="background:#f1f5f9; font-weight:bold;">
-                    <th style="${bdr} width:4.5%; text-align:center;">PPh 21</th>
-                    <th style="${bdr} width:4.5%; text-align:center;">PPh 22</th>
-                    <th style="${bdr} width:4.5%; text-align:center;">PPh 23</th>
-                    <th style="${bdr} width:4.5%; text-align:center;">PPN</th>
+                <tr style="${hdrBg} font-weight:bold;">
+                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPh 21</th>
+                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPh 22</th>
+                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPh 23</th>
+                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPN</th>
                 </tr>
                 <tr>${colNumHtml}</tr>
             </thead>
             <tbody>
                 ${bodyRowsHtml}
-                <tr style="font-weight:bold; background:#f8fafc;">
-                    <td colspan="3" style="${bdr} text-align:center;">Jumlah</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.belanja > 0 ? fmtRp(tot.belanja, false) : '0'}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${fmtRp(tot.pph21, false)}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${fmtRp(tot.pph22, false)}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${fmtRp(tot.pph23, false)}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${fmtRp(tot.ppn, false)}</td>
-                    <td colspan="4" style="${bdr}"></td>
+                <tr style="font-weight:bold; background:#ffffff;">
+                    <td colspan="6" style="${bdr} text-align:center;">Total</td>
+                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.pph21 > 0 ? fmtRp(tot.pph21, false) : '-'}</td>
+                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.pph22 > 0 ? fmtRp(tot.pph22, false) : '-'}</td>
+                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.pph23 > 0 ? fmtRp(tot.pph23, false) : '-'}</td>
+                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.ppn > 0 ? fmtRp(tot.ppn, false) : '-'}</td>
+                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.totalPajak > 0 ? fmtRp(tot.totalPajak, false) : '-'}</td>
+                    <td style="${bdr}"></td>
+                    <td style="${bdr}"></td>
+                    <td style="${bdr}"></td>
+                    <td style="${bdr}"></td>
+                    <td style="${bdr}"></td>
                 </tr>
             </tbody>
         </table>
 
-        <div style="margin-top:6px; font-size:8.2pt; font-style:italic;">
-            Ket : Rincian Pajak di isi yang dibayarkan oleh sekolah bukan pembayaran pajak SIPLAH
+        <div style="margin-top:10px; font-size:8.4pt; font-weight:bold;">
+            Ket : Pajak yang di bayar oleh sekolah (tidak dari SIPLAH)
         </div>
 
-        <table class="plain" style="width:100%; border-collapse:collapse; margin-top:18px; font-size:9pt; page-break-inside:avoid;">
+        <table class="plain" style="width:100%; border-collapse:collapse; margin-top:16px; font-size:8.8pt; page-break-inside:avoid;">
             <tbody>
                 <tr>
                     <td style="width:50%; text-align:center; vertical-align:top; border:none;">
                         <div>&nbsp;</div>
                         <div style="font-weight:bold;">MENGETAHUI,</div>
                         <div style="font-weight:bold;">KEPALA SEKOLAH</div>
-                        <div style="height:54px;"></div>
+                        <div style="height:52px;"></div>
                         <div style="font-weight:bold; text-decoration:underline;">${esc(ks.nama)}</div>
                         <div style="font-weight:bold;">${esc(ks.nip)}</div>
                     </td>
@@ -681,7 +741,7 @@ function buildRekapPajakDocHtml(extraClass = '') {
                         <div>${esc(kotaTtd)}, ${esc(tglTtd)}</div>
                         <div>&nbsp;</div>
                         <div style="font-weight:bold;">BENDAHARA BOS</div>
-                        <div style="height:54px;"></div>
+                        <div style="height:52px;"></div>
                         <div style="font-weight:bold; text-decoration:underline;">${esc(bend.nama)}</div>
                         <div style="font-weight:bold;">${esc(bend.nip)}</div>
                     </td>
@@ -699,7 +759,7 @@ function renderRekapPajakPreviewOnly() {
 
 function printRekapPajakDoc() {
     const { meta } = buildRekapPajakStructuredRows();
-    executePrintDirect(buildRekapPajakDocHtml(), 'landscape', `Rekap_Rincian_Pembayaran_Pajak_${meta.year}`);
+    executePrintDirect(buildRekapPajakDocHtml(), 'landscape', `Rincian_Pajak_Sekolah_TA_${meta.year}`);
 }
 
 async function exportRekapPajakToExcel() {
@@ -708,7 +768,7 @@ async function exportRekapPajakToExcel() {
         return;
     }
     try {
-        toast('Menyusun file Excel Rekap Rincian Pembayaran Pajak (.xlsx)...', 'info');
+        toast('Menyusun file Excel Rincian Pajak Sekolah (Sheet SD_SMP)...', 'info');
         const { rows, tot, meta, cfg } = buildRekapPajakStructuredRows();
         const sc = appState.school || {};
         const ks = getKepalaSekolahForPrint();
@@ -717,88 +777,144 @@ async function exportRekapPajakToExcel() {
         const tglTtd = (cfg.tanggalTtd || '').trim() || meta.defaultSignDate;
         const paperCode = typeof getExcelPaperCode === 'function' ? getExcelPaperCode() : 9;
         const thinBorder = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+        const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA6A6A6' } };
+        const ACC_FMT = '_(* #,##0_);_(* (#,##0);_(* "-"_);_(@_)';
+        const DATE_FMT = 'dd mmmm yyyy';
 
         const wb = new ExcelJS.Workbook();
-        const ws = wb.addWorksheet('REKAP_PAJAK', {
+        const ws = wb.addWorksheet('SD_SMP', {
             views: [{ showGridLines: true }],
             pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
         });
         ws.columns = [
-            { width: 5 }, { width: 14 }, { width: 52 }, { width: 15 },
-            { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 },
-            { width: 14 }, { width: 20 }, { width: 20 }, { width: 16 }
+            { width: 5 },   // A: NO
+            { width: 28 },  // B: Nama Sekolah
+            { width: 9 },   // C: Jenjang
+            { width: 13 },  // D: BULAN PAJAK
+            { width: 44 },  // E: URAIAN PAJAK
+            { width: 15 },  // F: NILAI BELANJA
+            { width: 12 },  // G: PPh 21
+            { width: 12 },  // H: PPh 22
+            { width: 12 },  // I: PPh 23
+            { width: 12 },  // J: PPN
+            { width: 14 },  // K: Total
+            { width: 17 },  // L: TANGGAL BAYAR
+            { width: 17 },  // M: TANGGAL NTPN
+            { width: 20 },  // N: NTPN
+            { width: 20 },  // O: NOMOR KODE BILLING
+            { width: 16 }   // P: KETERANGAN
         ];
 
-        const titles = [
-            'REKAP RINCIAN PEMBAYARAN PAJAK',
-            (sc.sekolah || 'SDN CIPTAGUMATI').toUpperCase(),
-            `TAHUN ${meta.year}`,
-            meta.periodSubtitle
-        ];
-        titles.forEach((t, idx) => {
-            const rn = idx + 2;
-            ws.mergeCells(rn, 1, rn, 12);
-            const cell = ws.getCell(rn, 1);
-            cell.value = t;
-            cell.font = { name: 'Arial', size: 11, bold: true };
-            cell.alignment = { horizontal: 'center', vertical: 'middle' };
-        });
+        // Row 1: Judul templat resmi SD_SMP
+        const titleCell = ws.getCell(1, 1);
+        titleCell.value = `RINCIAN PAJAK SEKOLAH  TA ${meta.year}`;
+        titleCell.font = { name: 'Arial', size: 11, bold: true };
+        titleCell.alignment = { horizontal: 'left', vertical: 'middle' };
+        ws.getRow(1).height = 20;
 
-        const h1 = 7, h2 = 8, h3 = 9;
-        const headers = [
-            [1, 'NO'], [2, 'BULAN PAJAK'], [3, 'URAIAN PAJAK'], [4, 'NILAI BELANJA'],
-            [9, 'TANGGAL BAYAR'], [10, 'NTPN'], [11, 'NOMOR KODE BILLING'], [12, 'KETERANGAN']
+        // Row 2: Periode (bila difilter) & Catatan format tanggal di atas kolom L (TANGGAL BAYAR)
+        if (cfg.periodeFilter && cfg.periodeFilter !== 'all') {
+            const perCell = ws.getCell(2, 1);
+            perCell.value = `Periode : ${meta.periodSubtitle}`;
+            perCell.font = { name: 'Arial', size: 9.5, bold: true, italic: true };
+            perCell.alignment = { horizontal: 'left', vertical: 'middle' };
+        }
+        const noteCell = ws.getCell(2, 12);
+        noteCell.value = 'Catatan : tanggal diisi dengan format tanggal';
+        noteCell.font = { name: 'Arial', size: 9.5 };
+        noteCell.alignment = { horizontal: 'left', vertical: 'middle' };
+        ws.getRow(2).height = 17;
+
+        // Rows 3-5: Header 16 Kolom persis templat SD_SMP
+        const h1 = 3, h2 = 4, h3 = 5;
+        const singleHeaders = [
+            [1, 'NO'],
+            [2, 'Nama Sekolah'],
+            [3, 'Jenjang'],
+            [4, 'BULAN PAJAK'],
+            [5, 'URAIAN PAJAK'],
+            [6, 'NILAI BELANJA'],
+            [11, 'Total'],
+            [12, 'TANGGAL BAYAR'],
+            [13, 'TANGGAL NTPN'],
+            [14, 'NTPN'],
+            [15, 'NOMOR KODE BILLING'],
+            [16, 'KETERANGAN']
         ];
-        headers.forEach(([col, txt]) => {
+        singleHeaders.forEach(([col, txt]) => {
             ws.mergeCells(h1, col, h2, col);
             ws.getCell(h1, col).value = txt;
         });
-        ws.mergeCells(h1, 5, h1, 8);
-        ws.getCell(h1, 5).value = 'JUMLAH/JENIS SETORAN PAJAK';
+        ws.mergeCells(h1, 7, h1, 10);
+        ws.getCell(h1, 7).value = 'JUMLAH/JENIS SETORAN PAJAK';
         ['PPh 21', 'PPh 22', 'PPh 23', 'PPN'].forEach((sub, i) => {
-            ws.getCell(h2, 5 + i).value = sub;
+            ws.getCell(h2, 7 + i).value = sub;
         });
-        for (let c = 1; c <= 12; c++) {
+
+        ws.getRow(h1).height = 22;
+        ws.getRow(h2).height = 20;
+        ws.getRow(h3).height = 17;
+        for (let c = 1; c <= 16; c++) {
             [h1, h2].forEach(r => {
                 const cell = ws.getCell(r, c);
                 cell.font = { name: 'Arial', size: 9.5, bold: true };
+                cell.fill = headerFill;
                 cell.border = thinBorder;
                 cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
             });
             const numCell = ws.getCell(h3, c);
             numCell.value = c;
             numCell.font = { name: 'Arial', size: 8.5, italic: true, bold: true };
+            numCell.fill = headerFill;
             numCell.border = thinBorder;
             numCell.alignment = { horizontal: 'center', vertical: 'middle' };
         }
 
-        const startRow = 10;
-        rows.forEach((r, idx) => {
+        const startRow = 6;
+        const dataRows = rows.length > 0 ? rows : [{
+            no: '', namaSekolah: '', jenjang: '', bulan: '', uraian: '',
+            nilaiBelanja: 0, pph21: 0, pph22: 0, pph23: 0, ppn: 0, totalPajak: 0,
+            tanggalBayar: '', tanggalNtpn: '', ntpn: '', kodeBilling: '', keterangan: '', isEmptyMonth: true
+        }];
+
+        dataRows.forEach((r, idx) => {
             const rn = startRow + idx;
+            const tglBayarVal = _parseIsoToExcelUtcDate(r.tanggalBayar);
+            const tglNtpnVal = _parseIsoToExcelUtcDate(r.tanggalNtpn);
             const vals = [
                 r.no ? Number(r.no) : '',
-                r.bulan,
-                r.uraian,
-                r.nilaiBelanja > 0 ? r.nilaiBelanja : '',
-                r.pph21 > 0 ? r.pph21 : '',
-                r.pph22 > 0 ? r.pph22 : '',
-                r.pph23 > 0 ? r.pph23 : '',
-                r.ppn > 0 ? r.ppn : '',
-                r.tanggalBayar,
-                r.ntpn,
-                r.kodeBilling,
-                r.keterangan
+                r.namaSekolah || '',
+                r.jenjang || '',
+                r.bulan || '',
+                r.uraian || '',
+                r.nilaiBelanja > 0 ? r.nilaiBelanja : null,
+                r.pph21 > 0 ? r.pph21 : null,
+                r.pph22 > 0 ? r.pph22 : null,
+                r.pph23 > 0 ? r.pph23 : null,
+                r.ppn > 0 ? r.ppn : null,
+                !r.isEmptyMonth ? { formula: `SUM(G${rn}:J${rn})`, result: r.totalPajak } : null,
+                tglBayarVal,
+                tglNtpnVal,
+                r.ntpn || '',
+                r.kodeBilling || '',
+                r.keterangan || ''
             ];
             vals.forEach((v, cIdx) => {
                 const col = cIdx + 1;
                 const cell = ws.getCell(rn, col);
                 cell.value = v;
-                cell.font = { name: 'Arial', size: 9.5, bold: col === 2 && Boolean(v) };
+                cell.font = { name: 'Arial', size: 9.5, bold: (col === 4 && Boolean(v)) || col === 11 };
                 cell.border = thinBorder;
-                if (col >= 4 && col <= 8) {
-                    cell.numFmt = '#,##0';
+                if (col >= 6 && col <= 11) {
+                    cell.numFmt = ACC_FMT;
                     cell.alignment = { horizontal: 'right', vertical: 'middle' };
-                } else if ([1, 9, 10, 11, 12].includes(col)) {
+                } else if (col === 12 || col === 13) {
+                    cell.numFmt = DATE_FMT;
+                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                } else if (col === 14 || col === 15) {
+                    cell.numFmt = '@';
+                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                } else if ([1, 3, 16].includes(col)) {
                     cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 } else {
                     cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
@@ -806,35 +922,36 @@ async function exportRekapPajakToExcel() {
             });
         });
 
-        const endDataRow = Math.max(startRow, startRow + rows.length - 1);
+        const endDataRow = Math.max(startRow, startRow + dataRows.length - 1);
         const totRow = endDataRow + 1;
-        ws.mergeCells(totRow, 1, totRow, 3);
-        ws.getCell(totRow, 1).value = 'Jumlah';
+        ws.mergeCells(totRow, 1, totRow, 6);
+        ws.getCell(totRow, 1).value = 'Total';
         ws.getCell(totRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
         const sumCols = [
-            [4, 'D', tot.belanja],
-            [5, 'E', tot.pph21],
-            [6, 'F', tot.pph22],
-            [7, 'G', tot.pph23],
-            [8, 'H', tot.ppn]
+            [7, 'G', tot.pph21],
+            [8, 'H', tot.pph22],
+            [9, 'I', tot.pph23],
+            [10, 'J', tot.ppn],
+            [11, 'K', tot.totalPajak]
         ];
         sumCols.forEach(([col, letCol, resVal]) => {
             const c = ws.getCell(totRow, col);
             c.value = { formula: `SUM(${letCol}${startRow}:${letCol}${endDataRow})`, result: resVal };
-            c.numFmt = '#,##0';
+            c.numFmt = ACC_FMT;
             c.alignment = { horizontal: 'right', vertical: 'middle' };
         });
-        for (let c = 1; c <= 12; c++) {
+        for (let c = 1; c <= 16; c++) {
             const cell = ws.getCell(totRow, c);
             cell.font = { name: 'Arial', size: 9.5, bold: true };
             cell.border = thinBorder;
         }
+        ws.getRow(totRow).height = 20;
 
         const ketRow = totRow + 2;
-        ws.getCell(ketRow, 2).value = 'Ket : Rincian Pajak di isi yang dibayarkan oleh sekolah bukan pembayaran pajak SIPLAH';
-        ws.getCell(ketRow, 2).font = { name: 'Arial', size: 9, italic: true };
+        ws.getCell(ketRow, 1).value = 'Ket : Pajak yang di bayar oleh sekolah (tidak dari SIPLAH)';
+        ws.getCell(ketRow, 1).font = { name: 'Arial', size: 10, bold: true };
 
-        const sigRow = ketRow + 3;
+        const sigRow = ketRow + 2;
         const setSigCenter = (rowNum, startCol, endCol, val, opts = {}) => {
             ws.mergeCells(rowNum, startCol, rowNum, endCol);
             const cell = ws.getCell(rowNum, startCol);
@@ -842,14 +959,14 @@ async function exportRekapPajakToExcel() {
             cell.font = { name: 'Arial', size: 9.5, bold: Boolean(opts.bold), underline: Boolean(opts.underline) };
             cell.alignment = { horizontal: 'center', vertical: 'middle' };
         };
-        setSigCenter(sigRow, 9, 12, `${kotaTtd}, ${tglTtd}`, { bold: false });
-        setSigCenter(sigRow + 1, 2, 4, 'MENGETAHUI,', { bold: true });
-        setSigCenter(sigRow + 2, 2, 4, 'KEPALA SEKOLAH', { bold: true });
-        setSigCenter(sigRow + 2, 9, 12, 'BENDAHARA BOS', { bold: true });
-        setSigCenter(sigRow + 6, 2, 4, ks.nama, { bold: true, underline: true });
-        setSigCenter(sigRow + 7, 2, 4, ks.nip, { bold: true });
-        setSigCenter(sigRow + 6, 9, 12, bend.nama, { bold: true, underline: true });
-        setSigCenter(sigRow + 7, 9, 12, bend.nip, { bold: true });
+        setSigCenter(sigRow, 12, 16, `${kotaTtd}, ${tglTtd}`, { bold: false });
+        setSigCenter(sigRow + 1, 2, 5, 'MENGETAHUI,', { bold: true });
+        setSigCenter(sigRow + 2, 2, 5, 'KEPALA SEKOLAH', { bold: true });
+        setSigCenter(sigRow + 2, 12, 16, 'BENDAHARA BOS', { bold: true });
+        setSigCenter(sigRow + 6, 2, 5, ks.nama, { bold: true, underline: true });
+        setSigCenter(sigRow + 7, 2, 5, ks.nip, { bold: true });
+        setSigCenter(sigRow + 6, 12, 16, bend.nama, { bold: true, underline: true });
+        setSigCenter(sigRow + 7, 12, 16, bend.nip, { bold: true });
 
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -857,12 +974,12 @@ async function exportRekapPajakToExcel() {
         const a = document.createElement('a');
         a.href = url;
         const cleanSek = (sc.sekolah || 'SDN_CIPTAGUMATI').replace(/[^a-zA-Z0-9_-]/g, '_');
-        a.download = `Rekap_Rincian_Pembayaran_Pajak_${meta.year}_${cleanSek}.xlsx`;
+        a.download = `Rincian_Pajak_BOS_TA_${meta.year}_${cleanSek}.xlsx`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1500);
-        toast('File Excel Rekap Rincian Pembayaran Pajak (.xlsx) berhasil diunduh!', 'success');
+        toast('File Excel Rincian Pajak Sekolah (SD_SMP .xlsx) berhasil diunduh!', 'success');
     } catch (err) {
         toast('Gagal mengekspor Excel Pajak: ' + err.message, 'error');
     }

@@ -76,7 +76,10 @@ function ensureScreenDocCss() {
 
 function buildKopHtml(widthPct = 100) {
     const sc = appState.school;
-    const lines = (sc.instansi || '').split('\n').filter(Boolean);
+    const rawInstansi = typeof normalizeKopInstansiText === 'function'
+        ? normalizeKopInstansiText(sc.instansi)
+        : (sc.instansi || '');
+    const lines = rawInstansi.split('\n').map(s => s.trim()).filter(Boolean);
     const l1 = lines[0] || '', l2 = lines.slice(1).join(' ') || '';
     const offset = typeof sc.logoOffset === 'number' ? sc.logoOffset : 4;
     const lk = sc.logoKiri ? `<img src="${sc.logoKiri}" alt="Logo Pemda">` : '';

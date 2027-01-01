@@ -413,11 +413,33 @@ function setDashboardChartMode(mode) {
     dashboardChartMode = mode === 'kategori' ? 'kategori' : 'bulan';
     const tabB = document.getElementById('dash-chart-tab-bulan');
     const tabK = document.getElementById('dash-chart-tab-kategori');
-    const clsOn = 'px-3 py-1.5 rounded-md text-[11px] font-bold bg-[#0d5da6] text-white cursor-pointer transition';
-    const clsOff = 'px-3 py-1.5 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer transition';
-    if (tabB) tabB.className = dashboardChartMode === 'bulan' ? clsOn : clsOff;
-    if (tabK) tabK.className = dashboardChartMode === 'kategori' ? clsOn : clsOff;
+    const clsOn = 'min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0d5da6] text-white cursor-pointer transition shadow-2xs';
+    const clsOff = 'min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer transition';
+    if (tabB) {
+        tabB.className = dashboardChartMode === 'bulan' ? clsOn : clsOff;
+        tabB.setAttribute('aria-selected', dashboardChartMode === 'bulan' ? 'true' : 'false');
+    }
+    if (tabK) {
+        tabK.className = dashboardChartMode === 'kategori' ? clsOn : clsOff;
+        tabK.setAttribute('aria-selected', dashboardChartMode === 'kategori' ? 'true' : 'false');
+    }
+    const titleEl = document.getElementById('dash-chart-title');
+    const subEl = document.getElementById('dash-chart-subtitle');
+    if (titleEl) {
+        titleEl.textContent = dashboardChartMode === 'bulan' ? 'Realisasi BKU per bulan' : 'Realisasi BKU per kategori';
+    }
+    if (subEl) {
+        subEl.textContent = dashboardChartMode === 'bulan'
+            ? 'Oranye: bulan yang dipilih. Angka dalam juta rupiah.'
+            : 'Klik kategori untuk langsung membuka modul dokumen terkait.';
+    }
     refreshDashboardStats();
+}
+
+function toggleDashboardMonthFilter(monthKey) {
+    if (!monthKey) return;
+    const next = (appState.activeMonth === monthKey) ? 'all' : monthKey;
+    setActiveMonth(next, true);
 }
 
 function handleGlobalTopSearch(query) {
@@ -449,6 +471,27 @@ function fmtShortJt(val) {
     return Math.round(n / 1000) + ' Rb';
 }
 
+function _fmtJutaPlain(val) {
+    const n = Number(val) || 0;
+    if (n <= 0) return 'Nihil';
+    if (n >= 100000) return (n / 1000000).toFixed(1).replace('.', ',');
+    return (n / 1000000).toFixed(2).replace('.', ',');
+}
+
+function _fmtPctId1(val, total) {
+    if (!total || total <= 0 || !val || val <= 0) return '0,0%';
+    return ((val / total) * 100).toFixed(1).replace('.', ',') + '%';
+}
+
+function _fmtShortDayMonthId(iso) {
+    const raw = String(iso || '').trim();
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return raw || '-';
+    const shortM = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const moIdx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
+    return `${m[3]} ${shortM[moIdx]}`;
+}
+
 function renderDashboardAnalyticsBars(months, drafts, catTotals) {
     const barsEl = document.getElementById('dash-analytics-bars');
     if (!barsEl) return;
@@ -468,35 +511,35 @@ function renderDashboardAnalyticsBars(months, drafts, catTotals) {
             return { mk, short: shortM[mIdx] || mk, full: formatMonthKeyLabel(mk), count: mDrafts.length, total: mDrafts.reduce((s, d) => s + (Number(d.jumlah) || 0), 0) };
         });
         if (activeCols.length === 0 || activeCols.every(c => c.total === 0)) {
-            barsEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400 italic">Belum ada data realisasi bulanan untuk ditampilkan.</div>';
+            barsEl.innerHTML = '<div class="py-12 text-center text-xs text-slate-400 italic">Belum ada data realisasi bulanan untuk ditampilkan.</div>';
             return;
         }
         const maxVal = Math.max(1, ...activeCols.map(c => c.total));
         const curMk = appState.activeMonth || 'all';
         barsEl.innerHTML = `
-        <div class="relative rounded-xl bg-white border border-slate-200/80 px-3.5 pt-5 pb-3 overflow-x-auto">
-            <div aria-hidden="true" class="pointer-events-none absolute inset-x-4 top-10 bottom-10 flex flex-col justify-between">
-                <div class="border-b border-dashed border-slate-200/80"></div>
-                <div class="border-b border-dashed border-slate-200/80"></div>
-                <div class="border-b border-dashed border-slate-200/80"></div>
-            </div>
-            <div class="relative flex items-end justify-between gap-2 min-w-[540px] min-h-[196px]">
+        <div class="overflow-x-auto pb-0.5">
+            <div class="flex items-end justify-between gap-2 sm:gap-3 min-w-[520px] h-[276px] pt-2 px-1">
                 ${activeCols.map((c, idx) => {
-                    const hPx = c.total > 0 ? Math.max(18, Math.round((c.total / maxVal) * 144)) : 8;
-                    const isPeak = c.total > 0 && c.total >= maxVal * 0.65;
                     const isSelectedMonth = curMk === c.mk;
-                    const barCls = c.total === 0
-                        ? 'bg-slate-200/80'
-                        : (isSelectedMonth
-                            ? 'bg-[#107c41]'
-                            : (isPeak
-                                ? 'bg-[#0d5da6] group-hover:bg-[#0b4f90]'
-                                : 'bg-[#93c5fd] group-hover:bg-[#60a5fa]'));
+                    if (c.total <= 0) {
+                        return `
+                        <button type="button" onclick="toggleDashboardMonthFilter('${esc(c.mk)}')" ondblclick="setActiveMonth('${esc(c.mk)}'); switchMainModule('spj');" title="${esc(c.full)}: Nihil (Rp 0)" class="flex-1 min-w-0 flex flex-col items-center justify-end gap-1.5 cursor-pointer group rounded-lg py-1 hover:bg-slate-50 transition">
+                            <span class="text-[11px] font-medium text-slate-400 leading-none mb-0.5">Nihil</span>
+                            <span class="text-xs leading-none mt-1 ${isSelectedMonth ? 'font-bold text-[#0f172a]' : 'font-medium text-slate-500 group-hover:text-[#0d5da6]'}">${esc(c.short)}</span>
+                        </button>`;
+                    }
+                    const hPx = Math.max(24, Math.round((c.total / maxVal) * 224));
+                    const barCls = isSelectedMonth
+                        ? 'bg-[#d97706] group-hover:bg-[#b45309]'
+                        : 'bg-[#0d5da6] group-hover:bg-[#0b4f90]';
+                    const valCls = isSelectedMonth
+                        ? 'text-[#b45309] font-bold'
+                        : 'text-slate-700 font-semibold';
                     return `
-                    <button type="button" onclick="setActiveMonth('${esc(c.mk)}'); switchMainModule('spj');" title="${esc(c.full)}: ${fmtRp(c.total)} (${c.count} baris BKU)" class="flex-1 min-w-0 flex flex-col items-center justify-end gap-1.5 cursor-pointer group rounded-xl py-1 hover:bg-blue-50/50 transition">
-                        <span class="text-[9.5px] font-semibold tabular-nums ${isSelectedMonth ? 'text-[#107c41] font-extrabold' : (isPeak ? 'text-[#0d5da6] font-extrabold' : 'text-[#64748b]')} truncate max-w-full">${esc(fmtShortJt(c.total))}</span>
-                        <div style="height:${hPx}px; --bar-idx:${idx}" class="spj-bar-grow w-full max-w-[32px] rounded-t-[9px] rounded-b-[3px] transition-all duration-300 ${barCls}"></div>
-                        <span class="text-[11px] font-bold ${isSelectedMonth ? 'text-[#107c41]' : 'text-[#475569] group-hover:text-[#0d5da6]'}">${esc(c.short)}</span>
+                    <button type="button" onclick="toggleDashboardMonthFilter('${esc(c.mk)}')" ondblclick="setActiveMonth('${esc(c.mk)}'); switchMainModule('spj');" title="${esc(c.full)}: ${fmtRp(c.total)} (${c.count} baris BKU) — Klik untuk sorot bulan, klik 2x untuk buka SPJ" class="flex-1 min-w-0 flex flex-col items-center justify-end gap-1.5 cursor-pointer group rounded-lg py-1 hover:bg-slate-50/70 transition">
+                        <span class="text-[11px] tabular-nums leading-none ${valCls}">${esc(_fmtJutaPlain(c.total))}</span>
+                        <div style="height:${hPx}px; --bar-idx:${idx}" class="spj-bar-grow w-full max-w-[42px] rounded-t-[5px] rounded-b-[2px] transition-colors duration-200 ${barCls}"></div>
+                        <span class="text-xs leading-none mt-1 ${isSelectedMonth ? 'font-bold text-[#0f172a]' : 'font-medium text-slate-500 group-hover:text-[#0d5da6]'}">${esc(c.short)}</span>
                     </button>`;
                 }).join('')}
             </div>
@@ -504,32 +547,31 @@ function renderDashboardAnalyticsBars(months, drafts, catTotals) {
         return;
     }
 
-    const rows = catTotals.map(c => ({ label: c.label, sub: `${c.count} item`, total: c.total, mod: c.mod }));
+    const rows = catTotals.map(c => ({ label: c.label, sub: c.sub || `${c.count} item`, total: c.total, mod: c.mod, color: c.color || '#0d5da6' }));
     if (rows.length === 0) {
-        barsEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400 italic">Belum ada data realisasi untuk ditampilkan.</div>';
+        barsEl.innerHTML = '<div class="py-12 text-center text-xs text-slate-400 italic">Belum ada data realisasi untuk ditampilkan.</div>';
         return;
     }
     const maxVal = Math.max(1, ...rows.map(r => r.total));
     const sumAll = Math.max(1, rows.reduce((s, r) => s + r.total, 0));
-    barsEl.innerHTML = `<div class="space-y-3.5 py-1">` + rows.map((r, idx) => {
-        const widthPct = r.total > 0 ? Math.max(12, Math.round((r.total / maxVal) * 100)) : 4;
-        const sharePct = Math.round((r.total / sumAll) * 100);
+    barsEl.innerHTML = `<div class="space-y-4 py-2">` + rows.map((r, idx) => {
+        const widthPct = r.total > 0 ? Math.max(6, Math.round((r.total / maxVal) * 100)) : 2;
+        const shareStr = _fmtPctId1(r.total, sumAll);
         return `
-        <button type="button" onclick="switchMainModule('${esc(r.mod)}')" class="w-full text-left block group cursor-pointer">
+        <button type="button" onclick="switchMainModule('${esc(r.mod)}')" class="w-full text-left block group cursor-pointer rounded-lg p-1.5 -mx-1.5 hover:bg-slate-50 transition">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
-                <div>
-                    <span class="font-bold text-[#0f172a] group-hover:text-[#0d5da6] transition">${esc(r.label)}</span>
-                    <span class="text-[#64748b] ml-1.5">&bull; ${esc(r.sub)}</span>
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-[3px] shrink-0" style="background:${r.color}"></span>
+                    <span class="font-bold text-[#0f172a] group-hover:text-[#0d5da6] transition truncate">${esc(r.label)}</span>
+                    <span class="text-slate-400 hidden sm:inline">&middot; ${esc(r.sub)}</span>
                 </div>
-                <div class="flex items-center gap-2 tabular-nums">
-                    <span class="text-[10.5px] font-semibold text-slate-500">${sharePct}%</span>
-                    <span class="font-extrabold text-[#0f172a]">${fmtRp(r.total)}</span>
+                <div class="flex items-center gap-3 tabular-nums shrink-0">
+                    <span class="text-xs font-medium text-slate-500">${shareStr}</span>
+                    <span class="font-bold text-[#0f172a]">${fmtRp(r.total)}</span>
                 </div>
             </div>
-            <div class="w-full h-6 bg-slate-100/90 border border-slate-200/80 rounded-xl overflow-hidden flex items-center p-0.5">
-                <div style="width:${widthPct}%; --bar-idx:${idx}" class="spj-hbar-grow h-full bg-[#0d5da6] rounded-lg flex items-center justify-end pr-2.5 text-[10px] font-bold text-white shadow-2xs">
-                    ${sharePct}%
-                </div>
+            <div class="w-full h-3 bg-slate-100 rounded-[4px] overflow-hidden">
+                <div style="width:${widthPct}%; background:${r.color}; --bar-idx:${idx}" class="spj-hbar-grow h-full rounded-[4px]"></div>
             </div>
         </button>`;
     }).join('') + `</div>`;
@@ -543,103 +585,88 @@ function renderDashboardLiveActivity(txs, meetings, transporList) {
         date: tx.tanggal || '',
         bnu: tx.noBukti || 'BNU',
         uraian: tx.uraian || 'Transaksi SPJ BOS',
-        modLabel: 'SPJ Barang',
-        icon: 'fa-file-invoice-dollar',
-        pillCls: 'bg-[#eff6ff] text-[#0d5da6] border-blue-100',
         val: calcTxTotals(tx).bruto,
         mod: 'spj'
     }));
-    meetings.forEach(m => feed.push({
-        date: m.tanggal || m.tanggalLunas || '',
-        bnu: m.nomorBnu || 'BNU',
-        uraian: m.agenda || 'Konsumsi Rapat',
-        modLabel: 'Konsumsi Rapat',
-        icon: 'fa-utensils',
-        pillCls: 'bg-[#ecfdf5] text-[#107c41] border-emerald-100',
-        val: Number(m.nominal) || 0,
-        mod: 'konsumsi'
-    }));
+    meetings.forEach(m => {
+        const rawAg = String(m.agenda || 'Konsumsi Rapat').trim();
+        const shortTitle = /^konsumsi\s*\((makan|snack)\)/i.test(rawAg)
+            ? rawAg.match(/^konsumsi\s*\((makan|snack)\)/i)[0]
+            : rawAg;
+        feed.push({
+            date: m.tanggalLunas || m.tanggal || '',
+            bnu: m.nomorBnu || 'BNU',
+            uraian: shortTitle,
+            fullTitle: rawAg,
+            val: Number(m.nominal) || 0,
+            mod: 'konsumsi'
+        });
+    });
     transporList.forEach(tr => feed.push({
         date: tr.tanggal || '',
         bnu: tr.nomorBnu || 'BNU',
         uraian: tr.maksud || 'Perjalanan Dinas',
-        modLabel: 'Transpor SPPD',
-        icon: 'fa-route',
-        pillCls: 'bg-sky-50 text-sky-700 border-sky-100',
         val: calcTransporTotals(tr).total,
         mod: 'transpor'
     }));
 
-    feed.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    const top4 = feed.slice(0, 4);
-    if (top4.length === 0) {
-        el.innerHTML = '<div class="py-6 text-center text-xs text-slate-400 italic">Belum ada aktivitas SPJ.</div>';
+    feed.sort((a, b) => {
+        const cmpDate = String(b.date).localeCompare(String(a.date));
+        if (cmpDate !== 0) return cmpDate;
+        return String(b.bnu).localeCompare(String(a.bnu));
+    });
+    const topItems = feed.slice(0, 3);
+    if (topItems.length === 0) {
+        el.innerHTML = '<div class="py-8 text-center text-xs text-slate-400 italic">Belum ada aktivitas SPJ.</div>';
         return;
     }
-    el.innerHTML = top4.map(item => `
-        <button type="button" onclick="switchMainModule('${esc(item.mod)}')" class="group w-full text-left flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/80 transition cursor-pointer">
-            <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-mono font-bold text-[10px] shrink-0 tabular-nums">${esc(item.bnu)}</span>
-                <div class="min-w-0 flex-1">
-                    <div class="text-xs font-semibold text-slate-900 group-hover:text-[#0d5da6] truncate transition">${esc(item.uraian)}</div>
-                    <div class="text-[10px] text-slate-500 truncate mt-0.5">${esc(fmtDateId(item.date))} &bull; ${esc(item.modLabel)}</div>
-                </div>
+    el.innerHTML = topItems.map(item => `
+        <button type="button" onclick="switchMainModule('${esc(item.mod)}')" title="${esc(item.fullTitle || item.uraian)}" class="group w-full text-left py-3 px-1.5 -mx-1.5 rounded-lg hover:bg-slate-50 transition flex items-center justify-between gap-3 cursor-pointer">
+            <div class="min-w-0 flex-1">
+                <div class="text-[13px] font-semibold text-[#0f172a] group-hover:text-[#0d5da6] truncate transition">${esc(item.uraian)}</div>
+                <div class="text-[11.5px] text-slate-500 mt-0.5 tabular-nums truncate">${esc(item.bnu)} &middot; ${esc(_fmtShortDayMonthId(item.date))}</div>
             </div>
-            <span class="text-xs font-bold text-slate-900 tabular-nums shrink-0">${fmtRp(item.val)}</span>
+            <span class="text-[13px] font-bold text-[#0f172a] tabular-nums shrink-0">${fmtRp(item.val)}</span>
         </button>`).join('');
 }
 
-function renderDashboardTopRanking(catTotals, grandTotal) {
-    const el = document.getElementById('dash-top-ranking');
-    if (!el) return;
-    const sorted = [...catTotals].sort((a, b) => b.total - a.total).slice(0, 3);
-    const badges = [
-        { bg: 'bg-[#0d5da6] text-white', bar: 'bg-[#0d5da6]' },
-        { bg: 'bg-slate-700 text-white', bar: 'bg-slate-600' },
-        { bg: 'bg-slate-200 text-slate-700', bar: 'bg-slate-400' }
-    ];
-    el.innerHTML = sorted.map((c, idx) => {
-        const st = badges[idx] || badges[2];
-        const share = grandTotal > 0 ? Math.round((c.total / grandTotal) * 100) : 0;
-        return `
-        <button type="button" onclick="switchMainModule('${esc(c.mod)}')" class="group w-full text-left rounded-xl border border-slate-200/85 hover:border-slate-300 bg-slate-50/60 hover:bg-slate-50 p-3 transition cursor-pointer">
-            <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-7 h-7 rounded-lg ${st.bg} font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">#${idx + 1}</span>
-                    <div class="min-w-0">
-                        <div class="text-xs font-bold text-slate-900 group-hover:text-[#0d5da6] truncate transition">${esc(c.label)}</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">${c.count} item &bull; ${share}% dari total</div>
-                    </div>
-                </div>
-                <div class="text-right shrink-0 tabular-nums">
-                    <div class="text-xs sm:text-sm font-bold text-slate-900">${fmtRp(c.total)}</div>
-                </div>
-            </div>
-            <div class="w-full h-1.5 bg-slate-200/70 rounded-full overflow-hidden mt-2">
-                <div class="h-full ${st.bar} rounded-full transition-all duration-500" style="width:${Math.max(4, share)}%"></div>
-            </div>
-        </button>`;
-    }).join('');
+function renderDashboardTopRanking() {
+    // Dipertahankan sebagai no-op aman demi kompatibilitas pemanggil lama (ringkasan porsi sudah menyatu di kartu Total Realisasi)
 }
 
 function refreshDashboardStats() {
     const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    const setBar = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`; };
+    const setBar = (id, pct) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const clamped = Math.max(0, Math.min(100, pct));
+        el.style.width = `${clamped}%`;
+        el.style.flexGrow = clamped > 0 ? String(Number(clamped.toFixed(3))) : '0';
+        el.style.flexShrink = '1';
+        el.style.flexBasis = '0%';
+        el.classList.toggle('hidden', clamped <= 0);
+    };
 
     const sc = appState.school || {};
     const schoolName = sc.sekolah || 'Sekolah';
+    const fiscalYear = sc.tahun || '2026';
     const initials = schoolName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'BO';
 
     setTxt('nav-school-name', schoolName);
     setTxt('sb-user-name', sc.kepsekNama || 'Admin Operator BOS');
     setTxt('sb-user-sub', schoolName);
     setTxt('top-avatar-initials', initials);
-    setTxt('hero-school-title', schoolName);
-    setTxt('dash-fiscal-year', `TA ${sc.tahun || '2026'}`);
+    setTxt('dash-fiscal-year', `TA ${fiscalYear}`);
+    setTxt('dash-realisasi-caption', `Total realisasi TA ${fiscalYear}`);
+
+    let todayStr = `TA ${fiscalYear}`;
     try {
-        setTxt('hero-today-date', new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
-    } catch (e) {
-        setTxt('hero-today-date', `TA ${sc.tahun || '2026'}`);
+        todayStr = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (_) {}
+    const dashSec = document.getElementById('mod-dashboard');
+    if (dashSec && !dashSec.classList.contains('hidden')) {
+        const subEl = document.getElementById('nav-cur-mod-subtitle');
+        if (subEl) subEl.textContent = `${todayStr} · RKAS BOSP Reguler`;
     }
 
     const txs = appState.transactions || [];
@@ -670,7 +697,6 @@ function refreshDashboardStats() {
     const listrikAllTotal = listrikPer.length > 0 ? sumPeriodsNetto(listrikPer) : lTot.netto;
     const honorCombined = honorAllTotal + tukangAllTotal + ekskulAllTotal + kuotaAllTotal + listrikAllTotal;
     const transporTotal = transporList.reduce((s, tr) => s + calcTransporTotals(tr).total, 0);
-    const draftsTotal = drafts.reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
 
     // Pengaman anti-hitung-ganda pada total lintas modul untuk BNU Dual-Dokumen (WiFi+Kuota & Konsumsi PBJ)
     const txBnuKeySet = new Set(txs.map(tx => `${getTxMonthKey(tx)}||${String(tx.noBukti || '').trim().toUpperCase()}`));
@@ -680,8 +706,9 @@ function refreshDashboardStats() {
     const dualKonsOverlap = txs
         .filter(tx => Boolean(tx.isKonsumsiPbj))
         .reduce((s, tx) => s + calcTxTotals(tx).bruto, 0);
-    const grandTotal = Math.max(0, spjTotal + konsTotal + honorCombined + transporTotal - dualKuotaOverlap - dualKonsOverlap);
-    const shareOf = (val) => grandTotal > 0 ? Math.round((val / grandTotal) * 100) : 0;
+    const spjDisplayNet = Math.max(0, spjTotal - dualKonsOverlap - dualKuotaOverlap);
+    const grandTotal = Math.max(0, spjDisplayNet + konsTotal + honorCombined + transporTotal);
+    const propSum = Math.max(1, spjDisplayNet + konsTotal + honorCombined + transporTotal);
 
     setTxt('sb-badge-spj', String(txs.length));
     setTxt('sb-badge-konsumsi', String(meetings.length));
@@ -695,80 +722,91 @@ function refreshDashboardStats() {
     setTxt('sb-badge-pemeliharaan', String((Array.isArray(appState.maintenancePackages) ? appState.maintenancePackages : []).length));
     setTxt('sb-badge-pendukung', String(pajakItems.length));
 
-    // Indikator Kesehatan & Kesiapan Pintar di Hero
-    const ntpnReady = pajakItems.filter(p => String(p.ntpn || '').trim().length >= 8).length;
-    setTxt('hero-health-kas', drafts.length > 0 ? `BKU & Kas: ${drafts.length} Baris Klop` : 'Kas & BA Pemeriksaan: Siap');
-    setTxt('hero-health-pajak', pajakItems.length > 0 ? `Pajak: ${ntpnReady}/${pajakItems.length} NTPN Lengkap` : 'Pajak & NTPN: Siap Sinkron');
-    setTxt('hero-health-filter', `Cakupan: ${formatMonthKeyLabel(appState.activeMonth || 'all')}`);
     if (typeof syncHeaderMonthPillUI === 'function') syncHeaderMonthPillUI();
 
-    setTxt('hero-spj-val', fmtRp(spjTotal));
-    setTxt('hero-spj-sub', `${txs.length} Transaksi tersimpan`);
-    setTxt('hero-kons-val', fmtRp(konsTotal));
-    setTxt('hero-kons-sub', `${meetings.length} Baris • ${notulenCount} Notulen`);
-    setTxt('hero-honor-val', fmtRp(honorCombined));
-    setTxt('hero-honor-sub', `${honorPer.length} Honor • ${tukangPer.length} Tukang • ${ekskulPer.length} Ekskul • ${kuotaPer.length} Kuota • ${listrikPer.length} Listrik`);
-    setTxt('hero-transpor-val', fmtRp(transporTotal));
-    setTxt('hero-transpor-sub', `${transporList.length} Perjalanan dinas`);
+    // Kartu Total Realisasi + Stacked Proportional Bar + 4 Baris Kategori
+    setTxt('dash-grand-total', fmtRp(grandTotal));
 
-    const spjPct = shareOf(spjTotal);
-    setTxt('stat-spj-count', `${txs.length} Transaksi`);
-    setTxt('stat-spj-total', fmtRp(spjTotal));
-    setTxt('kpi-spj-badge', `${spjPct}% Porsi`);
-    setTxt('kpi-spj-pct', `${spjPct}%`);
-    setBar('kpi-spj-bar', spjPct);
-    setTxt('kpi-spj-foot', `${vendors.length} Rekanan Toko/CV terdaftar`);
+    const segSpj = grandTotal > 0 ? (spjDisplayNet / propSum) * 100 : 0;
+    const segKons = grandTotal > 0 ? (konsTotal / propSum) * 100 : 0;
+    const segHonor = grandTotal > 0 ? (honorCombined / propSum) * 100 : 0;
+    const segTranspor = grandTotal > 0 ? (transporTotal / propSum) * 100 : 0;
+    setBar('dash-seg-spj', segSpj);
+    setBar('dash-seg-kons', segKons);
+    setBar('dash-seg-honor', segHonor);
+    setBar('dash-seg-transpor', segTranspor);
 
-    const konsSharePct = shareOf(konsTotal);
-    const notulenPct = meetings.length > 0 ? Math.round((notulenCount / meetings.length) * 100) : 0;
-    setTxt('stat-konsumsi-count', `${meetings.length} Baris`);
-    setTxt('stat-konsumsi-total', `${notulenCount} Notulen Aktif`);
-    setTxt('kpi-kons-badge', `${konsSharePct}% Porsi`);
-    setTxt('kpi-kons-pct', `${notulenPct}%`);
-    setBar('kpi-kons-bar', notulenPct);
-    setTxt('kpi-kons-foot', `Total: ${fmtRp(konsTotal)}`);
+    setTxt('dash-row-spj-sub', `${txs.length} transaksi · ${vendors.length} toko/CV`);
+    setTxt('dash-row-spj-pct', _fmtPctId1(spjDisplayNet, propSum));
+    setTxt('dash-row-spj-val', fmtRp(spjDisplayNet));
 
-    const honorPct = shareOf(honorCombined);
-    setTxt('stat-honor-periods', `${honorPer.length} Honor / ${tukangPer.length} Tukang / ${ekskulPer.length} Ekskul / ${kuotaPer.length} Kuota / ${listrikPer.length} Listrik`);
-    setTxt('stat-honor-netto', `Guru ${fmtRp(honorAllTotal)} • Upah ${fmtRp(tukangAllTotal)} • Ekskul ${fmtRp(ekskulAllTotal)} • Kuota ${fmtRp(kuotaAllTotal)} • Listrik ${fmtRp(listrikAllTotal)}`);
-    setTxt('kpi-honor-badge', `${honorPct}% Porsi`);
-    setTxt('kpi-honor-pct', `${honorPct}%`);
-    setBar('kpi-honor-bar', honorPct);
-    setTxt('kpi-honor-foot', `Periode aktif: ${fmtRp(hTot.netto + tTot.netto + eTot.netto + kTot.netto + lTot.netto)}`);
+    setTxt('dash-row-kons-sub', `${meetings.length} baris · ${notulenCount} notulen`);
+    setTxt('dash-row-kons-pct', _fmtPctId1(konsTotal, propSum));
+    setTxt('dash-row-kons-val', fmtRp(konsTotal));
 
-    const hadirCount = employees.filter(e => e.hadir).length;
-    const hadirPct = employees.length > 0 ? Math.round((hadirCount / employees.length) * 100) : 0;
+    setTxt('dash-row-honor-sub', `${honorPer.length} honor · ${tukangPer.length} tukang · ${ekskulPer.length} ekskul · ${kuotaPer.length} kuota · ${listrikPer.length} listrik`);
+    setTxt('dash-row-honor-pct', _fmtPctId1(honorCombined, propSum));
+    setTxt('dash-row-honor-val', fmtRp(honorCombined));
+
+    setTxt('dash-row-transpor-sub', `${transporList.length} perjalanan dinas · ${employees.length} pegawai`);
+    setTxt('dash-row-transpor-pct', _fmtPctId1(transporTotal, propSum));
+    setTxt('dash-row-transpor-val', fmtRp(transporTotal));
+
+    // Catatan ringkas bila filter bulan tertentu sedang disorot
+    const monthNoteEl = document.getElementById('dash-active-month-note');
+    if (monthNoteEl) {
+        const curMk = appState.activeMonth || 'all';
+        if (curMk !== 'all') {
+            const mTotal = drafts.filter(d => getDraftMonthKey(d) === curMk).reduce((s, d) => s + (Number(d.jumlah) || 0), 0);
+            monthNoteEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#d97706] shrink-0" aria-hidden="true"></span><span>${esc(formatMonthKeyLabel(curMk))}: <strong class="text-slate-800">${esc(fmtRp(mTotal))}</strong></span>`;
+            monthNoteEl.classList.remove('hidden');
+        } else {
+            monthNoteEl.classList.add('hidden');
+        }
+    }
+
+    // Kartu Status Pemeriksaan
+    const bkuEl = document.getElementById('dash-status-bku');
+    if (bkuEl) {
+        if (drafts.length > 0) {
+            bkuEl.className = 'text-xs font-bold text-[#107c41] tabular-nums';
+            bkuEl.textContent = `✓ ${drafts.length} baris klop`;
+        } else {
+            bkuEl.className = 'text-xs font-semibold text-slate-500 tabular-nums';
+            bkuEl.textContent = 'Belum ada BKU';
+        }
+    }
+    const ntpnEl = document.getElementById('dash-status-ntpn');
+    if (ntpnEl) {
+        const ntpnReady = pajakItems.filter(p => String(p.ntpn || '').trim().length >= 8).length;
+        if (pajakItems.length === 0) {
+            ntpnEl.className = 'text-xs font-semibold text-slate-500 tabular-nums';
+            ntpnEl.textContent = 'Belum ada pajak';
+        } else if (ntpnReady === pajakItems.length) {
+            ntpnEl.className = 'text-xs font-bold text-[#107c41] tabular-nums';
+            ntpnEl.textContent = `✓ ${ntpnReady}/${pajakItems.length} lengkap`;
+        } else {
+            ntpnEl.className = 'text-xs font-bold text-amber-700 tabular-nums';
+            ntpnEl.textContent = `${ntpnReady}/${pajakItems.length} terisi`;
+        }
+    }
+    setTxt('dash-status-vendors', `${vendors.length} terdaftar`);
+
+    // Sinkronkan status tersimpan inline di baris aksi Dashboard bila header sudah terisi
+    const hdrDiskLbl = document.getElementById('header-disk-label');
+    const dashDiskLbl = document.getElementById('dash-disk-inline-label');
+    if (hdrDiskLbl && dashDiskLbl && hdrDiskLbl.textContent) {
+        dashDiskLbl.textContent = hdrDiskLbl.textContent;
+    }
+
     const months = getAvailableMonths();
-    const mCount = months.length;
-    setTxt('kpi-transpor-total', fmtRp(transporTotal));
-    setTxt('stat-pegawai-count', `${employees.length} Pegawai`);
-    setTxt('stat-pegawai-hadir', `${hadirCount} Aktif Hadir`);
-    setTxt('kpi-transpor-badge', `${transporList.length} Paket`);
-    setTxt('kpi-transpor-pct', `${hadirPct}%`);
-    setBar('kpi-transpor-bar', hadirPct);
-    setTxt('stat-draft-count', `${drafts.length} Baris (${mCount} Bln)`);
-    setTxt('stat-vendor-count', `${vendors.length} Toko/CV`);
-
     const catTotals = [
-        { label: 'Belanja Barang/Jasa (SPJ)', short: 'SPJ', total: spjTotal, count: txs.length, mod: 'spj' },
-        { label: 'Honor, Jasa & Daya (Listrik/Kuota)', short: 'HR', total: honorCombined, count: honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + listrikPer.length, mod: 'honor' },
-        { label: 'Konsumsi & Rapat Sekolah', short: 'KNS', total: konsTotal, count: meetings.length, mod: 'konsumsi' },
-        { label: 'Transpor & Perjalanan Dinas', short: 'SPD', total: transporTotal, count: transporList.length, mod: 'transpor' }
+        { label: 'SPJ Barang & Jasa', sub: `${txs.length} transaksi`, total: spjDisplayNet, count: txs.length, mod: 'spj', color: '#0d5da6' },
+        { label: 'Konsumsi & Rapat', sub: `${meetings.length} baris`, total: konsTotal, count: meetings.length, mod: 'konsumsi', color: '#d97706' },
+        { label: 'Honor, Tukang & Ekskul', sub: `${honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + listrikPer.length} periode`, total: honorCombined, count: honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + listrikPer.length, mod: 'honor', color: '#60a5fa' },
+        { label: 'Transpor & SPPD', sub: `${transporList.length} perjalanan`, total: transporTotal, count: transporList.length, mod: 'transpor', color: '#1e293b' }
     ];
 
     renderDashboardAnalyticsBars(months, drafts, catTotals);
-
-    const sumBase = draftsTotal > 0 ? draftsTotal : grandTotal;
-    setTxt('dash-sum-total-bku', fmtRp(sumBase));
-    setTxt('dash-sum-months', `${mCount} Bulan`);
-    setTxt('dash-sum-avg', fmtRp(mCount > 0 ? Math.round(sumBase / mCount) : 0));
-    setTxt('dash-sum-docs', `${txs.length + meetings.length + honorPer.length + tukangPer.length + ekskulPer.length + kuotaPer.length + listrikPer.length + transporList.length} Paket`);
-
     renderDashboardLiveActivity(txs, meetings, transporList);
-    renderDashboardTopRanking(catTotals, grandTotal);
-
-    setTxt('dash-pend-bku', String(drafts.length));
-    setTxt('dash-pend-spj', String(txs.length));
-    setTxt('dash-pend-profil', String(employees.length));
-    setTxt('dash-pending-total', `${drafts.length + txs.length} Item Aktif`);
 }

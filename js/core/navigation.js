@@ -1,13 +1,13 @@
 // ==================== NAVIGASI UTAMA, VIEW TRANSITIONS & COMMAND PALETTE PINTAR ====================
 const MAIN_NAV_META = {
-    dashboard: { label: 'Dashboard', icon: 'fa-table-columns', subtitle: 'Ringkasan eksekutif realisasi BKU, pajak & kesiapan SPJ ARKAS' },
-    spj: { label: 'Import BKU & SPJ', icon: 'fa-file-invoice-dollar', subtitle: 'Pindai BKU ARKAS, kelola Data Utama & cetak paket 5 SPJ' },
-    konsumsi: { label: 'Konsumsi & Rapat', icon: 'fa-utensils', subtitle: 'Daftar Hadir, Konsumsi Makan/Snack, Notulen & Kolase 4 Grid' },
-    honor: { label: 'Honor, Jasa & Daya', icon: 'fa-money-check-dollar', subtitle: 'Honor Guru/Tendik, Upah Tukang, Pembina Ekskul, Pulsa/Internet & Pembayaran Listrik PLN' },
-    transpor: { label: 'Transpor & SPPD', icon: 'fa-route', subtitle: 'Bukti Transpor, SPT & SPPD Visum Otomatis' },
-    pemeliharaan: { label: 'Paket Pemeliharaan', icon: 'fa-screwdriver-wrench', subtitle: 'Rincian per paket: Upah Tukang, Tabel Barjas, Tabel Modal & Lampiran Foto' },
-    pendukung: { label: 'Data Pendukung & Penutupan Kas', icon: 'fa-file-invoice', subtitle: 'Rekap Pajak NTPN, Realisasi 8 Standar, Buku Pembantu, Audit BNU & 12 Komponen BOSP' },
-    profil: { label: 'Profil & Pegawai', icon: 'fa-gear', subtitle: 'Identitas Sekolah, Kop 2 Logo, Brankas AES-256 & Master PTK' }
+    dashboard: { label: 'Dashboard', icon: 'fa-table-columns', subtitle: 'Ringkasan realisasi BKU & kesiapan SPJ' },
+    spj: { label: 'Import BKU & SPJ', icon: 'fa-file-invoice-dollar', subtitle: 'Impor BKU ARKAS & kelola paket SPJ' },
+    konsumsi: { label: 'Konsumsi & Rapat', icon: 'fa-utensils', subtitle: 'Undangan, daftar hadir, notulen & foto' },
+    honor: { label: 'Honor, Jasa & Daya', icon: 'fa-money-check-dollar', subtitle: 'Guru, Tukang, Ekskul, Kuota & Listrik' },
+    transpor: { label: 'Transpor & SPPD', icon: 'fa-route', subtitle: 'Bukti transpor, SPT & SPPD Visum' },
+    pemeliharaan: { label: 'Paket Pemeliharaan', icon: 'fa-screwdriver-wrench', subtitle: 'Upah tukang, bahan & dokumentasi' },
+    pendukung: { label: 'Data Pendukung', icon: 'fa-file-invoice', subtitle: 'Rekap pajak NTPN & 12 Komponen BOSP' },
+    profil: { label: 'Profil & Pegawai', icon: 'fa-gear', subtitle: 'Kop 2 logo, guru, ekskul & keamanan' }
 };
 
 let dashboardChartMode = 'bulan';
@@ -16,27 +16,9 @@ let _smartCmdActiveIdx = 0;
 let _smartCmdCurrentItems = [];
 
 function runWithSpaViewTransition(mutatorFn, focusTargetId = null) {
-    const mainEl = document.getElementById('app-main');
-    const prefersReduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!document.startViewTransition || prefersReduced || !mainEl) {
-        mutatorFn();
-        if (focusTargetId) document.getElementById(focusTargetId)?.focus({ preventScroll: true });
-        return;
-    }
-    mainEl.classList.add('vt-active');
-    try {
-        const vt = document.startViewTransition(() => {
-            mutatorFn();
-        });
-        vt.finished.finally(() => {
-            mainEl.classList.remove('vt-active');
-            if (focusTargetId) document.getElementById(focusTargetId)?.focus({ preventScroll: true });
-        });
-    } catch (e) {
-        mainEl.classList.remove('vt-active');
-        mutatorFn();
-        if (focusTargetId) document.getElementById(focusTargetId)?.focus({ preventScroll: true });
-    }
+    // Eksekusi instan & bersih tanpa ghosting overlap antar modul
+    mutatorFn();
+    if (focusTargetId) document.getElementById(focusTargetId)?.focus({ preventScroll: true });
 }
 
 function syncHeaderMonthPillUI() {
@@ -50,8 +32,8 @@ function syncHeaderMonthPillUI() {
         pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-semibold cursor-pointer transition';
         pill.title = 'Menampilkan Semua Bulan (Klik untuk memilih bulan di Import BKU)';
     } else {
-        lbl.innerHTML = `${esc(text)} <i class="fa-solid fa-xmark text-[9px] ml-0.5 opacity-75"></i>`;
-        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-[#107c41] text-[11px] font-semibold cursor-pointer transition';
+        lbl.innerHTML = `${esc(text)} <i class="fa-solid fa-xmark text-[9px] ml-0.5 text-slate-400"></i>`;
+        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-[11px] font-semibold cursor-pointer transition';
         pill.title = `Sedang disaring ke bulan ${text}. Klik untuk kembali menampilkan Semua Bulan.`;
     }
 }
@@ -209,14 +191,154 @@ document.addEventListener('click', (e) => {
     if (!e.target.closest('#wrap-header-fy')) {
         document.getElementById('header-fy-dropdown')?.classList.add('hidden');
     }
+    if (!e.target.closest('#wrap-header-theme')) {
+        document.getElementById('header-theme-dropdown')?.classList.add('hidden');
+        document.getElementById('btn-header-theme')?.setAttribute('aria-expanded', 'false');
+    }
 });
 
+// ==================== PEMILIH 6 TEMA RUANG KERJA (3 FIGMA + 3 ANTIGRAVITY) ====================
+const SPJ_UI_THEME_KEY = 'spj_bos_ui_theme_v1';
+const SPJ_UI_THEMES = [
+    {
+        id: 'figma-ui3',
+        group: 'figma',
+        name: 'Figma UI3 Clean',
+        short: 'Figma UI3',
+        desc: 'Default modern, biru institusi & kanvas netral',
+        swatches: ['#0d5da6', '#f3f6fb', '#dbeafe'],
+        metaColor: '#0d5da6'
+    },
+    {
+        id: 'figma-figjam',
+        group: 'figma',
+        name: 'Figma Warm Canvas',
+        short: 'Warm Paper',
+        desc: 'Kertas hangat FigJam & sidebar charcoal lembut',
+        swatches: ['#2b3446', '#f5f2eb', '#3b5bdb'],
+        metaColor: '#2b3446'
+    },
+    {
+        id: 'figma-blueprint',
+        group: 'figma',
+        name: 'Figma Dev Blueprint',
+        short: 'Blueprint',
+        desc: 'Mist teal bertekstur titik halus untuk audit teliti',
+        swatches: ['#0f5f68', '#edf4f6', '#0e7490'],
+        metaColor: '#0f5f68'
+    },
+    {
+        id: 'agy-emerald',
+        group: 'antigravity',
+        name: 'Nusantara Sage',
+        short: 'Sage Hijau',
+        desc: 'Sejuk hijau bendahara, adem untuk hitung angka',
+        swatches: ['#0f6b47', '#f0f6f3', '#107c41'],
+        metaColor: '#0f6b47'
+    },
+    {
+        id: 'agy-aurora',
+        group: 'antigravity',
+        name: 'Indigo Horizon',
+        short: 'Indigo',
+        desc: 'Lavender lembut & indigo eksekutif yang segar',
+        swatches: ['#313b8e', '#f2f3fa', '#4338ca'],
+        metaColor: '#313b8e'
+    },
+    {
+        id: 'agy-dusk',
+        group: 'antigravity',
+        name: 'Twilight Lembur',
+        short: 'Twilight',
+        desc: 'Anti-silau lembut, nyaman mata untuk kerja malam',
+        swatches: ['#182338', '#dfe6ef', '#1d5fa7'],
+        metaColor: '#182338'
+    }
+];
+
+function getActiveSpjUiThemeId() {
+    let saved = '';
+    try { saved = localStorage.getItem(SPJ_UI_THEME_KEY) || ''; } catch (_) {}
+    const attr = document.documentElement?.getAttribute('data-spj-theme') || '';
+    const candidate = saved || attr || 'figma-ui3';
+    return SPJ_UI_THEMES.some(t => t.id === candidate) ? candidate : 'figma-ui3';
+}
+
+function renderHeaderThemeMenu() {
+    const listEl = document.getElementById('header-theme-list');
+    const curId = getActiveSpjUiThemeId();
+    const curMeta = SPJ_UI_THEMES.find(t => t.id === curId) || SPJ_UI_THEMES[0];
+
+    const swEl = document.getElementById('header-theme-swatch');
+    if (swEl) swEl.style.background = curMeta.swatches[0];
+    const badgeEl = document.getElementById('header-theme-active-badge');
+    if (badgeEl) badgeEl.textContent = curMeta.short;
+    if (!listEl) return;
+
+    const renderGroup = (title, items) => `
+        <div>
+            <div class="px-1.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">${esc(title)}</div>
+            <div class="space-y-1">
+                ${items.map(t => {
+                    const isAct = t.id === curId;
+                    return `
+                    <button type="button" onclick="applySpjUiTheme('${esc(t.id)}')" class="w-full px-2.5 py-2 rounded-xl text-left flex items-center gap-2.5 cursor-pointer transition border ${isAct ? 'bg-slate-50 border-slate-300 shadow-2xs' : 'bg-white hover:bg-slate-50 border-transparent hover:border-slate-200'}">
+                        <span class="inline-flex items-center shrink-0 rounded-lg overflow-hidden border border-black/10 shadow-2xs" aria-hidden="true">
+                            <span class="w-3.5 h-7" style="background:${t.swatches[0]}"></span>
+                            <span class="w-3.5 h-7" style="background:${t.swatches[1]}"></span>
+                            <span class="w-2.5 h-7" style="background:${t.swatches[2]}"></span>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-[12px] font-bold text-slate-800 leading-tight">${esc(t.name)}</span>
+                            <span class="block text-[10.5px] text-slate-500 truncate mt-0.5">${esc(t.desc)}</span>
+                        </span>
+                        ${isAct ? '<i class="fa-solid fa-circle-check text-[#107c41] text-sm shrink-0"></i>' : '<span class="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0"></span>'}
+                    </button>`;
+                }).join('')}
+            </div>
+        </div>`;
+
+    const figmaThemes = SPJ_UI_THEMES.filter(t => t.group === 'figma');
+    const agyThemes = SPJ_UI_THEMES.filter(t => t.group === 'antigravity');
+    listEl.innerHTML = renderGroup('Referensi Figma (3 Tema)', figmaThemes)
+        + renderGroup('Rekomendasi Antigravity (3 Tema)', agyThemes);
+}
+
+function applySpjUiTheme(themeId, silent = false) {
+    const valid = SPJ_UI_THEMES.find(t => t.id === themeId) || SPJ_UI_THEMES[0];
+    document.documentElement.setAttribute('data-spj-theme', valid.id);
+    try { localStorage.setItem(SPJ_UI_THEME_KEY, valid.id); } catch (_) {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', valid.metaColor);
+    renderHeaderThemeMenu();
+    document.getElementById('header-theme-dropdown')?.classList.add('hidden');
+    document.getElementById('btn-header-theme')?.setAttribute('aria-expanded', 'false');
+    if (!silent && typeof toast === 'function') {
+        toast(`Tema aktif: ${valid.name}.`, 'info');
+    }
+}
+
+function toggleHeaderThemeDropdown(ev = null) {
+    if (ev) ev.stopPropagation();
+    document.getElementById('header-fy-dropdown')?.classList.add('hidden');
+    const dd = document.getElementById('header-theme-dropdown');
+    if (!dd) return;
+    const willOpen = dd.classList.contains('hidden');
+    if (willOpen) renderHeaderThemeMenu();
+    dd.classList.toggle('hidden', !willOpen);
+    document.getElementById('btn-header-theme')?.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+
+function initSpjUiTheme() {
+    applySpjUiTheme(getActiveSpjUiThemeId(), true);
+}
+
 const SPJ_SUBMENU_META = {
-    import: { title: 'Smart Import BKU ARKAS', icon: 'fa-cloud-arrow-up', sub: 'Unggah BKU & RKAS tahunan, distribusi otomatis 1-klik & ringkasan kas per bulan' },
-    referensi: { title: 'Referensi BKU', icon: 'fa-table-list', sub: 'Pencarian transaksi, filter Belanja/Pajak, kategori modul & Smart BNU' },
-    transaksi: { title: 'Data Pendukung SIPLah', icon: 'fa-file-shield', sub: 'Workplan, Pembandingan, Negosiasi, Surat Pesanan, Pemeriksaan & BAST (7 Sheet)' },
-    penyedia: { title: 'Data Penyedia / Toko', icon: 'fa-store', sub: 'Kelola daftar penyedia SIPLah (Badan Usaha & Perorangan) untuk transaksi SPJ' },
-    rekonsiliasi: { title: 'Cek Sisa RKAS & Dana Mengendap', icon: 'fa-magnifying-glass-dollar', sub: 'Deteksi kegiatan terlewat (0%) & sisa anggaran RKAS yang belum naik ke BKU' }
+    import: { title: 'Smart Import BKU', icon: 'fa-cloud-arrow-up', sub: 'Unggah BKU & RKAS tahunan, distribusi 1-klik' },
+    referensi: { title: 'Referensi BKU', icon: 'fa-table-list', sub: 'Filter Belanja/Pajak, kategori & Smart BNU' },
+    transaksi: { title: 'Data Pendukung SIPLah', icon: 'fa-file-shield', sub: 'Workplan & paket pengadaan (7 sheet)' },
+    penyedia: { title: 'Data Penyedia / Toko', icon: 'fa-store', sub: 'Daftar rekanan toko & CV penyedia SPJ' },
+    rekonsiliasi: { title: 'Cek Sisa RKAS', icon: 'fa-magnifying-glass-dollar', sub: 'Deteksi kegiatan terlewat & sisa anggaran' }
 };
 
 let _activeSpjSubTab = 'import';
@@ -293,7 +415,7 @@ function syncHonorSidebarSubmenuUI(modeOverride = null) {
         const curIcon = document.getElementById('nav-cur-mod-icon');
         if (curLbl) curLbl.textContent = meta.title;
         if (curSub) curSub.textContent = meta.sub;
-        if (curIcon) curIcon.className = `fa-solid ${meta.icon} text-sm`;
+        if (curIcon) curIcon.className = 'hidden';
     }
 }
 
@@ -348,6 +470,7 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
             }
         }
     });
+    if (document.body) document.body.classList.toggle('mod-dashboard-active', mod === 'dashboard');
     setSpjSidebarSubmenuOpen(mod === 'spj');
     setHonorSidebarSubmenuOpen(mod === 'honor');
     const meta = MAIN_NAV_META[mod] || MAIN_NAV_META.dashboard;
@@ -355,14 +478,28 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
     const curSub = document.getElementById('nav-cur-mod-subtitle');
     const curIcon = document.getElementById('nav-cur-mod-icon');
     if (curLbl) curLbl.textContent = meta.label;
-    if (curSub) curSub.textContent = meta.subtitle || '';
-    if (curIcon) curIcon.className = `fa-solid ${meta.icon} text-sm`;
+    if (curSub) {
+        if (mod === 'dashboard') {
+            try {
+                const todayId = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                curSub.textContent = `${todayId} · RKAS BOSP Reguler`;
+            } catch (_) {
+                curSub.textContent = meta.subtitle || '';
+            }
+        } else {
+            curSub.textContent = meta.subtitle || '';
+        }
+    }
+    if (curIcon) curIcon.className = 'hidden';
     if (window.innerWidth < 1024 && mod !== 'spj' && mod !== 'honor') toggleMainNavMenu(null, false);
     renderAllMonthBars();
     syncHeaderMonthPillUI();
 
     if (mod === 'dashboard') refreshDashboardStats();
     else if (mod === 'spj') {
+        const sMeta = SPJ_SUBMENU_META[_activeSpjSubTab || 'import'] || SPJ_SUBMENU_META.import;
+        if (curLbl) curLbl.textContent = sMeta.title;
+        if (curSub) curSub.textContent = sMeta.sub;
         populateArkasRekeningDatalist();
         renderDraftsTable();
         renderTransactionsTable();
@@ -415,6 +552,8 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
     } else if (mod === 'profil') {
         renderSchoolProfileFields();
         renderEmployeesTable();
+        if (typeof renderEkskulTrainersTable === 'function') renderEkskulTrainersTable();
+        if (typeof switchProfilTab === 'function') switchProfilTab(typeof _activeProfilTab === 'string' ? _activeProfilTab : 'sekolah');
     }
     if (typeof syncSpjReturnBannerVisibility === 'function') {
         const sub = mod === 'spj' ? (_activeSpjSubTab || 'import') : (mod === 'pendukung' ? (appState.pajakConfig?.activeSheet || 'pajak') : '');
@@ -455,6 +594,14 @@ function switchSpjTab(tab) {
         if (paneTitle) paneTitle.textContent = sMeta.title;
         if (paneSub) paneSub.textContent = sMeta.sub;
         if (paneIcon) paneIcon.className = `fa-solid ${sMeta.icon}`;
+        const curLbl = document.getElementById('nav-cur-mod-label');
+        const curSub = document.getElementById('nav-cur-mod-subtitle');
+        if (curLbl && !document.getElementById('mod-spj')?.classList.contains('hidden')) {
+            curLbl.textContent = sMeta.title;
+        }
+        if (curSub && !document.getElementById('mod-spj')?.classList.contains('hidden')) {
+            curSub.textContent = sMeta.sub;
+        }
 
         if (tab === 'import' || tab === 'referensi') {
             if (typeof renderDraftsTable === 'function') renderDraftsTable();

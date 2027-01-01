@@ -4,6 +4,7 @@ function initAllViews() {
     if (typeof window !== 'undefined') window._isBootInitializing = true;
     try {
     ensureScreenDocCss();
+    if (typeof initSpjUiTheme === 'function') initSpjUiTheme();
     populateArkasRekeningDatalist();
     updatePaperSelectControls();
     syncLogoOffsetControls();
@@ -18,6 +19,7 @@ function initAllViews() {
     renderAllMonthBars();
     renderSchoolProfileFields();
     renderEmployeesTable();
+    if (typeof renderEkskulTrainersTable === 'function') renderEkskulTrainersTable();
     renderVendorsTable();
     syncDraftFilterCatOptions();
     renderBkuSingleDistributorButtons();
@@ -204,10 +206,43 @@ document.addEventListener('DOMContentLoaded', async () => {
                 saveState({ forceDuringBoot: true });
             }
         }
+        if (!document.body.classList.contains('vault-locked') && typeof autoAssignSmartKonsumsiDates === 'function' && Array.isArray(appState?.meetings) && appState.meetings.length > 0) {
+            const needSpmbJulyHealMonths = new Set();
+            appState.meetings.forEach(m => {
+                if (!m || m.tanggalManual === true) return;
+                const payMk = m.bulanKey || (typeof getMonthKeyFromIso === 'function' ? getMonthKeyFromIso(m.tanggalLunas || m.tanggal) : '');
+                if (!/^\d{4}-08$/.test(payMk)) return;
+                const yr = payMk.slice(0, 4);
+                const ag = String(m.agenda || '');
+                const pr = String(m.program || '').trim();
+                const isJulySchoolEvent = /\b(spmb|ppdb|pmb|mpls|masa\s+pengenalan\s+lingkungan)\b/i.test(ag) || pr.startsWith('03.01.01') || pr.startsWith('03.01.03');
+                if (isJulySchoolEvent && String(m.tanggal || '').startsWith(`${yr}-08-`)) {
+                    const hasJulyDraft = (appState.drafts || []).some(d => (typeof getDraftMonthKey === 'function' ? getDraftMonthKey(d) : d?.bulanKey) === `${yr}-07`);
+                    if (!hasJulyDraft) needSpmbJulyHealMonths.add(payMk);
+                }
+            });
+            if (needSpmbJulyHealMonths.size > 0) {
+                let healed = 0;
+                needSpmbJulyHealMonths.forEach(mk => {
+                    const res = autoAssignSmartKonsumsiDates(appState.meetings, { respectManual: true, monthKey: mk, drafts: appState.drafts });
+                    healed += (res?.updatedUnits || 0);
+                });
+                if (healed > 0 && !appState._isDefaultSeed) {
+                    saveState({ forceDuringBoot: true, immediate: true });
+                }
+            }
+        }
         if (!document.body.classList.contains('vault-locked') && typeof syncPajakRekapToTransactions === 'function') {
             syncPajakRekapToTransactions();
         }
         initAllViews();
+        if (typeof renderCalendarApiStatusBadge === 'function') renderCalendarApiStatusBadge();
+        if (typeof ensureCalendarYearsSynced === 'function') {
+            const relYears = typeof collectRelevantCalendarYears === 'function'
+                ? collectRelevantCalendarYears()
+                : [parseInt(String(appState?.school?.tahun || new Date().getFullYear()), 10) || 2026];
+            ensureCalendarYearsSynced(relYears, { background: true }).catch(() => {});
+        }
         if (typeof syncAriaTabsState === 'function') syncAriaTabsState();
         if (typeof refreshSpjDocFitZoom === 'function') refreshSpjDocFitZoom();
         initSecurityVaultOnBoot();

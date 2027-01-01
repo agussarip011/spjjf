@@ -91,14 +91,17 @@ function _buildEkskulSkAssignees(per) {
     if (!src.length) {
         return [{ nama: 'PEMBINA EKSTRAKURIKULER', nip: '-', bidang: 'Ekstrakurikuler Sekolah', jadwal: 'Sesuai Jadwal Sekolah' }];
     }
+    const trainers = Array.isArray(appState.ekskulTrainers) ? appState.ekskulTrainers : [];
     return src.map(r => {
         const nama = String(r.nama || 'PEMBINA EKSTRAKURIKULER').trim();
         const nip = String(r.nuptk || '-').trim() || '-';
         const rawJab = String(r.jabatan || 'Pembina Ekstrakurikuler').trim();
         const bidang = rawJab.replace(/^PEMBINA\s+/i, '').trim() || rawJab;
+        const matchedTrainer = trainers.find(t => t && ((r.trainerId && t.id === r.trainerId) || String(t.nama || '').trim().toUpperCase() === nama.toUpperCase()));
 
         const isPramuka = /pramuka|ekstra|ekskul/i.test(bidang);
         const jadwal = _composeEkskulJadwalFromSchedules(schedules, nama, bidang)
+            || String(matchedTrainer?.jadwal || '').trim()
             || (isPramuka ? 'Kamis, 12.30 - 13.30' : '1x / Minggu (Sesuai Jadwal)');
 
         return { nama, nip, bidang, jadwal };

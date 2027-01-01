@@ -2,17 +2,61 @@
 function renderEkskulEmpPickDropdown() {
     const sel = document.getElementById('ekskul-pick-emp-select');
     if (!sel) return;
-    sel.innerHTML = (appState.employees || []).map(e =>
-        `<option value="${esc(e.id)}">${esc(e.nama)} (${esc(e.jabatan || 'GURU')})</option>`
-    ).join('');
+    const trainers = (Array.isArray(appState.ekskulTrainers) ? appState.ekskulTrainers : [])
+        .filter(t => t && t.aktif !== false && String(t.nama || '').trim());
+    const emps = (Array.isArray(appState.employees) ? appState.employees : [])
+        .filter(e => e && String(e.nama || '').trim());
+    const groups = [];
+    if (trainers.length > 0) {
+        groups.push(`<optgroup label="Pembina Ekskul Luar Sekolah (Profil)">${
+            trainers.map(t => `<option value="trainer:${esc(t.id)}">${esc(t.nama)} — ${esc(t.bidang || 'Ekskul')} (Luar Sekolah)</option>`).join('')
+        }</optgroup>`);
+    }
+    if (emps.length > 0) {
+        groups.push(`<optgroup label="Guru / Pegawai Internal Sekolah">${
+            emps.map(e => `<option value="emp:${esc(e.id)}">${esc(e.nama)} (${esc(e.jabatan || 'GURU')})</option>`).join('')
+        }</optgroup>`);
+    }
+    sel.innerHTML = groups.length > 0 ? groups.join('') : '<option value="">(Belum ada pembina / pegawai)</option>';
 }
 
 function addEkskulRecFromEmployee() {
     const sel = document.getElementById('ekskul-pick-emp-select');
-    if (!sel) return;
-    const emp = (appState.employees || []).find(e => e.id === sel.value);
-    if (!emp) return;
+    if (!sel || !sel.value) return;
+    const rawVal = String(sel.value);
     if (!Array.isArray(appState.ekskulRecipients)) appState.ekskulRecipients = [];
+
+    if (rawVal.startsWith('trainer:')) {
+        const tid = rawVal.slice(8);
+        const tr = (appState.ekskulTrainers || []).find(t => t.id === tid);
+        if (!tr) return;
+        const bid = String(tr.bidang || 'EKSTRAKURIKULER').trim().toUpperCase();
+        const jab = /^PEMBINA\b/i.test(bid) ? bid : `PEMBINA ${bid}`;
+        appState.ekskulRecipients.push({
+            id: `eks-${Date.now()}`,
+            trainerId: tr.id,
+            aktif: true,
+            nama: String(tr.nama || '-').trim().toUpperCase(),
+            nuptk: String(tr.nik || '-').trim() || '-',
+            jabatan: jab,
+            volume: 4,
+            satuan: 'Pertemuan',
+            tarif: 75000,
+            pphPersen: 0
+        });
+        syncStateEkskulRecipientsToActivePeriod();
+        saveState();
+        renderEkskulPeriodsTable();
+        renderEkskulRecipientsTable();
+        updateHonorHeaderAndFormula();
+        renderHonorActivePrintSheets();
+        toast(`${tr.nama} (Pembina Luar Sekolah — ${tr.bidang || 'Ekskul'}) ditambahkan!`, 'success');
+        return;
+    }
+
+    const empId = rawVal.startsWith('emp:') ? rawVal.slice(4) : rawVal;
+    const emp = (appState.employees || []).find(e => e.id === empId);
+    if (!emp) return;
     appState.ekskulRecipients.push({
         id: `eks-${Date.now()}`,
         aktif: true,
@@ -50,9 +94,12 @@ function _isEkskulWorkingDay(iso) {
     if (typeof getNonWorkingDayReason === 'function') {
         if (getNonWorkingDayReason(iso)) return false;
     }
+    if (typeof getSchoolBreakReasonFromCalendar === 'function') {
+        if (getSchoolBreakReasonFromCalendar(iso)) return false;
+    }
     const [y, m, d] = iso.split('-').map(Number);
     const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
-    // Hari kerja sekolah (Senin–Jumat, bukan Minggu/Sabtu libur & bukan libur nasional)
+    // Hari kerja sekolah efektif (Senin–Jumat, bukan libur nasional/cuti bersama & bukan libur semester/Idulfitri Kaldik)
     return dow >= 1 && dow <= 5;
 }
 

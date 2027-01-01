@@ -229,13 +229,15 @@ function collectHonorRecipientsForSk() {
         if (k) empByKey.set(k, normEmp);
     });
 
-    // 1. Sumber utama: Master Daftar Guru & Pegawai (khusus Status = Honorer & 4 peran yang diizinkan)
+    // Sumber tunggal kebenaran (Single Source of Truth):
+    // 100% dari Master Daftar Guru & Pegawai di Profil (khusus Status = Honorer & 4 peran yang diizinkan).
     empByKey.forEach((emp, key) => {
         if (!key || key === 'NAMA PEGAWAI BARU' || key === 'NAMA GURU BARU') return;
         const roleKey = classifyEligibleHonorerRole(emp.jabatan, emp.statusKepegawaian, emp.tugasMengajar);
         if (!roleKey) return;
         map.set(key, {
             key,
+            employeeId: String(emp.id || '').trim(),
             nama: emp.nama,
             jabatan: emp.jabatan,
             statusKepegawaian: 'Honorer',
@@ -253,77 +255,45 @@ function collectHonorRecipientsForSk() {
         });
     });
 
-    // 2. Cocokkan & perkaya dari Daftar Penerima Honor (tapi TETAP tolak PNS/PPPK/PPPK PW!)
-    const mergeFromDaftarHonor = (r, sourcePer = null) => {
+    // Perkaya tarif & daftar bulan dari Daftar Honor BKU HANYA untuk pegawai yang memang ada di Master Pegawai Profil.
+    // Nama dari BKU lama/sekolah lain yang tidak ada di Profil TIDAK PERNAH disisipkan ke SK Honor.
+    const enrichFromDaftarHonor = (r, sourcePer = null) => {
         if (!r || !String(r.nama || '').trim()) return;
-        const nama = String(r.nama).replace(/\s+/g, ' ').trim();
-        const key = _normalizeHonorSkNameKey(nama);
-        if (!key || key === 'NAMA PENERIMA BARU') return;
-
-        const masterEmp = empByKey.get(key);
-        if (masterEmp) {
-            // Jika sudah ada di Master Pegawai, statusKepegawaian di Master Pegawai bersifat mutlak!
-            if (masterEmp.statusKepegawaian !== 'Honorer') return;
-            const roleKey = classifyEligibleHonorerRole(masterEmp.jabatan, 'Honorer', masterEmp.tugasMengajar);
-            if (!roleKey) return;
-            const cur = map.get(key);
-            if (cur) {
-                cur.fromDaftarHonor = true;
-                if (Number(r.tarif) > 0) cur.tarif = Number(r.tarif);
-                if (sourcePer?.bulanTahun && !cur.bulanList.includes(sourcePer.bulanTahun)) {
-                    cur.bulanList.push(sourcePer.bulanTahun);
-                }
-            }
-            return;
-        }
-
-        // Belum ada di Master Pegawai -> cek apakah memenuhi syarat Honorer & 4 peran
-        const nuptk = String(r.nuptk || '-').trim() || '-';
-        const inferredStatus = typeof inferEmployeeStatusKepegawaian === 'function'
-            ? inferEmployeeStatusKepegawaian({ nip: nuptk, golongan: '-', jabatan: r.jabatan || '' })
-            : 'Honorer';
-        if (inferredStatus !== 'Honorer') return;
-        const jab = String(r.jabatan || 'GURU HONORER').trim();
-        const roleKey = classifyEligibleHonorerRole(jab, 'Honorer', '');
-        if (!roleKey) return;
-
+        const key = _normalizeHonorSkNameKey(r.nama);
+        if (!key) return;
         const cur = map.get(key);
-        if (!cur) {
-            map.set(key, {
-                key,
-                nama,
-                jabatan: jab,
-                statusKepegawaian: 'Honorer',
-                roleKey,
-                roleLabel: HONOR_SK_ROLE_PRESETS[roleKey].shortBadge,
-                nuptk,
-                tugasMengajar: '',
-                ttl: '',
-                pendidikan: '',
-                alamat: '',
-                inMasterEmployees: false,
-                fromDaftarHonor: true,
-                tarif: Number(r.tarif) || 0,
-                bulanList: sourcePer?.bulanTahun ? [sourcePer.bulanTahun] : []
-            });
-        } else {
-            cur.fromDaftarHonor = true;
-            if (Number(r.tarif) > 0) cur.tarif = Number(r.tarif);
-            if (sourcePer?.bulanTahun && !cur.bulanList.includes(sourcePer.bulanTahun)) {
-                cur.bulanList.push(sourcePer.bulanTahun);
-            }
+        if (!cur) return;
+        cur.fromDaftarHonor = true;
+        if (Number(r.tarif) > 0) cur.tarif = Number(r.tarif);
+        if (sourcePer?.bulanTahun && !cur.bulanList.includes(sourcePer.bulanTahun)) {
+            cur.bulanList.push(sourcePer.bulanTahun);
         }
     };
 
     (Array.isArray(appState.honorPeriods) ? appState.honorPeriods : []).forEach(p => {
-        (Array.isArray(p?.recipients) ? p.recipients : []).forEach(r => mergeFromDaftarHonor(r, p));
+        (Array.isArray(p?.recipients) ? p.recipients : []).forEach(r => enrichFromDaftarHonor(r, p));
     });
-    (Array.isArray(appState.honorRecipients) ? appState.honorRecipients : []).forEach(r => mergeFromDaftarHonor(r, null));
+    (Array.isArray(appState.honorRecipients) ? appState.honorRecipients : []).forEach(r => enrichFromDaftarHonor(r, null));
 
     return Array.from(map.values());
 }
 
-function buildDefaultHonorSkProfile(rec, seqIndex = 0, cfgRef = null) {
+function countUnmatchedHonorNamesInBku() {
+    const empKeys = new Set((Array.isArray(appState.employees) ? appState.employees : [])
+        .map(e => _normalizeHonorSkNameKey(e?.nama)).filter(Boolean));
+    const unmatched = new Set();
+    const scan = (r) => {
+        const k = _normalizeHonorSkNameKey(r?.nama);
+        if (!k || k === 'NAMA PENERIMA BARU' || empKeys.has(k)) return;
+        unmatched.add(k);
+    };
+    (Array.isArray(appState.honorPeriods) ? appState.honorPeriods : []).forEach(p => {
+        (Array.isArray(p?.recipients) ? p.recipients : []).forEach(scan);
+    });
+    return unmatched.size;
+}
+
+function _buildAutoHonorSkNomorSurat(seqIndex = 0, cfgRef = null) {
     const sc = appState.school || {};
     const cfg = cfgRef || appState.honorSkConfig || _getDefaultHonorSkConfigObj(sc.tahun);
     const tglIso = cfg.tanggalIso || _pickFirstWorkingDayOfYear(sc.tahun || '2026');
@@ -331,14 +301,20 @@ function buildDefaultHonorSkProfile(rec, seqIndex = 0, cfgRef = null) {
     const rom = typeof toRomanMonth === 'function' ? toRomanMonth(tglIso) : 'I';
     const seqStr = String(seqIndex + 1).padStart(3, '0');
     const prefix = (cfg.nomorPrefix || '814.1').trim() || '814.1';
+    return `${prefix}/${seqStr}/${_buildSpkSchoolShortCode()} - ${rom}/${yr}`;
+}
+
+function buildDefaultHonorSkProfile(rec, seqIndex = 0, cfgRef = null) {
     const roleKey = rec?.roleKey || 'guru';
     const preset = HONOR_SK_ROLE_PRESETS[roleKey] || HONOR_SK_ROLE_PRESETS.guru;
 
     return {
         key: rec?.key || _normalizeHonorSkNameKey(rec?.nama || 'GURU HONORER'),
+        employeeId: String(rec?.employeeId || '').trim(),
         nama: rec?.nama || 'NAMA GURU HONORER',
         roleKey,
-        nomorSurat: `${prefix}/${seqStr}/${_buildSpkSchoolShortCode()} - ${rom}/${yr}`,
+        nomorSurat: _buildAutoHonorSkNomorSurat(seqIndex, cfgRef),
+        nomorManual: false,
         tupoksiJudul: preset.tupoksiJudul,
         bebanJudul: preset.bebanJudul,
         bebanKerja: preset.bebanKerja,
@@ -366,12 +342,45 @@ function ensureHonorSkConfig() {
     if (!cfg.profiles || typeof cfg.profiles !== 'object') cfg.profiles = {};
 
     const recs = collectHonorRecipientsForSk();
+    const prevProfiles = cfg.profiles;
+    const nextProfiles = {};
+    const usedOldKeys = new Set();
+
+    // Pertahankan profil honorer yang namanya sedang dikosongkan sementara saat mengetik di Profil (diikat lewat employeeId)
+    const activeHonorerEmpIds = new Set(
+        (Array.isArray(appState.employees) ? appState.employees : [])
+            .filter(e => e && String(e.id || '').trim() && String(e.statusKepegawaian || '').trim() === 'Honorer')
+            .map(e => String(e.id).trim())
+    );
+
     recs.forEach((rec, idx) => {
         const preset = HONOR_SK_ROLE_PRESETS[rec.roleKey] || HONOR_SK_ROLE_PRESETS.guru;
-        if (!cfg.profiles[rec.key]) {
-            cfg.profiles[rec.key] = buildDefaultHonorSkProfile(rec, idx, cfg);
+        let existing = null;
+        let matchedOldKey = '';
+
+        if (prevProfiles[rec.key]) {
+            existing = prevProfiles[rec.key];
+            matchedOldKey = rec.key;
+        } else if (rec.employeeId) {
+            const foundEntry = Object.entries(prevProfiles).find(([k, p]) =>
+                !usedOldKeys.has(k) && p && String(p.employeeId || '').trim() === rec.employeeId
+            );
+            if (foundEntry) {
+                matchedOldKey = foundEntry[0];
+                existing = foundEntry[1];
+                if (cfg.activeRecipientKey === matchedOldKey) {
+                    cfg.activeRecipientKey = rec.key;
+                }
+            }
+        }
+
+        if (!existing) {
+            nextProfiles[rec.key] = buildDefaultHonorSkProfile(rec, idx, cfg);
         } else {
-            const p = cfg.profiles[rec.key];
+            usedOldKeys.add(matchedOldKey);
+            const p = existing;
+            p.key = rec.key;
+            p.employeeId = rec.employeeId || String(p.employeeId || '').trim();
             p.nama = rec.nama;
             if (p.roleKey !== rec.roleKey) {
                 p.roleKey = rec.roleKey;
@@ -384,8 +393,27 @@ function ensureHonorSkConfig() {
                 p.tupoksiList = preset.tupoksiList.slice();
             }
             if (!p.customOverrides || typeof p.customOverrides !== 'object') p.customOverrides = {};
+            // Rapikan otomatis nomor urut surat bila belum dikunci manual oleh bendahara
+            if (p.nomorManual !== true) {
+                p.nomorSurat = _buildAutoHonorSkNomorSurat(idx, cfg);
+            }
+            nextProfiles[rec.key] = p;
         }
     });
+
+    // Jaga profil sementara milik pegawai Honorer yang namanya sedang dihapus untuk diketik ulang
+    Object.entries(prevProfiles).forEach(([k, p]) => {
+        if (usedOldKeys.has(k) || nextProfiles[k]) return;
+        const empId = String(p?.employeeId || '').trim();
+        if (empId && activeHonorerEmpIds.has(empId)) {
+            const empObj = (appState.employees || []).find(e => String(e?.id || '').trim() === empId);
+            if (empObj && !String(empObj.nama || '').trim()) {
+                nextProfiles[k] = p;
+            }
+        }
+    });
+
+    cfg.profiles = nextProfiles;
 
     const validKeys = recs.map(r => r.key);
     if (!validKeys.includes(cfg.activeRecipientKey)) {
@@ -801,7 +829,11 @@ function renderHonorSkSheet() {
     const summaryEl = document.getElementById('honor-sk-profil-summary');
     if (summaryEl) {
         if (!rec || !profile) {
-            summaryEl.innerHTML = '<span class="text-slate-500">Tambahkan pegawai berstatus <strong>Honorer</strong> di <strong>Profil &amp; Pegawai</strong>.</span>';
+            const unmatchedCnt = countUnmatchedHonorNamesInBku();
+            const bkuNote = unmatchedCnt > 0
+                ? ` <span class="text-slate-400">(Terdapat ${unmatchedCnt} nama di BKU yang tidak ada di Master Pegawai Profil — sengaja tidak dimasukkan agar bersih sesuai Profil)</span>`
+                : '';
+            summaryEl.innerHTML = `<span class="text-slate-500">Tambahkan pegawai berstatus <strong>Honorer</strong> di <strong>Profil &amp; Pegawai</strong>.</span>${bkuNote}`;
         } else {
             const live = resolveHonorSkLiveIdentity(rec, profile, cfg);
             const warnHtml = live.missingFields.length > 0
@@ -859,6 +891,7 @@ function openProfilForHonorSkEmployee() {
     window._isJumpingToBnu = true;
     try {
         if (typeof switchMainModule === 'function') switchMainModule('profil', { preserveFocus: true });
+        if (typeof switchProfilTab === 'function') switchProfilTab('pegawai');
         if (typeof renderEmployeesTable === 'function') renderEmployeesTable();
     } finally {
         window._isJumpingToBnu = false;
@@ -921,6 +954,7 @@ function updateHonorSkProfileQuickField(field, val) {
     const { profile } = getActiveHonorSkProfile();
     if (!profile) return;
     profile[field] = String(val || '');
+    if (field === 'nomorSurat') profile.nomorManual = Boolean(String(val || '').trim());
     saveState();
     renderHonorSkSheet();
 }
@@ -931,6 +965,7 @@ function saveHonorSkProfileDirect(field, val) {
     const txt = String(val || '').replace(/\r/g, '').trim();
     if (profile[field] === txt) return;
     profile[field] = txt;
+    if (field === 'nomorSurat') profile.nomorManual = Boolean(txt);
     saveState();
     if (field === 'nomorSurat') {
         const inp = document.getElementById('honor-sk-nomor');
@@ -1014,16 +1049,20 @@ function syncHonorSkFromDaftarHonor(forceResetActive = false) {
         } else {
             const preset = HONOR_SK_ROLE_PRESETS[rec.roleKey] || HONOR_SK_ROLE_PRESETS.guru;
             cfg.profiles[rec.key].nama = rec.nama;
+            cfg.profiles[rec.key].employeeId = rec.employeeId || cfg.profiles[rec.key].employeeId || '';
             cfg.profiles[rec.key].roleKey = rec.roleKey;
             cfg.profiles[rec.key].tupoksiJudul = preset.tupoksiJudul;
             cfg.profiles[rec.key].bebanJudul = preset.bebanJudul;
             cfg.profiles[rec.key].bebanKerja = preset.bebanKerja;
             cfg.profiles[rec.key].tupoksiList = preset.tupoksiList.slice();
+            if (cfg.profiles[rec.key].nomorManual !== true) {
+                cfg.profiles[rec.key].nomorSurat = _buildAutoHonorSkNomorSurat(idx, cfg);
+            }
         }
     });
-    saveState();
+    saveState({ immediate: true });
     renderHonorSkSheet();
-    toast(`SK Honor disinkronkan dengan Profil Pegawai & Daftar Honor (${recs.length} Honorer aktif)!`, 'success');
+    toast(`SK Honor disinkronkan 100% dari Master Pegawai Profil (${recs.length} Honorer aktif)!`, 'success');
 }
 
 function printActiveHonorSk() {

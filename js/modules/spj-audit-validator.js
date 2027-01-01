@@ -75,6 +75,14 @@ function getNonWorkingDayReason(isoDate) {
     const dt = _parseIsoLocalNoon(isoDate);
     if (!dt) return null;
     const iso = _formatDateToIsoLocal(dt);
+    if (typeof getHolidayEntryFromCalendar === 'function') {
+        const calEntry = getHolidayEntryFromCalendar(iso);
+        if (calEntry) {
+            return calEntry.isCutiBersama
+                ? `Cuti Bersama (${calEntry.name})`
+                : `Libur Nasional (${calEntry.name})`;
+        }
+    }
     if (INDONESIA_NATIONAL_HOLIDAYS[iso]) {
         return `Libur Nasional (${INDONESIA_NATIONAL_HOLIDAYS[iso]})`;
     }

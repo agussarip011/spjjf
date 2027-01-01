@@ -1,9 +1,79 @@
 // ==================== MODUL KONSUMSI & RAPAT (INTEGRASI LENGKAP) ====================
-function getConsumptionType(agenda) {
+function getConsumptionType(agenda, mtgRef = null) {
+    if (mtgRef && (mtgRef.konsumsiSubtype === 'snack' || mtgRef.konsumsiSubtype === 'makan')) {
+        const txtT = typeof detectKonsumsiSubtypeFromText === 'function' ? detectKonsumsiSubtypeFromText(agenda) : 'other';
+        if (txtT === 'snack' || txtT === 'makan') return txtT;
+        return mtgRef.konsumsiSubtype;
+    }
+    if (typeof detectKonsumsiSubtypeFromText === 'function') {
+        return detectKonsumsiSubtypeFromText(agenda);
+    }
     const s = String(agenda || '').toLowerCase();
-    if (/\b(snack|kudapan|kue|ringan)\b/.test(s)) return 'snack';
+    if (/\b(snack|snak|snek|kudapan|kudap|kue|jajanan|roti|cemilan|ringan)\b|snack\s*box|snackbox/.test(s)) return 'snack';
     if (/\b(makan|makanan|nasi|prasmanan|jamuan)\b/.test(s)) return 'makan';
     return 'other';
+}
+
+function buildUnifiedKonsumsiGroups(meetingList = null) {
+    const list = Array.isArray(meetingList) ? meetingList : (typeof getFilteredMeetings === 'function' ? getFilteredMeetings() : (appState.meetings || []));
+    const idSet = new Set(list.map(m => m.id));
+    const usedIds = new Set();
+    const groups = [];
+
+    list.forEach(m => {
+        if (!m || usedIds.has(m.id)) return;
+        const partners = findPairedConsumptionMeetings(m).filter(p => p && idSet.has(p.id) && !usedIds.has(p.id));
+        const members = [m, ...partners];
+        members.forEach(x => usedIds.add(x.id));
+
+        let makan = members.find(x => getConsumptionType(x.agenda, x) === 'makan') || null;
+        let snack = members.find(x => x !== makan && getConsumptionType(x.agenda, x) === 'snack') || null;
+        if (!makan && !snack) {
+            if (members.length >= 2) {
+                const sorted = [...members].sort((a, b) => (Number(b.nominal) || 0) - (Number(a.nominal) || 0));
+                makan = sorted[0];
+                snack = sorted[1];
+            } else {
+                makan = members[0];
+            }
+        } else if (!makan && members.length >= 2) {
+            makan = members.find(x => x !== snack) || null;
+        }
+        // Jamin aturan Resume hanya pada Konsumsi Makan
+        if (snack) {
+            snack.cetakResume = false;
+            snack.cetakDaftarHadir = false;
+        }
+        const primary = makan || snack || m;
+        groups.push({
+            id: primary.id,
+            primary,
+            makan,
+            snack,
+            members,
+            isPaired: Boolean(makan && snack)
+        });
+    });
+
+    return groups;
+}
+
+function getActiveMeetingGroup() {
+    const groups = buildUnifiedKonsumsiGroups();
+    if (!groups.length) return null;
+    const cur = appState.meetings[appState.activeMeetingIndex];
+    if (cur) {
+        const hit = groups.find(g => g.members.some(x => x.id === cur.id));
+        if (hit) {
+            // Arahkan activeMeetingIndex ke primary (Makan) agar tab Daftar Hadir/Notulen/Surat konsisten
+            const pIdx = appState.meetings.findIndex(m => m.id === hit.primary.id);
+            if (pIdx >= 0) appState.activeMeetingIndex = pIdx;
+            return hit;
+        }
+    }
+    const firstIdx = appState.meetings.findIndex(m => m.id === groups[0].primary.id);
+    appState.activeMeetingIndex = firstIdx >= 0 ? firstIdx : 0;
+    return groups[0];
 }
 
 function convertMakanAgendaToSnack(agendaText) {
@@ -49,39 +119,56 @@ function isAgendaSimilar(baseA, baseB) {
 }
 
 function findPairedConsumptionMeetings(sourceMtg) {
+    if (!sourceMtg) return [];
     if (sourceMtg.pairGroupId) {
         const byGroup = appState.meetings.filter(other => other.id !== sourceMtg.id && other.pairGroupId === sourceMtg.pairGroupId);
         if (byGroup.length > 0) return byGroup;
     }
-    const srcType = getConsumptionType(sourceMtg.agenda);
-    if (srcType !== 'makan' && srcType !== 'snack') return [];
-    const targetType = srcType === 'makan' ? 'snack' : 'makan';
+    const srcType = getConsumptionType(sourceMtg.agenda, sourceMtg);
+    const srcMk = typeof getMeetingMonthKey === 'function' ? getMeetingMonthKey(sourceMtg) : (sourceMtg.bulanKey || '');
     const srcBnu = String(sourceMtg.nomorBnu || '').replace(/\s+/g, '').toUpperCase();
     const srcProg = String(sourceMtg.program || '').trim();
     const srcBase = normalizeBaseAgenda(sourceMtg.agenda);
 
-    const candidates = appState.meetings.filter(other => other.id !== sourceMtg.id && getConsumptionType(other.agenda) === targetType);
-    const byBnu = candidates.filter(other => {
-        const othBnu = String(other.nomorBnu || '').replace(/\s+/g, '').toUpperCase();
-        return Boolean(srcBnu && othBnu && srcBnu === othBnu && isAgendaSimilar(srcBase, normalizeBaseAgenda(other.agenda)));
-    });
-    if (byBnu.length === 1) return byBnu;
-    const byDateAndAgenda = candidates.filter(other =>
-        Boolean(sourceMtg.tanggal && other.tanggal && sourceMtg.tanggal === other.tanggal) && isAgendaSimilar(srcBase, normalizeBaseAgenda(other.agenda))
-    );
-    if (byDateAndAgenda.length === 1) return byDateAndAgenda;
-    const byProg = candidates.filter(other => Boolean(srcProg && other.program && srcProg === other.program.trim()) && isAgendaSimilar(srcBase, normalizeBaseAgenda(other.agenda)));
-    return byProg.length === 1 ? byProg : [];
+    if (srcType === 'makan' || srcType === 'snack') {
+        const targetType = srcType === 'makan' ? 'snack' : 'makan';
+        const candidates = appState.meetings.filter(other => other.id !== sourceMtg.id && getConsumptionType(other.agenda, other) === targetType);
+        const byBnu = candidates.filter(other => {
+            const othBnu = String(other.nomorBnu || '').replace(/\s+/g, '').toUpperCase();
+            const othMk = typeof getMeetingMonthKey === 'function' ? getMeetingMonthKey(other) : (other.bulanKey || '');
+            return Boolean(srcBnu && othBnu && srcBnu === othBnu && (!srcMk || !othMk || srcMk === othMk) && (isAgendaSimilar(srcBase, normalizeBaseAgenda(other.agenda)) || srcBase === '' || normalizeBaseAgenda(other.agenda) === ''));
+        });
+        if (byBnu.length === 1) return byBnu;
+        const byBnuExact = candidates.filter(other => {
+            const othBnu = String(other.nomorBnu || '').replace(/\s+/g, '').toUpperCase();
+            const othMk = typeof getMeetingMonthKey === 'function' ? getMeetingMonthKey(other) : (other.bulanKey || '');
+            return Boolean(srcBnu && othBnu && srcBnu === othBnu && (!srcMk || !othMk || srcMk === othMk));
+        });
+        if (byBnuExact.length === 1) return byBnuExact;
+        const byDateAndAgenda = candidates.filter(other =>
+            Boolean(sourceMtg.tanggal && other.tanggal && sourceMtg.tanggal === other.tanggal) && isAgendaSimilar(srcBase, normalizeBaseAgenda(other.agenda))
+        );
+        if (byDateAndAgenda.length === 1) return byDateAndAgenda;
+        const byProg = candidates.filter(other => Boolean(srcProg && other.program && srcProg === other.program.trim()) && isAgendaSimilar(srcBase, normalizeBaseAgenda(other.agenda)));
+        return byProg.length === 1 ? byProg : [];
+    }
+
+    // Fallback untuk uraian generik sekolah lain (tanpa kata Makan/Snack): pasangkan 2 baris pada BNU & bulan yang sama
+    if (srcBnu && srcBnu !== '-') {
+        const sameBnu = appState.meetings.filter(other => {
+            if (other.id === sourceMtg.id) return false;
+            const othBnu = String(other.nomorBnu || '').replace(/\s+/g, '').toUpperCase();
+            const othMk = typeof getMeetingMonthKey === 'function' ? getMeetingMonthKey(other) : (other.bulanKey || '');
+            return othBnu === srcBnu && (!srcMk || !othMk || srcMk === othMk);
+        });
+        if (sameBnu.length === 1) return sameBnu;
+    }
+    return [];
 }
 
 function getActiveMeeting() {
-    const filtered = getFilteredMeetings();
-    if (!filtered || filtered.length === 0) return null;
-    const cur = appState.meetings[appState.activeMeetingIndex];
-    if (cur && filtered.some(m => m.id === cur.id)) return cur;
-    const firstIdx = appState.meetings.findIndex(m => m.id === filtered[0].id);
-    appState.activeMeetingIndex = firstIdx >= 0 ? firstIdx : 0;
-    return filtered[0];
+    const grp = getActiveMeetingGroup();
+    return grp ? grp.primary : null;
 }
 
 function getSmartMeetingMeta(mtg) {
@@ -89,20 +176,41 @@ function getSmartMeetingMeta(mtg) {
     const empCount = hadirList.length || 10;
     if (!mtg) {
         return {
-            isSnack: false, isKonsumsiTamu: false, jenisLabel: 'Makan', hargaSatuan: 30000, totalPorsi: empCount,
+            isSnack: false, isKonsumsiTamu: false, jenisLabel: 'Makan', hargaSatuan: 30000,
+            hargaSource: 'tarif_sekolah', sshCeiling: 30000, isOverSsh: false, isExactDiv: true,
+            isAmbiguousEstimate: false, hargaManual: false, totalPorsi: empCount,
             jumlahPeserta: empCount, volumePerOrang: 1, guruCount: empCount, tamuCount: 0, tukangCount: 0,
             participantMode: 'guru_plus_tamu', ketTamu: 'Narasumber / Pengawas Pembina', namaTamu: '',
             nominal: 0, isKlop: true
         };
     }
+    const paired = findPairedConsumptionMeetings(mtg)[0] || null;
+    const savedHarga = Math.max(0, Math.round(Number(mtg.hargaSatuan) || 0));
+    const isManualHarga = Boolean(mtg.hargaManual) && savedHarga > 0;
+    const forcedSub = getConsumptionType(mtg.agenda, mtg) === 'snack' ? 'snack' : 'makan';
     const smart = typeof inferSmartKonsumsiFromNominal === 'function'
-        ? inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program)
-        : { isSnack: getConsumptionType(mtg.agenda) === 'snack', isKonsumsiTamu: false, jenisLabel: 'Makan', hargaSatuan: 30000, totalPorsi: empCount, jumlahPeserta: empCount, volumePerOrang: 1, guruCount: empCount, tamuCount: 0, tukangCount: 0, participantMode: 'guru_plus_tamu', ketTamu: 'Narasumber / Pengawas Pembina' };
+        ? inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program, '', {
+            pairedNominal: Number(paired?.nominal) || 0,
+            manualHarga: isManualHarga ? savedHarga : 0,
+            forceSubtype: forcedSub
+        })
+        : { isSnack: getConsumptionType(mtg.agenda) === 'snack', isKonsumsiTamu: false, jenisLabel: 'Makan', hargaSatuan: 30000, hargaSource: 'estimasi', sshCeiling: 30000, isOverSsh: false, isAmbiguousEstimate: false, totalPorsi: empCount, jumlahPeserta: empCount, volumePerOrang: 1, guruCount: empCount, tamuCount: 0, tukangCount: 0, participantMode: 'guru_plus_tamu', ketTamu: 'Narasumber / Pengawas Pembina' };
 
     const nominal = Math.max(0, Math.round(Number(mtg.nominal) || 0));
-    const savedHarga = Number(mtg.hargaSatuan) || 0;
-    const isStaleTamuHarga = Boolean(smart.isKonsumsiTamu) && nominal > 0 && savedHarga > 0 && savedHarga !== smart.hargaSatuan && (nominal % smart.hargaSatuan === 0) && (!smart.isSnack ? savedHarga === 30000 : (nominal % savedHarga !== 0));
-    const hargaSatuan = (!isStaleTamuHarga && savedHarga > 0) ? savedHarga : smart.hargaSatuan;
+    // Hormati harga satuan yang dikunci manual atau sudah klop dengan nominal BKU (jangan pernah dipaksa ke pagu tertinggi SSH!)
+    const savedDividesClean = savedHarga > 0 && (nominal === 0 || nominal % savedHarga === 0);
+    const preferRkasOverride = !isManualHarga && smart.hargaSource === 'rkas' && savedHarga !== smart.hargaSatuan;
+    const hargaSatuan = isManualHarga
+        ? savedHarga
+        : (!preferRkasOverride && savedDividesClean ? savedHarga : smart.hargaSatuan);
+    const hargaSource = isManualHarga
+        ? 'manual'
+        : (!preferRkasOverride && savedDividesClean && savedHarga === Number(mtg.hargaSatuan) ? (mtg.hargaSource || smart.hargaSource || 'tarif_sekolah') : (smart.hargaSource || 'estimasi'));
+    const sshCeiling = Number(smart.sshCeiling) || (smart.isKonsumsiTamu ? (smart.isSnack ? 21000 : 50000) : (smart.isSnack ? 20000 : 30000));
+    const isOverSsh = hargaSatuan > sshCeiling;
+    const isExactDiv = nominal > 0 ? (nominal % hargaSatuan === 0) : true;
+    const isAmbiguousEstimate = Boolean(smart.isAmbiguousEstimate && !isManualHarga && hargaSource === 'estimasi');
+
     const rawQty = parseInt(mtg.jumlahPeserta, 10);
     const jumlahPeserta = (!isNaN(rawQty) && rawQty > 0) ? rawQty : smart.jumlahPeserta;
     const totalPorsi = nominal > 0 ? Math.max(1, Math.round(nominal / hargaSatuan)) : (jumlahPeserta * (Number(mtg.volumePerOrang) || 1));
@@ -131,6 +239,12 @@ function getSmartMeetingMeta(mtg) {
         isKonsumsiTamu: Boolean(smart.isKonsumsiTamu),
         jenisLabel: smart.jenisLabel,
         hargaSatuan,
+        hargaSource,
+        hargaManual: isManualHarga,
+        sshCeiling,
+        isOverSsh,
+        isExactDiv,
+        isAmbiguousEstimate,
         totalPorsi,
         jumlahPeserta,
         volumePerOrang,
@@ -289,17 +403,27 @@ function getKonsumsiMultiDayDates(m, explicitDays = null) {
     const startDt = parseIsoDateLocal(startIso);
     if (!startDt || totalDays <= 1) return [startIso || ''];
 
-    const isCamping = /\b(perkemahan|persami|kemah)\b/i.test(String(m?.agenda || ''));
+    const agendaStr = String(m?.agenda || '');
+    const progStr = String(m?.program || '').trim();
+    const isCamping = /\b(kemping|camping|perkemahan|persami|kemah|jambore)\b/i.test(agendaStr);
+    const isSpmb = /\b(spmb|ppdb|pmb|penerimaan\s+(murid|peserta\s+didik)\s+baru)\b/i.test(agendaStr) || progStr.startsWith('03.01.01');
+    const startInBreak = typeof getSchoolBreakReasonFromCalendar === 'function' ? Boolean(getSchoolBreakReasonFromCalendar(startIso)) : false;
+    const allowBreak = isSpmb || isCamping || startInBreak;
+
     const dates = [_formatIsoLocalDate(startDt)];
     const cur = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate(), 12, 0, 0);
     let safety = 0;
-    while (dates.length < totalDays && safety < 35) {
+    while (dates.length < totalDays && safety < 45) {
         safety++;
         cur.setDate(cur.getDate() + 1);
         const dow = cur.getDay();
         const iso = _formatIsoLocalDate(cur);
-        if (KONSUMSI_NATIONAL_HOLIDAYS.has(iso)) continue;
-        if (!isCamping && (dow === 0 || dow === 6)) continue;
+        if (typeof isCalendarSchoolWorkingDay === 'function') {
+            if (!isCalendarSchoolWorkingDay(iso, { allowWeekend: isCamping, allowSchoolBreak: allowBreak })) continue;
+        } else {
+            if (KONSUMSI_NATIONAL_HOLIDAYS.has(iso)) continue;
+            if (!isCamping && (dow === 0 || dow === 6)) continue;
+        }
         dates.push(iso);
     }
     return dates;
@@ -389,7 +513,10 @@ function formatKonsumsiDateRange(m, explicitDays = null) {
     };
 }
 
-function _getKonsumsiWorkingDays(year, month) {
+function _getKonsumsiWorkingDays(year, month, opts = {}) {
+    if (typeof getCalendarWorkingDaysInMonth === 'function') {
+        return getCalendarWorkingDaysInMonth(year, month, opts);
+    }
     const yr = parseInt(year, 10) || 2026;
     const mo = Math.max(1, Math.min(12, parseInt(month, 10) || 1));
     const daysInMonth = new Date(yr, mo, 0).getDate();
@@ -397,7 +524,7 @@ function _getKonsumsiWorkingDays(year, month) {
     for (let d = 1; d <= daysInMonth; d++) {
         const dt = new Date(yr, mo - 1, d, 12, 0, 0);
         const dow = dt.getDay();
-        if (dow === 0 || dow === 6) continue;
+        if (!opts.allowWeekend && (dow === 0 || dow === 6)) continue;
         const iso = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         if (KONSUMSI_NATIONAL_HOLIDAYS.has(iso)) continue;
         out.push({ iso, day: d, dow });
@@ -417,14 +544,32 @@ function _pickUnusedWorkingDay(workDays, usedDates, opts = {}) {
     const preferredDay = opts.preferredDay || 0;
     const preferDow = opts.preferDow || 0; // mis. 4 = Kamis untuk Kombel
     const minGapDays = opts.minGapDays || 0;
+    const spanDays = Math.max(1, Number(opts.spanDays) || 1);
     const usedNumsInMonth = Array.from(usedDates)
         .filter(iso => workDays[0] && iso.startsWith(workDays[0].iso.slice(0, 7)))
         .map(iso => parseInt(iso.slice(8, 10), 10))
         .filter(Number.isFinite);
 
+    const workDaySet = new Set(workDays.map(w => w.day));
+    const hasCleanSpan = (startDay) => {
+        if (spanDays <= 1) return true;
+        // Cek apakah minimal spanDays hari kerja tersedia berdekatan tanpa melompati libur panjang (>4 hari)
+        let found = 1;
+        let last = startDay;
+        for (let d = startDay + 1; d <= 31 && found < spanDays; d++) {
+            if (!workDaySet.has(d)) continue;
+            if (d - last > 4) return false;
+            found++;
+            last = d;
+        }
+        return found >= spanDays;
+    };
+
     const inWindow = workDays.filter(w => w.day >= minDay && w.day <= maxDay && !usedDates.has(w.iso));
     const fallbackUnused = workDays.filter(w => !usedDates.has(w.iso));
-    const pool = inWindow.length > 0 ? inWindow : (fallbackUnused.length > 0 ? fallbackUnused : workDays);
+    const basePool = inWindow.length > 0 ? inWindow : (fallbackUnused.length > 0 ? fallbackUnused : workDays);
+    const cleanSpanPool = spanDays > 1 ? basePool.filter(w => hasCleanSpan(w.day)) : basePool;
+    const pool = cleanSpanPool.length > 0 ? cleanSpanPool : basePool;
 
     if (preferredDay > 0) {
         const sorted = pool.slice().sort((a, b) => {
@@ -455,7 +600,7 @@ function _pickUnusedWorkingDay(workDays, usedDates, opts = {}) {
 
 function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = null) {
     const list = Array.isArray(meetingsList) ? meetingsList : [];
-    if (list.length === 0) return { updatedUnits: 0, movedToPrevMonth: 0 };
+    if (list.length === 0) return { updatedUnits: 0, movedToPrevMonth: 0, anchoredCount: 0 };
     const respectManual = opts?.respectManual !== false;
     const targetMonthFilter = (opts?.monthKey && opts.monthKey !== 'all') ? String(opts.monthKey) : '';
     const draftsSrc = Array.isArray(opts?.drafts) ? opts.drafts : (Array.isArray(appState?.drafts) ? appState.drafts : []);
@@ -515,6 +660,7 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
 
     let updatedUnits = 0;
     let movedToPrevMonth = 0;
+    let anchoredCount = 0;
 
     const sortedPayMonths = Array.from(unitsByPayMonth.keys()).sort();
     sortedPayMonths.forEach(payMk => {
@@ -539,31 +685,39 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
             const prog = String(u.rows[0]?.program || '').trim();
             u.agendaJoined = agAll;
             u.program = prog;
+            u.maxSpan = Math.min(6, Math.max(1, ...u.rows.map(r => Number(r.volumePerOrang) || 1)));
+            u.isSpmb = /\b(spmb|ppdb|pmb|penerimaan\s+(murid|peserta\s+didik)\s+baru)\b/i.test(agAll) || prog.startsWith('03.01.01');
             u.isMpls = /\b(mpls|masa\s+pengenalan\s+lingkungan)\b/i.test(agAll) || prog.startsWith('03.01.03');
-            u.isPramuka = /\b(pramuka|perkemahan)\b/i.test(agAll) || prog.startsWith('03.03.06');
-            u.isPhbn = /\b(phbn|hut\s*ri|kemerdekaan|17\s*agustus)\b/i.test(agAll) || prog.startsWith('03.03.21');
+            u.isPramuka = /\b(pramuka|perkemahan|kemping|camping|persami|kemah|jambore)\b/i.test(agAll) || prog.startsWith('03.03.06');
+            u.isPhbn = /\b(phbn|hari\s+besar\s+nasional|hut\s*ri|kemerdekaan|17\s*agustus|kartini|hardiknas|harkitnas|pancasila|sumpah\s+pemuda|hari\s+pahlawan|hari\s+guru|pgri|hari\s+ibu)\b/i.test(agAll) || prog.startsWith('03.03.21');
+            u.isPhba = /\b(phba|phbi|hari\s+besar\s+(agama|islam|keagamaan)|isra\s*mi'?k?raj|maulid|ramad[ah]n|pesantren\s+kilat|sanlat|smarttren|halal\s*bihalal|idul\s*adha|qurban|muharam|tahun\s+baru\s+islam)\b/i.test(agAll) || prog.startsWith('03.03.20') || prog.startsWith('03.03.22');
             u.isKombel = /\b(komunitas\s+belajar|kombel)\b/i.test(agAll) || prog.startsWith('04.06.01');
             u.lunasIso = u.rows[0]?.tanggalLunas || u.rows[0]?.tanggal || `${payMk}-01`;
             u.payDay = parseInt(String(u.lunasIso).slice(8, 10), 10) || 1;
             u.targetMonthKey = payMk;
             u.preferredDay = 0;
             u.preferDow = 0;
+            u.calendarAnchor = null;
         });
 
         // Deteksi kegiatan rapel dari bulan kosong sebelumnya (contoh: Juli = 0 transaksi, dibayar di Agustus)
         const hasCatchUpSignals = prevMonthZeroBelanja || (prevMonthZeroKonsumsi && units.length >= 4 && (
-            units.some(u => u.isMpls && mo === 8) ||
+            units.some(u => (u.isMpls || u.isSpmb) && mo === 8) ||
             units.filter(u => u.isKombel).length >= 2
         ));
 
         if (prevMk && hasCatchUpSignals) {
             const prevAssigned = new Set();
-            // 1. MPLS pada bulan pembayaran Agustus selalu kegiatan bulan Juli (awal masuk sekolah)
+            // 1. SPMB (03.01.01.) & MPLS (03.01.03.) pada bulan pembayaran Agustus selalu kegiatan bulan Juli (awal tahun ajaran baru)
             if (mo === 8) {
                 units.forEach(u => {
-                    if (u.isMpls) {
+                    if (u.isSpmb) {
                         u.targetMonthKey = prevMk;
-                        u.preferredDay = 14;
+                        u.preferredDay = 6; // Awal Juli sebelum MPLS Kaldik
+                        prevAssigned.add(u.unitKey);
+                    } else if (u.isMpls) {
+                        u.targetMonthKey = prevMk;
+                        u.preferredDay = 13; // Akan disempurnakan oleh anchor Kaldik MPLS
                         prevAssigned.add(u.unitKey);
                     }
                 });
@@ -571,7 +725,7 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
             // 2. Kegiatan berulang yang muncul >= 2 kali dalam bulan rapel (mis. Kombel 04.06.01 2 pasang di BNU93)
             const byRecurringProg = new Map();
             units.forEach(u => {
-                if (prevAssigned.has(u.unitKey) || (mo === 8 && (u.isPramuka || u.isPhbn))) return;
+                if (prevAssigned.has(u.unitKey) || (mo === 8 && (u.isPramuka || u.isPhbn || u.isPhba))) return;
                 const pKey = u.isKombel ? 'KOMBEL' : (u.program || '');
                 if (!pKey) return;
                 if (!byRecurringProg.has(pKey)) byRecurringProg.set(pKey, []);
@@ -592,7 +746,7 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
             });
             // 3. Fallback umum jika bulan sebelumnya benar-benar 0 transaksi tetapi belum ada yg masuk prevMk
             if (prevMonthZeroBelanja && prevAssigned.size === 0 && units.length >= 2) {
-                const eligible = units.filter(u => !(mo === 8 && (u.isPramuka || u.isPhbn)));
+                const eligible = units.filter(u => !(mo === 8 && (u.isPramuka || u.isPhbn || u.isPhba)));
                 const takePrev = Math.max(1, Math.floor(eligible.length / 2));
                 for (let i = 0; i < takePrev; i++) {
                     eligible[i].targetMonthKey = prevMk;
@@ -601,65 +755,103 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
             }
         }
 
-        // Tetapkan anchor kalender untuk bulan berjalan (Agustus: Pramuka ~13/14, PHBN ~18; Kombel: Kamis)
+        const maxPayDayInMonth = Math.max(...units.map(u => u.payDay), 1);
+
+        // Jalankan Mesin Penalaran Kaldik KBB & Hari Libur Nasional untuk setiap unit
         units.forEach(u => {
-            if (u.targetMonthKey === payMk) {
-                if (mo === 8 && u.isPramuka) u.preferredDay = 13;
+            const isPrevTarget = u.targetMonthKey === prevMk;
+            const useBeforePay = !isPrevTarget && (u.payDay >= 14 || maxPayDayInMonth >= 15);
+            const effectiveMaxDay = isPrevTarget ? 31 : (useBeforePay ? Math.max(u.payDay, 14) : 31);
+
+            if (typeof resolveSmartEventCalendarAnchor === 'function') {
+                const anchor = resolveSmartEventCalendarAnchor({
+                    agenda: u.agendaJoined,
+                    program: u.program,
+                    targetMonthKey: u.targetMonthKey,
+                    volumeDays: u.maxSpan,
+                    maxAllowedDay: effectiveMaxDay
+                });
+                if (anchor) {
+                    u.calendarAnchor = anchor;
+                    if (anchor.preferredDay > 0) u.preferredDay = anchor.preferredDay;
+                    if (anchor.preferDow > 0 && !u.preferDow) u.preferDow = anchor.preferDow;
+                    if (anchor.kind !== 'kombel') anchoredCount++;
+                }
+            }
+            // Fallback bila modul kalender tidak tersedia
+            if (!u.calendarAnchor && u.targetMonthKey === payMk) {
+                if (mo === 8 && u.isPramuka) u.preferredDay = u.maxSpan >= 3 ? 13 : 14;
                 else if (mo === 8 && u.isPhbn) u.preferredDay = 18;
                 else if (u.isKombel) u.preferDow = 4;
             }
         });
 
-        // Proses penjadwalan tanggal: prioritaskan yang punya anchor kalender (MPLS/Pramuka/PHBN), lalu Kombel, lalu lainnya
+        // Proses penjadwalan tanggal: prioritaskan anchor kalender (MPLS/SPMB/PHBN/PHBA/Pramuka/Sumatif/Rapor), lalu Kombel, lalu lainnya
         const assignOrder = units.slice().sort((a, b) => {
-            const prio = (u) => (u.preferredDay > 0 ? 0 : (u.preferDow > 0 ? 1 : 2));
+            const prio = (u) => {
+                if (u.calendarAnchor && u.calendarAnchor.kind !== 'kombel') return 0;
+                if (u.preferredDay > 0) return 1;
+                if (u.preferDow > 0) return 2;
+                return 3;
+            };
             const dp = prio(a) - prio(b);
             if (dp !== 0) return dp;
             return _parseBnuNumericOrder(a.bnu) - _parseBnuNumericOrder(b.bnu);
         });
 
-        // Untuk kasus 1 bulan punya 1 BNU di tanggal lunas awal/akhir bulan, pertahankan tgl lunas jika hari kerja & belum terpakai
         const sameMonthUnits = assignOrder.filter(u => u.targetMonthKey === payMk);
-        const maxPayDayInMonth = Math.max(...units.map(u => u.payDay), 1);
 
-        assignOrder.forEach((u, orderIdx) => {
+        assignOrder.forEach((u) => {
             if (respectManual && u.isManual) return;
 
             const [tYrStr, tMoStr] = u.targetMonthKey.split('-');
             const tYr = parseInt(tYrStr, 10) || yr;
             const tMo = parseInt(tMoStr, 10) || mo;
-            const workDays = _getKonsumsiWorkingDays(tYr, tMo);
+            const anchor = u.calendarAnchor;
+            const workDays = _getKonsumsiWorkingDays(tYr, tMo, {
+                allowWeekend: Boolean(anchor?.allowWeekend),
+                allowSchoolBreak: Boolean(anchor?.allowSchoolBreak)
+            });
 
             let chosenIso = '';
             if (u.targetMonthKey === prevMk) {
-                // Bulan kemarin yang 0 transaksi: tempatkan pada pertengahan s.d. akhir bulan kemarin (hari kerja efektif)
+                // Bulan kemarin yang 0 transaksi: SPMB/MPLS mengikuti Kaldik KBB, lainnya pertengahan-akhir bulan aktif
                 chosenIso = _pickUnusedWorkingDay(workDays, globalUsedDates, {
-                    minDay: u.isMpls ? 13 : 8,
-                    maxDay: 30,
+                    minDay: anchor?.minDay || (u.isSpmb ? 1 : (u.isMpls ? 13 : 8)),
+                    maxDay: anchor?.maxDay || (u.isSpmb ? 12 : 31),
                     preferredDay: u.preferredDay,
                     preferDow: u.preferDow,
-                    minGapDays: 3
+                    minGapDays: anchor && anchor.kind !== 'kombel' ? 0 : 3,
+                    spanDays: u.maxSpan
                 });
             } else {
-                // Bulan berjalan:
-                // Jika tanggal lunas BKU berada di tengah/akhir bulan (>= tgl 15, mis. 24 Agt atau 29 Jan),
-                // semua kegiatan bulan berjalan jatuh pada hari kerja 1..payDay (sebelum/pada tanggal bayar).
-                const useBeforePayWindow = u.payDay >= 15 || maxPayDayInMonth >= 15;
-                if (sameMonthUnits.length === 1 && !globalUsedDates.has(u.lunasIso) && workDays.some(w => w.iso === u.lunasIso)) {
+                const useBeforePayWindow = u.payDay >= 14 || maxPayDayInMonth >= 15;
+                const hasSpecificCalendarAnchor = Boolean(anchor && anchor.kind !== 'kombel' && (anchor.preferredDay > 0 || anchor.preferDow > 0));
+
+                if (hasSpecificCalendarAnchor) {
+                    const maxCap = useBeforePayWindow ? Math.min(anchor.maxDay || 31, Math.max(u.payDay, 14)) : (anchor.maxDay || 31);
+                    chosenIso = _pickUnusedWorkingDay(workDays, globalUsedDates, {
+                        minDay: anchor.minDay || 1,
+                        maxDay: Math.max(anchor.minDay || 1, maxCap),
+                        preferredDay: anchor.preferredDay || 0,
+                        preferDow: anchor.preferDow || 0,
+                        minGapDays: 0,
+                        spanDays: u.maxSpan
+                    });
+                } else if (sameMonthUnits.length === 1 && !globalUsedDates.has(u.lunasIso) && workDays.some(w => w.iso === u.lunasIso)) {
                     chosenIso = u.lunasIso;
                 } else if (useBeforePayWindow) {
-                    const maxCap = Math.max(u.payDay, 15);
+                    const maxCap = Math.max(u.payDay, 14);
                     chosenIso = _pickUnusedWorkingDay(workDays, globalUsedDates, {
                         minDay: 2,
                         maxDay: maxCap,
                         preferredDay: u.preferredDay,
                         preferDow: u.preferDow,
-                        minGapDays: 3
+                        minGapDays: 3,
+                        spanDays: u.maxSpan
                     });
                 } else {
-                    // Pembayaran di awal bulan (mis. tgl 02 Mar, 07 Apr, 03 Jun, 03 Des):
-                    // Unit pertama boleh mulai dari tgl lunas (jika hari kerja), unit berikutnya tersebar rapi di bulan berjalan!
-                    const isFirstInMonth = (sameMonthUnits[0] && sameMonthUnits[0].unitKey === u.unitKey) && !u.preferredDay;
+                    const isFirstInMonth = (sameMonthUnits[0] && sameMonthUnits[0].unitKey === u.unitKey) && !u.preferredDay && !anchor;
                     if (isFirstInMonth && !globalUsedDates.has(u.lunasIso) && workDays.some(w => w.iso === u.lunasIso)) {
                         chosenIso = u.lunasIso;
                     } else {
@@ -670,7 +862,8 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
                             maxDay: 28,
                             preferredDay: u.preferredDay || idealDay,
                             preferDow: u.preferDow,
-                            minGapDays: 2
+                            minGapDays: 2,
+                            spanDays: u.maxSpan
                         });
                     }
                 }
@@ -680,9 +873,13 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
             globalUsedDates.add(chosenIso);
 
             // Jika kegiatan multi-hari (mis. MPLS 3-4 hari, TKA 3 hari, Perkemahan 3 hari), cadangkan rentang harinya agar BNU lain tidak menabrak
-            const maxSpan = Math.min(6, Math.max(1, ...u.rows.map(r => Number(r.volumePerOrang) || 1)));
-            if (maxSpan > 1) {
-                const spanDates = getKonsumsiMultiDayDates({ tanggal: chosenIso, agenda: u.agendaJoined, volumePerOrang: maxSpan }, maxSpan);
+            if (u.maxSpan > 1) {
+                const spanDates = getKonsumsiMultiDayDates({
+                    tanggal: chosenIso,
+                    agenda: u.agendaJoined,
+                    program: u.program,
+                    volumePerOrang: u.maxSpan
+                }, u.maxSpan);
                 spanDates.forEach(dIso => { if (dIso) globalUsedDates.add(dIso); });
             }
 
@@ -696,6 +893,9 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
                         r.surat._syncedSignature = '';
                     }
                 }
+                if (anchor?.reasonLabel) {
+                    r._calendarReason = anchor.reasonLabel;
+                }
                 if (r.tanggalManual && !respectManual) {
                     r.tanggalManual = false;
                 }
@@ -705,7 +905,7 @@ function autoAssignSmartKonsumsiDates(meetingsList = appState?.meetings, opts = 
         });
     });
 
-    return { updatedUnits, movedToPrevMonth };
+    return { updatedUnits, movedToPrevMonth, anchoredCount };
 }
 
 function runAutoAssignKonsumsiDatesUI() {
@@ -719,17 +919,228 @@ function runAutoAssignKonsumsiDatesUI() {
     renderKonsumsiTable();
     renderKonsumsiActivePrintSheets();
     const scopeLbl = scopeMk ? formatMonthKeyLabel(scopeMk) : 'seluruh bulan';
-    const prevNote = res.movedToPrevMonth > 0 ? ` (${res.movedToPrevMonth} kegiatan rapel bulan kosong ditempatkan ke bulan sebelumnya, Tgl. Lunas tetap bulan berjalan)` : '';
-    toast(`Tanggal kegiatan ${scopeLbl} berhasil diatur otomatis tanpa bentrok antar-BNU${prevNote}!`, 'success');
+    const anchorNote = res.anchoredCount > 0 ? ` • ${res.anchoredCount} agenda diselaraskan ke Kaldik KBB/Hari Besar (PHBN/PHBA/Pramuka/MPLS)` : '';
+    const prevNote = res.movedToPrevMonth > 0 ? ` • ${res.movedToPrevMonth} kegiatan rapel bulan kosong ditempatkan ke bulan sebelumnya (Tgl. Lunas tetap bulan berjalan)` : '';
+    toast(`Tanggal kegiatan ${scopeLbl} berhasil diatur otomatis sesuai Kaldik KBB & Libur Nasional${anchorNote}${prevNote}!`, 'success');
+}
+
+async function syncKaldikAndHolidayNowUI() {
+    if (typeof syncCalendarApisFromNetwork !== 'function') {
+        toast('Modul Kaldik & Libur Nasional belum termuat.', 'error');
+        return;
+    }
+    const targetYears = typeof collectRelevantCalendarYears === 'function'
+        ? collectRelevantCalendarYears()
+        : [parseInt(String(appState?.school?.tahun || new Date().getFullYear()), 10) || 2026];
+    const activeYr = parseInt(String(appState?.school?.tahun || new Date().getFullYear()), 10) || 2026;
+    toast(`Menyinkronkan Kalender Pendidikan KBB & Hari Libur Nasional (${targetYears.join(', ')}) dari API…`, 'info');
+    const res = await syncCalendarApisFromNetwork(targetYears, true);
+    const s = res?.summary || (typeof getCalendarSyncSummary === 'function' ? getCalendarSyncSummary(activeYr) : null);
+    const cov = s?.activeCoverage;
+    if (res?.ok && s) {
+        const missingKaldik = (cov?.missingKaldikCodes || []).map(c => typeof formatKaldikCodeToLabel === 'function' ? formatKaldikCodeToLabel(c) : c);
+        const yearDetail = cov && cov.hasHolidays
+            ? (missingKaldik.length > 0
+                ? `TA aktif ${cov.year}: Libur Nasional (${cov.holidayCount} tgl) aktif; Kaldik KBB ${missingKaldik.join(', ')} belum terbit di Disdik KBB (aturan PHBN/Pramuka/Kombel tetap aktif).`
+                : `TA aktif ${cov.year}: Lengkap (${cov.holidayCount} libur + Kaldik ${s.kaldikLabels.join(', ')}).`)
+            : `Total ${s.kaldikEventCount} agenda Kaldik & ${s.holidayCount} tanggal Libur Nasional.`;
+        toast(`Sinkronisasi API selesai! ${yearDetail} Klik "Atur Tanggal Otomatis" untuk menerapkan.`, 'success');
+    } else if (s) {
+        toast(`Mode offline / API sedang tidak terjangkau: menggunakan data tertanam Kaldik KBB (${s.kaldikLabels.join(', ')}) & ${s.holidayCount} tanggal Libur Nasional.`, 'info');
+    }
+}
+
+function formatKonsumsiPriceInput(val, emptyIfZero = false) {
+    const n = Math.max(0, Math.round(Number(val) || 0));
+    if (n <= 0) return emptyIfZero ? '' : '0';
+    return n.toLocaleString('id-ID');
+}
+
+function parseKonsumsiPriceInput(rawVal) {
+    if (typeof rawVal === 'number') return Number.isFinite(rawVal) ? Math.max(0, Math.round(rawVal)) : 0;
+    const digits = String(rawVal ?? '').replace(/[^\d]/g, '');
+    if (!digits) return 0;
+    const n = parseInt(digits, 10);
+    return Number.isFinite(n) ? Math.max(0, n) : 0;
+}
+
+function handleKonsumsiPriceLiveInput(el) {
+    if (!el) return;
+    const raw = String(el.value || '');
+    const start = typeof el.selectionStart === 'number' ? el.selectionStart : raw.length;
+    const digitsBeforeCursor = raw.slice(0, start).replace(/[^\d]/g, '').length;
+    const digits = raw.replace(/[^\d]/g, '');
+    if (!digits) {
+        el.value = '';
+        return;
+    }
+    const formatted = parseInt(digits, 10).toLocaleString('id-ID');
+    el.value = formatted;
+    if (typeof el.setSelectionRange === 'function') {
+        let pos = 0;
+        let seen = 0;
+        while (pos < formatted.length && seen < digitsBeforeCursor) {
+            if (/\d/.test(formatted[pos])) seen++;
+            pos++;
+        }
+        try { el.setSelectionRange(pos, pos); } catch (_) {}
+    }
+}
+
+function syncKonsumsiTarifInputs() {
+    const cfg = typeof getKonsumsiTarifConfigSafe === 'function'
+        ? getKonsumsiTarifConfigSafe()
+        : { biasaMakan: 30000, biasaSnack: 20000, tamuMakan: 0, tamuSnack: 0 };
+    const setVal = (id, val, emptyIfZero = false) => {
+        const el = document.getElementById(id);
+        if (!el || document.activeElement === el) return;
+        el.value = formatKonsumsiPriceInput(val, emptyIfZero);
+    };
+    setVal('kons-tarif-biasa-makan', cfg.biasaMakan, false);
+    setVal('kons-tarif-biasa-snack', cfg.biasaSnack, false);
+    setVal('kons-tarif-tamu-makan', cfg.tamuMakan, true);
+    setVal('kons-tarif-tamu-snack', cfg.tamuSnack, true);
+}
+
+function updateKonsumsiTarifConfig(field, rawVal) {
+    if (!appState.konsumsiTarifConfig || typeof appState.konsumsiTarifConfig !== 'object') {
+        appState.konsumsiTarifConfig = { biasaMakan: 30000, biasaSnack: 20000, tamuMakan: 0, tamuSnack: 0 };
+    }
+    const cleanNum = parseKonsumsiPriceInput(rawVal);
+    if (field === 'biasaMakan') appState.konsumsiTarifConfig.biasaMakan = cleanNum > 0 ? cleanNum : 30000;
+    else if (field === 'biasaSnack') appState.konsumsiTarifConfig.biasaSnack = cleanNum > 0 ? cleanNum : 20000;
+    else if (field === 'tamuMakan') appState.konsumsiTarifConfig.tamuMakan = cleanNum;
+    else if (field === 'tamuSnack') appState.konsumsiTarifConfig.tamuSnack = cleanNum;
+
+    const yrNum = parseInt(String(appState?.school?.tahun || '2026'), 10) || 2026;
+    if (field === 'tamuMakan' && cleanNum > 50000) {
+        toast(`Catatan: Tarif Makan Tamu ${fmtRp(cleanNum)} melebihi pagu tertinggi SSH (Rp 50.000). Tetap disimpan sesuai input Anda.`, 'info');
+    } else if (field === 'tamuSnack' && cleanNum > (yrNum >= 2027 ? 21000 : 20000)) {
+        toast(`Catatan: Tarif Snack Tamu ${fmtRp(cleanNum)} melebihi pagu tertinggi SSH (Rp ${yrNum >= 2027 ? '21.000' : '20.000'}). Tetap disimpan sesuai input Anda.`, 'info');
+    }
+    saveState();
+    syncKonsumsiTarifInputs();
+}
+
+function applyKonsumsiTarifConfigToMeetings() {
+    recalculateAllMeetingsSmartKonsumsi(false);
+}
+
+function enrichAllKonsumsiHargaFromRkas(silent = true) {
+    if (!Array.isArray(appState?.meetings) || appState.meetings.length === 0) return 0;
+    if (typeof findRkasKonsumsiUnitPrice !== 'function' || typeof inferSmartKonsumsiFromNominal !== 'function') return 0;
+    const empCount = appState.employees.filter(e => e.hadir).length || 10;
+    let updated = 0;
+
+    appState.meetings.forEach(m => {
+        if (!m || m.hargaManual === true) return;
+        const hit = findRkasKonsumsiUnitPrice(m.kodeKegiatan, m.agenda, m.program, m.nominal);
+        if (!hit || !(hit.hargaSatuan > 0)) return;
+        const paired = findPairedConsumptionMeetings(m)[0] || null;
+        const smart = inferSmartKonsumsiFromNominal(m.nominal, m.agenda, m.kodeKegiatan, empCount, m.program, '', {
+            pairedNominal: Number(paired?.nominal) || 0
+        });
+        if (smart.hargaSource === 'rkas' && (Number(m.hargaSatuan) !== smart.hargaSatuan || Number(m.totalPorsi) !== smart.totalPorsi)) {
+            m.hargaSatuan = smart.hargaSatuan;
+            m.hargaSource = 'rkas';
+            m.totalPorsi = smart.totalPorsi;
+            m.jumlahPeserta = smart.jumlahPeserta;
+            m.volumePerOrang = smart.volumePerOrang;
+            updated++;
+        }
+    });
+
+    if (updated > 0) {
+        saveState();
+        if (typeof renderKonsumsiTable === 'function') renderKonsumsiTable();
+        if (typeof renderKonsumsiActivePrintSheets === 'function') renderKonsumsiActivePrintSheets();
+        if (!silent) {
+            toast(`${updated} baris Konsumsi diperbarui mengikuti Harga Satuan dari RKAS Pertahun!`, 'success');
+        }
+    }
+    return updated;
+}
+
+function updateMeetingHargaSatuan(id, rawVal) {
+    const mtg = appState.meetings.find(m => m.id === id);
+    if (!mtg) return;
+    const empCount = appState.employees.filter(e => e.hadir).length || 10;
+    const pairedList = findPairedConsumptionMeetings(mtg);
+    const paired = pairedList[0] || null;
+    const parsedNum = parseKonsumsiPriceInput(rawVal);
+
+    if (parsedNum <= 0) {
+        // Kosongkan / 0 -> buka kunci manual dan kembalikan ke hitung otomatis (RKAS / Tarif Sekolah / Pasangan)
+        mtg.hargaManual = false;
+        const smartAuto = inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program, '', {
+            pairedNominal: Number(paired?.nominal) || 0
+        });
+        mtg.hargaSatuan = smartAuto.hargaSatuan;
+        mtg.hargaSource = smartAuto.hargaSource || 'estimasi';
+        mtg.totalPorsi = smartAuto.totalPorsi;
+        mtg.jumlahPeserta = smartAuto.jumlahPeserta;
+        mtg.volumePerOrang = smartAuto.volumePerOrang;
+        saveState();
+        renderKonsumsiTable();
+        renderKonsumsiActivePrintSheets();
+        toast(`Harga satuan [${mtg.nomorBnu}] dikembalikan ke hitung otomatis (${fmtRp(mtg.hargaSatuan)}).`, 'info');
+        return;
+    }
+
+    const smartManual = inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program, '', {
+        pairedNominal: Number(paired?.nominal) || 0,
+        manualHarga: parsedNum
+    });
+    mtg.hargaSatuan = parsedNum;
+    mtg.hargaManual = true;
+    mtg.hargaSource = 'manual';
+    mtg.totalPorsi = smartManual.totalPorsi;
+    mtg.jumlahPeserta = smartManual.jumlahPeserta;
+    mtg.volumePerOrang = smartManual.volumePerOrang;
+
+    // Jika pasangan Makan/Snack-nya ada dan nominal pasangan habis dibagi totalPorsi baru dengan tarif wajar, ikut selaraskan!
+    if (paired) {
+        const pNom = Math.max(0, Math.round(Number(paired.nominal) || 0));
+        if (pNom > 0 && mtg.totalPorsi > 0 && pNom % mtg.totalPorsi === 0) {
+            const pUnit = Math.round(pNom / mtg.totalPorsi);
+            if (!paired.hargaManual && pUnit >= 5000 && pUnit <= 50000) {
+                paired.hargaSatuan = pUnit;
+                paired.hargaSource = 'pair_bku';
+                paired.totalPorsi = mtg.totalPorsi;
+                paired.jumlahPeserta = mtg.jumlahPeserta;
+                paired.volumePerOrang = mtg.volumePerOrang;
+            } else if (Number(paired.totalPorsi) === mtg.totalPorsi) {
+                paired.jumlahPeserta = mtg.jumlahPeserta;
+                paired.volumePerOrang = mtg.volumePerOrang;
+            }
+        }
+    }
+
+    saveState();
+    renderKonsumsiTable();
+    renderKonsumsiActivePrintSheets();
+
+    const nom = Math.max(0, Math.round(Number(mtg.nominal) || 0));
+    if (nom > 0 && nom % parsedNum !== 0) {
+        toast(`Harga satuan diubah ke ${fmtRp(parsedNum)}, namun nominal ${fmtRp(nom)} tidak habis dibagi ${fmtRp(parsedNum)}. Cek kembali nominal/tarif.`, 'error');
+    } else if (smartManual.isOverSsh) {
+        toast(`Harga satuan [${mtg.nomorBnu}] dikunci ke ${fmtRp(parsedNum)} (${mtg.jumlahPeserta} Org × ${mtg.volumePerOrang} Hr). Catatan: melebihi plafon SSH ${fmtRp(smartManual.sshCeiling)}.`, 'info');
+    } else {
+        toast(`Harga satuan [${mtg.nomorBnu}] dikunci ke ${fmtRp(parsedNum)} → ${mtg.jumlahPeserta} Orang × ${mtg.volumePerOrang} Hari (${mtg.totalPorsi} Porsi)!`, 'success');
+    }
 }
 
 function recalculateAllMeetingsSmartKonsumsi(silent = false) {
+    if (typeof reconcileKonsumsiPairAndResumeFlags === 'function') {
+        reconcileKonsumsiPairAndResumeFlags(appState.meetings);
+    }
     const empCount = appState.employees.filter(e => e.hadir).length || 10;
     let updated = 0;
+    let keptManual = 0;
     (appState.meetings || []).forEach(m => {
         if (!(Number(m.nominal) > 0)) {
             const mKey = getMeetingMonthKey(m);
-            const cType = getConsumptionType(m.agenda);
+            const cType = getConsumptionType(m.agenda, m);
             const matchDraft = (appState.drafts || []).find(d =>
                 d.kategori === 'konsumsi' &&
                 getDraftMonthKey(d) === mKey &&
@@ -738,23 +1149,35 @@ function recalculateAllMeetingsSmartKonsumsi(silent = false) {
             );
             if (matchDraft) m.nominal = Number(matchDraft.jumlah) || 0;
         }
-        const smart = inferSmartKonsumsiFromNominal(m.nominal, m.agenda, m.kodeKegiatan, empCount, m.program);
+        const paired = findPairedConsumptionMeetings(m)[0] || null;
+        const isManual = Boolean(m.hargaManual) && Number(m.hargaSatuan) > 0;
+        const mSub = getConsumptionType(m.agenda, m) === 'snack' ? 'snack' : 'makan';
+        if (isManual) keptManual++;
+        const smart = inferSmartKonsumsiFromNominal(m.nominal, m.agenda, m.kodeKegiatan, empCount, m.program, '', {
+            pairedNominal: Number(paired?.nominal) || 0,
+            manualHarga: isManual ? Number(m.hargaSatuan) : 0,
+            forceSubtype: mSub
+        });
+        m.konsumsiSubtype = mSub;
         m.jumlahPeserta = smart.jumlahPeserta;
         m.volumePerOrang = smart.volumePerOrang;
         m.hargaSatuan = smart.hargaSatuan;
+        m.hargaSource = isManual ? 'manual' : (smart.hargaSource || 'estimasi');
         m.totalPorsi = smart.totalPorsi;
         const genericRoles = new Set(['', 'Narasumber / Komite Sekolah', 'Narasumber / Pengawas Pembina']);
         if (!m.ketTamu || !m.ketTamu.trim() || (smart.isKonsumsiTamu && genericRoles.has(m.ketTamu.trim()))) {
             m.ketTamu = smart.ketTamu;
         }
-        m.cetakDaftarHadir = !smart.isSnack;
+        m.cetakDaftarHadir = mSub !== 'snack';
+        if (mSub === 'snack') m.cetakResume = false;
         updated++;
     });
     saveState();
     renderKonsumsiTable();
     renderKonsumsiActivePrintSheets();
     if (!silent) {
-        toast(`${updated} baris Konsumsi Rapat telah disinkronkan dengan perhitungan porsi RKAS & jumlah Guru + Tamu!`, 'success');
+        const manualNote = keptManual > 0 ? ` (${keptManual} baris bertarif manual tetap terlindungi)` : '';
+        toast(`${updated} rincian Konsumsi Rapat telah disinkronkan dengan RKAS & Tarif Sekolah${manualNote}!`, 'success');
     }
 }
 
@@ -766,17 +1189,241 @@ function switchKonsumsiSheet(sheetName) {
 
     valid.forEach(s => {
         document.getElementById('konsumsi-sheet-' + s)?.classList.toggle('hidden', s !== sheetName);
-        document.getElementById('konsumsi-tab-' + s)?.classList.toggle('active', s === sheetName);
+        const tabEl = document.getElementById('konsumsi-tab-' + s);
+        if (tabEl) {
+            tabEl.classList.toggle('active', s === sheetName);
+            tabEl.setAttribute('aria-selected', s === sheetName ? 'true' : 'false');
+        }
     });
     if (sheetName !== 'master') renderKonsumsiActivePrintSheets();
 }
 
+function _fmtKonsumsiSlashDate(iso) {
+    const m = String(iso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '-');
+}
+
+function _stripKonsumsiPrefixClean(agenda) {
+    const raw = String(agenda || '').trim();
+    if (!raw) return 'Kegiatan Rapat Sekolah';
+    return raw.replace(/^konsumsi\s*\(\s*(makan|snack)\s*\)\s*/i, 'Konsumsi ').trim();
+}
+
+function toggleActiveKonsumsiPbjJalur() {
+    const activeGrp = getActiveMeetingGroup();
+    const mtg = activeGrp ? activeGrp.primary : null;
+    if (!mtg) return;
+    const mkMtg = getMeetingMonthKey(mtg);
+    const bnuUp = String(mtg.nomorBnu || '').trim().toUpperCase();
+    if (!bnuUp) {
+        toast('Nomor BNU rapat ini masih kosong.', 'error');
+        return;
+    }
+    const kDraft = (appState.drafts || []).find(d => d.kategori === 'konsumsi' && getDraftMonthKey(d) === mkMtg && String(d.noBukti || '').trim().toUpperCase() === bnuUp);
+    const curJalur = (kDraft?.jalurPengadaan === 'non_siplah' || mtg.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah';
+    const nextJalur = curJalur === 'non_siplah' ? 'siplah' : 'non_siplah';
+    if (typeof updateKonsumsiJalurFromBku === 'function') {
+        updateKonsumsiJalurFromBku(bnuUp, mkMtg, nextJalur);
+    } else {
+        activeGrp.members.forEach(x => { x.jalurPengadaan = nextJalur; });
+        saveState();
+        updateKonsumsiHeaderAndFormula();
+    }
+}
+
+function renderKonsumsiInspectorCard(activeGrp) {
+    const titleEl = document.getElementById('kons-insp-title');
+    const totalEl = document.getElementById('kons-insp-total');
+    const detailsEl = document.getElementById('kons-insp-details');
+    const pbjWrap = document.getElementById('kons-insp-pbj-actions');
+    const pbjBtn = document.getElementById('btn-konsumsi-open-pbj');
+    const pbjLbl = document.getElementById('lbl-konsumsi-open-pbj');
+    const toggleJalurBtn = document.getElementById('btn-konsumsi-toggle-jalur');
+    const quickEditEl = document.getElementById('kons-insp-quick-edit');
+
+    if (!activeGrp || !activeGrp.primary) {
+        if (titleEl) titleEl.textContent = 'Rincian rapat';
+        if (totalEl) totalEl.textContent = 'Rp 0';
+        if (detailsEl) detailsEl.innerHTML = '<div class="text-xs text-slate-400 italic">Pilih kegiatan rapat di daftar sebelah kiri untuk melihat rincian porsi, peserta, dan jalur PBJ.</div>';
+        if (pbjWrap) pbjWrap.classList.add('hidden');
+        if (quickEditEl) quickEditEl.innerHTML = '';
+        return;
+    }
+
+    const m = activeGrp.primary;
+    const makanMtg = activeGrp.makan;
+    const snackMtg = activeGrp.snack;
+    const meta = getSmartMeetingMeta(m);
+    const makanMeta = makanMtg ? getSmartMeetingMeta(makanMtg) : null;
+    const snackMeta = snackMtg ? getSmartMeetingMeta(snackMtg) : null;
+    const totalBnuNominal = (makanMeta ? makanMeta.nominal : 0) + (snackMeta ? snackMeta.nominal : 0) || meta.nominal;
+
+    const compText = meta.participantMode === 'tukang'
+        ? `${meta.tukangCount} Tukang / Pekerja`
+        : (meta.participantMode === 'tamu_only'
+            ? `Konsumsi Tamu (${meta.tamuCount} orang · ${meta.ketTamu})`
+            : `${meta.guruCount} Guru/PTK${meta.tamuCount > 0 ? ` + ${meta.tamuCount} tamu (${meta.ketTamu})` : ' internal'}`);
+    const dateRange = typeof formatKonsumsiDateRange === 'function' ? formatKonsumsiDateRange(m) : null;
+    const durasiText = meta.volumePerOrang > 1
+        ? `${meta.volumePerOrang} hari${dateRange?.tanggalLabel ? ` (${dateRange.tanggalLabel})` : ''}`
+        : '1 hari, 1 porsi/orang';
+
+    const mkMtg = getMeetingMonthKey(m);
+    const bnuUp = String(m.nomorBnu || '').trim().toUpperCase();
+    const kDraft = (appState.drafts || []).find(d => d.kategori === 'konsumsi' && getDraftMonthKey(d) === mkMtg && String(d.noBukti || '').trim().toUpperCase() === bnuUp);
+    const isNon = (kDraft?.jalurPengadaan === 'non_siplah' || m.jalurPengadaan === 'non_siplah');
+
+    if (titleEl) titleEl.textContent = `Rincian ${bnuUp || 'Rapat'}`;
+    if (totalEl) totalEl.textContent = fmtRp(totalBnuNominal);
+
+    if (detailsEl) {
+        const rows = [];
+        if (makanMeta) {
+            rows.push(`
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="font-medium text-slate-800">Makan</div>
+                        <div class="text-xs text-slate-500 mt-0.5 tabular-nums">${makanMeta.totalPorsi} porsi &times; ${fmtRp(makanMeta.hargaSatuan)}</div>
+                    </div>
+                    <div class="font-bold text-[#0f172a] tabular-nums shrink-0">${fmtRp(makanMeta.nominal)}</div>
+                </div>`);
+        }
+        if (snackMeta) {
+            rows.push(`
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="font-medium text-slate-800">Snack</div>
+                        <div class="text-xs text-slate-500 mt-0.5 tabular-nums">${snackMeta.totalPorsi} porsi &times; ${fmtRp(snackMeta.hargaSatuan)}</div>
+                    </div>
+                    <div class="font-bold text-[#0f172a] tabular-nums shrink-0">${fmtRp(snackMeta.nominal)}</div>
+                </div>`);
+        }
+        rows.push(`
+            <div class="flex items-start justify-between gap-3 pt-1">
+                <div class="min-w-0">
+                    <div class="font-medium text-slate-800">Peserta</div>
+                    <div class="text-xs text-slate-500 mt-0.5 leading-snug">${esc(compText)}</div>
+                </div>
+                <div class="font-bold text-[#0f172a] tabular-nums shrink-0 text-right">${meta.jumlahPeserta} orang</div>
+            </div>
+            <div class="flex items-baseline justify-between gap-3 pt-1">
+                <span class="font-medium text-slate-800">Durasi</span>
+                <span class="font-semibold text-[#0f172a] text-right">${esc(durasiText)}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-3">
+                <span class="font-medium text-slate-800">Jalur PBJ</span>
+                <span class="font-semibold text-[#0f172a] text-right">${isNon ? 'Non-SIPLah (7 Sheet)' : 'SIPLah (Workplan saja)'}</span>
+            </div>`);
+        detailsEl.innerHTML = rows.join('');
+    }
+
+    if (pbjWrap) pbjWrap.classList.toggle('hidden', !bnuUp);
+    if (pbjBtn && pbjLbl) {
+        pbjLbl.textContent = isNon ? 'Buka 7 Sheet (Non-SIPLah)' : 'Buka Workplan (SIPLah)';
+        pbjBtn.className = 'min-h-[38px] px-4 py-2 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs sm:text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-2xs transition';
+        pbjBtn.title = isNon
+            ? `Buka 7 Sheet PBJ Lengkap (Non-SIPLah) untuk ${bnuUp}`
+            : `Buka Workplan SIPLah untuk ${bnuUp}`;
+    }
+    if (toggleJalurBtn) {
+        toggleJalurBtn.textContent = isNon ? 'Ubah ke SIPLah' : 'Ubah ke Non-SIPLah';
+    }
+
+    const isTypingInQuickEdit = Boolean(
+        quickEditEl &&
+        typeof document !== 'undefined' &&
+        document.activeElement &&
+        typeof quickEditEl.contains === 'function' &&
+        quickEditEl.contains(document.activeElement) &&
+        quickEditEl.dataset &&
+        quickEditEl.dataset.activeMtgId === String(m.id)
+    );
+    if (quickEditEl && !isTypingInQuickEdit) {
+        if (quickEditEl.dataset) quickEditEl.dataset.activeMtgId = String(m.id);
+        const hadirDefault = appState.employees.filter(e => e.hadir).length;
+        const combos = typeof getValidPorsiCombinations === 'function'
+            ? getValidPorsiCombinations(meta.totalPorsi, hadirDefault, meta.participantMode)
+            : [{ key: `${meta.jumlahPeserta}x${meta.volumePerOrang}`, orang: meta.jumlahPeserta, hari: meta.volumePerOrang, label: `${meta.jumlahPeserta} Org × ${meta.volumePerOrang} Hr` }];
+        const curSchemeKey = `${meta.jumlahPeserta}x${meta.volumePerOrang}`;
+        const hasExact = combos.some(c => c.key === curSchemeKey);
+        const schemeOpts = (!hasExact
+            ? `<option value="${esc(curSchemeKey)}" selected>⚠ ${meta.jumlahPeserta} Org × ${meta.volumePerOrang} Hr</option>`
+            : '') + combos.map(c => `<option value="${esc(c.key)}" ${c.key === curSchemeKey ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
+        const notulisOpts = appState.employees.map(e => `<option value="${esc(e.id)}" ${e.id === m.notulisId ? 'selected' : ''}>${esc(e.nama)}</option>`).join('');
+        const makanHargaInput = makanMtg && makanMeta ? `
+            <label class="block">
+                <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Tarif Makan (Rp)</span>
+                <input type="text" inputmode="numeric" autocomplete="off" value="${esc(formatKonsumsiPriceInput(makanMeta.hargaSatuan))}" oninput="handleKonsumsiPriceLiveInput(this)" onfocus="this.select()" onchange="updateMeetingHargaSatuan('${esc(makanMtg.id)}', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-right font-mono font-semibold text-slate-900 tabular-nums outline-none focus:border-[#0d5da6]">
+            </label>` : '';
+        const snackHargaInput = snackMtg && snackMeta ? `
+            <label class="block">
+                <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Tarif Snack (Rp)</span>
+                <input type="text" inputmode="numeric" autocomplete="off" value="${esc(formatKonsumsiPriceInput(snackMeta.hargaSatuan))}" oninput="handleKonsumsiPriceLiveInput(this)" onfocus="this.select()" onchange="updateMeetingHargaSatuan('${esc(snackMtg.id)}', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-right font-mono font-semibold text-slate-900 tabular-nums outline-none focus:border-[#0d5da6]">
+            </label>` : '';
+        const tamuFields = (meta.tamuCount > 0 || meta.participantMode === 'tamu_only') ? `
+            <div class="grid grid-cols-1 gap-2">
+                <label class="block">
+                    <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Jabatan / Unsur Tamu</span>
+                    <input type="text" value="${esc(meta.ketTamu)}" oninput="updateMeetingField('${esc(m.id)}','ketTamu',this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none focus:border-[#0d5da6]">
+                </label>
+                <label class="block">
+                    <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Nama Tamu (opsional, kosong = titik-titik)</span>
+                    <input type="text" value="${esc(meta.namaTamu)}" placeholder="Kosongkan untuk tulis tangan" oninput="updateMeetingField('${esc(m.id)}','namaTamu',this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none focus:border-[#0d5da6]">
+                </label>
+            </div>` : '';
+
+        quickEditEl.innerHTML = `
+            <div class="grid grid-cols-2 gap-2">
+                <label class="block">
+                    <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Tgl. Kegiatan</span>
+                    <input type="date" value="${esc(m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggal',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none focus:border-[#0d5da6]">
+                </label>
+                <label class="block">
+                    <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Waktu</span>
+                    <input type="text" value="${esc(m.waktu || '')}" oninput="updateMeetingField('${esc(m.id)}','waktu',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none focus:border-[#0d5da6]">
+                </label>
+            </div>
+            <label class="block">
+                <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Tempat</span>
+                <input type="text" value="${esc(m.tempat || '')}" oninput="updateMeetingField('${esc(m.id)}','tempat',this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none focus:border-[#0d5da6]">
+            </label>
+            <label class="block">
+                <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Jenis Kegiatan / Acara</span>
+                <textarea rows="2" oninput="updateMeetingField('${esc(m.id)}','agenda',this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none focus:border-[#0d5da6]">${esc(m.agenda || '')}</textarea>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+                ${makanHargaInput}
+                ${snackHargaInput}
+            </div>
+            <label class="block">
+                <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Skema Porsi (Orang &times; Hari)</span>
+                <select onchange="applyMeetingPorsiScheme('${esc(m.id)}', this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-slate-800 outline-none cursor-pointer focus:border-[#0d5da6]">${schemeOpts}</select>
+            </label>
+            ${tamuFields}
+            <label class="block">
+                <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Notulis Rapat</span>
+                <select onchange="updateMeetingField('${esc(m.id)}','notulisId',this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 outline-none cursor-pointer focus:border-[#0d5da6]">${notulisOpts}</select>
+            </label>
+            ${makanMtg ? `
+            <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-0.5">
+                <input type="checkbox" ${makanMtg.cetakResume !== false ? 'checked' : ''} onchange="updateMeetingField('${esc(makanMtg.id)}','cetakResume',this.checked)" class="w-4 h-4 accent-[#0d5da6] cursor-pointer">
+                <span>Cetak notulen / resume rapat (Makan)</span>
+            </label>` : ''}
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                ${makanMtg ? `<button type="button" onclick="openResumeEditor('${esc(makanMtg.id)}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-semibold cursor-pointer transition">Isi / Edit Notulen</button>` : '<span></span>'}
+                <button type="button" onclick="deleteMeetingGroup('${esc(m.id)}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-medium cursor-pointer transition">Hapus rapat</button>
+            </div>`;
+    }
+}
+
 function updateKonsumsiHeaderAndFormula() {
     syncKonsumsiPrintModeButtons();
-    const filtered = getFilteredMeetings();
-    const mtg = getActiveMeeting();
-    const total = filtered.length;
-    const idx = (total > 0 && mtg) ? (filtered.findIndex(m => m.id === mtg.id) + 1) : 0;
+    syncKonsumsiTarifInputs();
+    const groups = buildUnifiedKonsumsiGroups();
+    const activeGrp = getActiveMeetingGroup();
+    const mtg = activeGrp ? activeGrp.primary : null;
+    const total = groups.length;
+    const idx = (total > 0 && activeGrp) ? (groups.findIndex(g => g.id === activeGrp.id) + 1) : 0;
     const lbl = document.getElementById('nav-meeting-label');
     const sum = document.getElementById('active-meeting-summary');
     const hadirInfo = document.getElementById('konsumsi-emp-hadir-info');
@@ -784,12 +1431,14 @@ function updateKonsumsiHeaderAndFormula() {
 
     if (hadirInfo) {
         const cnt = appState.employees.filter(e => e.hadir).length;
-        hadirInfo.textContent = `${cnt} Guru/PTK Hadir Aktif`;
+        hadirInfo.textContent = `${cnt} Guru/PTK aktif`;
     }
-    if (lbl) lbl.textContent = `Rapat #${idx} / ${total}`;
+    if (lbl) lbl.textContent = `Rapat ${idx} dari ${total}`;
+    renderKonsumsiInspectorCard(activeGrp);
+
     if (!mtg) {
         if (sum) sum.textContent = `Belum ada data rapat/konsumsi (${formatMonthKeyLabel(appState.activeMonth || 'all')}).`;
-        if (bannerEl) bannerEl.innerHTML = `<span class="text-slate-500 italic">Pilih atau impor data rapat dari BKU untuk melihat perhitungan otomatis porsi RKAS &amp; komposisi Guru + Tamu.</span>`;
+        if (bannerEl) bannerEl.innerHTML = `<span class="text-slate-500 italic">Pilih atau impor data rapat dari BKU untuk melihat rincian otomatis porsi RKAS &amp; komposisi Guru + Tamu.</span>`;
         return;
     }
 
@@ -799,68 +1448,20 @@ function updateKonsumsiHeaderAndFormula() {
     const compText = meta.participantMode === 'tukang'
         ? `${meta.tukangCount} Tukang/Pekerja`
         : (meta.participantMode === 'tamu_only'
-            ? `Konsumsi Tamu (${meta.tamuCount} Orang • ${meta.ketTamu})`
-            : `${meta.guruCount} Guru/PTK${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu (${meta.ketTamu})` : ' Internal (Tanpa Tamu)'}`);
-    const freqText = meta.volumePerOrang > 1 ? ` &times; ${meta.volumePerOrang} Hari/Sesi (${meta.totalPorsi} Porsi)` : ` (${meta.totalPorsi} Porsi)`;
-    const nominalTxt = meta.nominal ? ` &bull; <span class="font-bold text-amber-700">${fmtRp(meta.nominal)}</span>` : '';
+            ? `Konsumsi Tamu (${meta.tamuCount} Orang · ${meta.ketTamu})`
+            : `${meta.guruCount} Guru/PTK${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu (${meta.ketTamu})` : ' Internal'}`);
+    const freqText = meta.volumePerOrang > 1 ? ` × ${meta.volumePerOrang} Hari (${meta.totalPorsi} Porsi)` : ` (${meta.totalPorsi} Porsi)`;
+    const totalBnuNominal = meta.nominal + (pairedMeta ? pairedMeta.nominal : 0);
 
     if (sum) {
-        sum.innerHTML = `<span class="font-bold text-[#107c41]">[${esc(mtg.nomorBnu || '-')}]</span> ` +
-            `<span class="font-semibold">${esc(fmtDateId(mtg.tanggal, true))}</span> &bull; ` +
-            `<span>${esc(mtg.agenda || '-')}</span>${nominalTxt} &bull; ` +
-            `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[11px]">${meta.jumlahPeserta} Orang: ${esc(compText)}${freqText} @ ${fmtRp(meta.hargaSatuan)}</span>`;
+        sum.textContent = `[${mtg.nomorBnu || '-'}] ${fmtDateId(mtg.tanggal, true)} · ${mtg.agenda || '-'} · ${fmtRp(totalBnuNominal)} · ${meta.jumlahPeserta} Orang: ${compText}${freqText}`;
     }
 
     if (bannerEl) {
-        const totalBnuNominal = meta.nominal + (pairedMeta ? pairedMeta.nominal : 0);
         const daysInfo = meta.volumePerOrang > 1
-            ? `Cetak Otomatis ${meta.volumePerOrang} Hari (Hari Pertama s.d. Hari Ke-${meta.volumePerOrang} @ 1 Porsi/Hari)`
-            : '1 Hari Kegiatan (1 Porsi/Orang)';
-        const mkMtg = getMeetingMonthKey(mtg);
-        const bnuUp = String(mtg.nomorBnu || '').trim().toUpperCase();
-        const kDraft = (appState.drafts || []).find(d => d.kategori === 'konsumsi' && getDraftMonthKey(d) === mkMtg && String(d.noBukti || '').trim().toUpperCase() === bnuUp);
-        const jalur = (kDraft?.jalurPengadaan === 'non_siplah' || mtg.jalurPengadaan === 'non_siplah') ? 'non_siplah' : 'siplah';
-        const isNon = jalur === 'non_siplah';
-        const nextJalur = isNon ? 'siplah' : 'non_siplah';
-        const pbjBtn = document.getElementById('btn-konsumsi-open-pbj');
-        const pbjLbl = document.getElementById('lbl-konsumsi-open-pbj');
-        if (pbjBtn && pbjLbl) {
-            pbjLbl.textContent = isNon ? 'Buka 7 Sheet (Non-SIPLah)' : 'Buka Workplan (SIPLah)';
-            pbjBtn.className = isNon
-                ? 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-violet-500 hover:bg-violet-400 text-white border border-violet-300/60 transition'
-                : 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm bg-sky-500 hover:bg-sky-400 text-slate-950 border border-sky-300/60 transition';
-            pbjBtn.title = isNon
-                ? `Buka 7 Sheet PBJ Lengkap (Non-SIPLah) untuk ${bnuUp || 'BNU aktif'}`
-                : `Buka Workplan SIPLah untuk ${bnuUp || 'BNU aktif'}`;
-        }
-        const jalurBarHtml = bnuUp ? `
-            <div class="flex flex-wrap items-center gap-1.5 pt-1.5 mt-1.5 border-t border-slate-200/80 text-[11px]">
-                <span class="px-2 py-0.5 rounded-md font-extrabold ${isNon ? 'bg-rose-100 text-rose-900 border border-rose-200' : 'bg-amber-100 text-amber-900 border border-amber-200'}">
-                    <i class="fa-solid ${isNon ? 'fa-folder-open' : 'fa-file-invoice-dollar'} mr-1"></i>Jalur PBJ ${esc(bnuUp)}: ${isNon ? 'Non-SIPLah (7 Sheet Lengkap)' : 'SIPLah (Workplan saja)'}
-                </span>
-                <button type="button" onclick="openKonsumsiPbjDoc('${esc(mkMtg)}', '${esc(bnuUp)}')" class="px-2.5 py-0.5 rounded-lg font-bold cursor-pointer inline-flex items-center gap-1 transition ${isNon ? 'bg-violet-700 hover:bg-violet-800 text-white' : 'bg-[#0d5da6] hover:bg-[#0b4f90] text-white'}">
-                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
-                    <span>${isNon ? 'Buka 7 Sheet (Non-SIPLah)' : 'Buka Workplan (SIPLah)'}</span>
-                </button>
-                <button type="button" onclick="updateKonsumsiJalurFromBku('${esc(bnuUp)}', '${esc(mkMtg)}', '${nextJalur}')" class="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-600 font-semibold cursor-pointer transition" title="Ganti jalur PBJ untuk BNU konsumsi ini">
-                    Ubah ke ${isNon ? 'SIPLah' : 'Non-SIPLah'}
-                </button>
-            </div>` : '';
-        bannerEl.innerHTML = `
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="px-2.5 py-1 rounded-lg bg-[#107c41] text-white font-extrabold inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-calculator"></i>
-                    <span>Smart RKAS [${esc(mtg.nomorBnu || '-')}]: ${meta.jumlahPeserta} Orang</span>
-                </span>
-                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 font-bold">
-                    <i class="fa-solid fa-user-check text-emerald-600 mr-1"></i>${esc(compText)}
-                </span>
-                <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 font-bold">
-                    ${esc(meta.jenisLabel)}: ${meta.totalPorsi} Porsi &times; ${fmtRp(meta.hargaSatuan)} = <strong>${fmtRp(meta.nominal)}</strong>
-                    ${pairedMeta ? ` + ${esc(pairedMeta.jenisLabel)}: ${pairedMeta.totalPorsi} Porsi &times; ${fmtRp(pairedMeta.hargaSatuan)} = <strong>${fmtRp(pairedMeta.nominal)}</strong> (Total BNU: <strong class="text-[#107c41]">${fmtRp(totalBnuNominal)}</strong>)` : ''}
-                </span>
-                <span class="text-[11px] text-slate-500 font-medium ml-auto"><i class="fa-solid fa-print mr-1 text-slate-400"></i>${esc(daysInfo)}</span>
-            </div>${jalurBarHtml}`;
+            ? `Cetak otomatis ${meta.volumePerOrang} hari (Hari Pertama s.d. Hari Ke-${meta.volumePerOrang} @ 1 porsi/hari)`
+            : '1 hari kegiatan (1 porsi/orang)';
+        bannerEl.innerHTML = `Aktif: <strong>${esc(mtg.nomorBnu || '-')}</strong> &mdash; ${meta.jumlahPeserta} orang (${esc(compText)}), ${esc(meta.jenisLabel)} ${meta.totalPorsi} porsi &times; ${fmtRp(meta.hargaSatuan)}${pairedMeta ? ` + ${esc(pairedMeta.jenisLabel)} ${pairedMeta.totalPorsi} porsi &times; ${fmtRp(pairedMeta.hargaSatuan)}` : ''} = <strong>${fmtRp(totalBnuNominal)}</strong>. ${esc(daysInfo)}.`;
     }
 }
 
@@ -875,25 +1476,25 @@ function selectMeetingById(id) {
 }
 
 function selectMeetingIndex(idx) {
-    const filtered = getFilteredMeetings();
-    if (idx < 0 || idx >= filtered.length) return;
-    selectMeetingById(filtered[idx].id);
+    const groups = buildUnifiedKonsumsiGroups();
+    if (idx < 0 || idx >= groups.length) return;
+    selectMeetingById(groups[idx].primary.id);
 }
 
 function prevMeeting() {
-    const filtered = getFilteredMeetings();
-    if (filtered.length === 0) return;
-    const cur = getActiveMeeting();
-    const relIdx = cur ? Math.max(0, filtered.findIndex(m => m.id === cur.id)) : 0;
-    selectMeetingById(filtered[(relIdx - 1 + filtered.length) % filtered.length].id);
+    const groups = buildUnifiedKonsumsiGroups();
+    if (groups.length === 0) return;
+    const curGrp = getActiveMeetingGroup();
+    const relIdx = curGrp ? Math.max(0, groups.findIndex(g => g.id === curGrp.id)) : 0;
+    selectMeetingById(groups[(relIdx - 1 + groups.length) % groups.length].primary.id);
 }
 
 function nextMeeting() {
-    const filtered = getFilteredMeetings();
-    if (filtered.length === 0) return;
-    const cur = getActiveMeeting();
-    const relIdx = cur ? Math.max(0, filtered.findIndex(m => m.id === cur.id)) : 0;
-    selectMeetingById(filtered[(relIdx + 1) % filtered.length].id);
+    const groups = buildUnifiedKonsumsiGroups();
+    if (groups.length === 0) return;
+    const curGrp = getActiveMeetingGroup();
+    const relIdx = curGrp ? Math.max(0, groups.findIndex(g => g.id === curGrp.id)) : 0;
+    selectMeetingById(groups[(relIdx + 1) % groups.length].primary.id);
 }
 
 function isKonsumsiCompactTable() {
@@ -902,10 +1503,24 @@ function isKonsumsiCompactTable() {
 
 function applyKonsumsiTableCompactMode() {
     const compact = isKonsumsiCompactTable();
+    const compactWrap = document.getElementById('konsumsi-compact-list-wrap');
+    const fullWrap = document.getElementById('konsumsi-full-table-wrap');
+    const leftCol = document.getElementById('kons-master-left-col');
+    const rightCol = document.getElementById('kons-master-right-col');
+    if (compactWrap) compactWrap.classList.toggle('hidden', !compact);
+    if (fullWrap) fullWrap.classList.toggle('hidden', compact);
+    if (leftCol) {
+        leftCol.classList.toggle('xl:col-span-8', compact);
+        leftCol.classList.toggle('xl:col-span-12', !compact);
+    }
+    if (rightCol) {
+        rightCol.classList.toggle('xl:col-span-4', compact);
+        rightCol.classList.toggle('xl:col-span-12', !compact);
+    }
     const tbl = document.getElementById('konsumsi-master-table');
-    if (tbl) tbl.classList.toggle('kons-compact', compact);
+    if (tbl) tbl.classList.toggle('kons-compact', false);
     const lbl = document.getElementById('lbl-konsumsi-table-mode');
-    if (lbl) lbl.textContent = compact ? 'Tampilan: Ringkas' : 'Tampilan: Lengkap (Semua Kolom)';
+    if (lbl) lbl.textContent = compact ? 'Tampilan lengkap' : 'Tampilan ringkas';
 }
 
 function toggleKonsumsiCompactTable() {
@@ -915,35 +1530,111 @@ function toggleKonsumsiCompactTable() {
     renderKonsumsiTable();
 }
 
+function renderKonsumsiCompactList(groups, curActiveGrp) {
+    const compactTbody = document.getElementById('konsumsi-compact-tbody');
+    if (!compactTbody) return;
+    if (groups.length === 0) {
+        compactTbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 italic">Belum ada data rapat/konsumsi untuk ${esc(formatMonthKeyLabel(appState.activeMonth || 'all'))}.</td></tr>`;
+        return;
+    }
+    compactTbody.innerHTML = groups.map((grp) => {
+        const m = grp.primary;
+        const makanMtg = grp.makan;
+        const snackMtg = grp.snack;
+        const isSelected = Boolean(curActiveGrp && curActiveGrp.id === grp.id);
+        const meta = getSmartMeetingMeta(m);
+        const totalGabunganNom = (makanMtg ? (Number(makanMtg.nominal) || 0) : 0) + (snackMtg ? (Number(snackMtg.nominal) || 0) : 0) || meta.nominal;
+        const jenisTxt = grp.isPaired ? 'Makan dan snack' : (snackMtg && !makanMtg ? 'Snack' : 'Makan');
+        const hariSuffix = meta.volumePerOrang > 1 ? ` · ${meta.volumePerOrang} hari` : '';
+        const cleanAgenda = _stripKonsumsiPrefixClean(m.agenda);
+        const tglKeg = _fmtKonsumsiSlashDate(m.tanggal);
+        const tglLunas = _fmtKonsumsiSlashDate(m.tanggalLunas || m.tanggal);
+        const waktuShort = String(m.waktu || '12.30 s/d selesai').trim();
+        const rowCls = isSelected
+            ? 'bg-[#eff6ff]/80 cursor-pointer transition'
+            : 'bg-white hover:bg-slate-50/90 cursor-pointer transition';
+        const radioDot = isSelected
+            ? '<span class="inline-flex items-center justify-center w-5 h-5 rounded-full border-2 border-[#0d5da6] bg-white"><span class="w-2.5 h-2.5 rounded-full bg-[#0d5da6]"></span></span>'
+            : '<span class="inline-flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 bg-white"></span>';
+
+        return `
+        <tr class="${rowCls}" onclick="selectMeetingById('${esc(m.id)}')" data-compact-mtg-id="${esc(m.id)}">
+            <td class="py-3.5 pl-2 pr-2 text-center align-top pt-4">
+                <button type="button" onclick="event.stopPropagation(); selectMeetingById('${esc(m.id)}')" aria-label="Pilih ${esc(m.nomorBnu || 'rapat')}" class="cursor-pointer inline-flex items-center justify-center">${radioDot}</button>
+            </td>
+            <td class="py-3.5 px-2.5 align-top">
+                <div class="font-bold text-[13px] text-[#0f172a] tabular-nums">${esc(m.nomorBnu || '-')}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">${esc(String(m.program || '').replace(/\.$/, '') || '-')}</div>
+                <div class="text-[11px] text-slate-400 font-mono mt-0.5">${esc(m.kodeKegiatan || '')}</div>
+            </td>
+            <td class="py-3.5 px-2.5 align-top">
+                <div class="font-semibold text-[13px] text-[#0f172a] leading-snug">${esc(cleanAgenda)}</div>
+                <div class="text-[11.5px] text-slate-500 mt-1">${esc(jenisTxt)}, ${meta.jumlahPeserta} orang${esc(hariSuffix)}</div>
+            </td>
+            <td class="py-3.5 px-2.5 align-top">
+                <div class="text-[12.5px] font-medium text-slate-800 tabular-nums">${esc(tglKeg)}, ${esc(waktuShort)}</div>
+                <div class="text-[11.5px] text-slate-500 mt-0.5 leading-snug">${esc(m.tempat || '-')}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">Lunas ${esc(tglLunas)}</div>
+            </td>
+            <td class="py-3.5 pl-2.5 pr-3 text-right align-top">
+                <div class="font-bold text-[13.5px] text-[#0f172a] tabular-nums whitespace-nowrap">${totalGabunganNom > 0 ? fmtRp(totalGabunganNom) : '-'}</div>
+            </td>
+        </tr>`;
+    }).join('');
+    const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('konsumsi') : null;
+    if (focus && typeof buildFocusedBnuTableFooterRow === 'function') {
+        const mk = appState.activeMonth || 'all';
+        const fullGroupsCount = buildUnifiedKonsumsiGroups(mk === 'all' ? (appState.meetings || []) : (appState.meetings || []).filter(m => getMeetingMonthKey(m) === mk)).length;
+        compactTbody.innerHTML += buildFocusedBnuTableFooterRow(5, groups.length, fullGroupsCount, focus.noBukti, 'kegiatan konsumsi');
+    }
+}
+
 function renderKonsumsiTable() {
     updateKonsumsiHeaderAndFormula();
     applyKonsumsiTableCompactMode();
+    if (typeof renderCalendarApiStatusBadge === 'function') renderCalendarApiStatusBadge();
     const tbody = document.getElementById('konsumsi-tbody');
-    if (!tbody) return;
-    const visCols = isKonsumsiCompactTable() ? 11 : 15;
     const filtered = getFilteredMeetings();
-    if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${visCols}" class="py-8 text-center text-slate-400 italic">Belum ada data rapat/konsumsi untuk ${esc(formatMonthKeyLabel(appState.activeMonth || 'all'))}. Upload BKU bulan terkait atau klik "+ Tambah Rapat Baru (Makan + Snack)".</td></tr>`;
+    const groups = buildUnifiedKonsumsiGroups(filtered);
+    const curActiveGrp = getActiveMeetingGroup();
+    renderKonsumsiCompactList(groups, curActiveGrp);
+    if (!tbody) return;
+    const visCols = 15;
+    if (groups.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${visCols}" class="py-8 text-center text-slate-400 italic">Belum ada data rapat/konsumsi untuk ${esc(formatMonthKeyLabel(appState.activeMonth || 'all'))}. Upload BKU bulan terkait atau klik "+ Tambah rapat (makan + snack)".</td></tr>`;
         return;
     }
-    const curActive = getActiveMeeting();
     const hadirDefault = appState.employees.filter(e => e.hadir).length;
-    tbody.innerHTML = filtered.map((m, idx) => {
-        const isSelected = Boolean(curActive && curActive.id === m.id);
+    const srcBadgeMap = {
+        rkas: { text: 'RKAS', cls: 'bg-emerald-100 text-emerald-900 border-emerald-200', title: 'Harga satuan diambil langsung dari file RKAS Pertahun' },
+        manual: { text: 'Manual', cls: 'bg-blue-100 text-blue-900 border-blue-200', title: 'Harga satuan dikunci manual oleh bendahara' },
+        tarif_sekolah: { text: 'Tarif', cls: 'bg-sky-100 text-sky-900 border-sky-200', title: 'Menggunakan Standar Tarif Sekolah' },
+        pair_bku: { text: 'Pasangan', cls: 'bg-teal-100 text-teal-900 border-teal-200', title: 'Dihitung otomatis dari pasangan Makan + Snack se-BNU' },
+        estimasi: { text: 'Estimasi', cls: 'bg-slate-200 text-slate-700 border-slate-300', title: 'Estimasi otomatis dari nominal BKU' }
+    };
+
+    tbody.innerHTML = groups.map((grp, idx) => {
+        const m = grp.primary;
+        const makanMtg = grp.makan;
+        const snackMtg = grp.snack;
+        const isSelected = Boolean(curActiveGrp && curActiveGrp.id === grp.id);
         const rowBg = isSelected ? 'bg-emerald-50/90' : 'bg-white hover:bg-slate-50';
-        const cType = getConsumptionType(m.agenda);
         const meta = getSmartMeetingMeta(m);
-        const badge = cType === 'snack'
-            ? '<span class="block text-[9px] font-semibold text-sky-700 mt-0.5"><i class="fa-solid fa-link"></i> Snack</span>'
-            : (cType === 'makan' ? '<span class="block text-[9px] font-semibold text-emerald-700 mt-0.5"><i class="fa-solid fa-link"></i> Makan</span>' : '');
-        const monthTag = `<span class="block text-[9px] text-slate-500 mt-0.5">${esc(formatMonthKeyLabel(getMeetingMonthKey(m)))}</span>`;
+        const snackMeta = snackMtg ? getSmartMeetingMeta(snackMtg) : null;
+
+        const badge = grp.isPaired
+            ? '<span class="inline-flex items-center justify-center gap-1 mt-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 text-[9px] font-bold whitespace-nowrap"><i class="fa-solid fa-layer-group text-[8px]"></i>Makan + Snack</span>'
+            : (snackMtg && !makanMtg
+                ? '<span class="inline-flex items-center justify-center gap-0.5 mt-1 px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-[9px] font-bold whitespace-nowrap">Snack</span>'
+                : '<span class="inline-flex items-center justify-center gap-0.5 mt-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-bold whitespace-nowrap">Makan</span>');
+        const monthTag = `<span class="block text-[9.5px] text-slate-500 mt-0.5 whitespace-nowrap">${esc(formatMonthKeyLabel(getMeetingMonthKey(m)))}</span>`;
         const notulisOpts = appState.employees.map(e => `<option value="${esc(e.id)}" ${e.id === m.notulisId ? 'selected' : ''}>${esc(e.nama)}</option>`).join('');
 
         const compBadge = meta.participantMode === 'tukang'
-            ? `<span class="block text-[9px] font-bold text-amber-800">${meta.tukangCount} Tukang</span>`
+            ? `<span class="block text-[9.5px] font-bold text-amber-800 mt-0.5">${meta.tukangCount} Tukang</span>`
             : (meta.participantMode === 'tamu_only'
-                ? `<span class="block text-[9px] font-bold text-amber-900">Konsumsi Tamu (${meta.tamuCount} Org)</span>`
-                : `<span class="block text-[9px] font-bold ${meta.tamuCount > 0 ? 'text-blue-700' : 'text-emerald-700'}">${meta.guruCount} Guru${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu` : ''}${meta.volumePerOrang > 1 ? ` &times; ${meta.volumePerOrang} Hr` : ''}</span>`);
+                ? `<span class="block text-[9.5px] font-bold text-amber-900 mt-0.5">Konsumsi Tamu (${meta.tamuCount} Org)</span>`
+                : `<span class="block text-[9.5px] font-bold mt-0.5 ${meta.tamuCount > 0 ? 'text-blue-700' : 'text-emerald-700'}">${meta.guruCount} Guru${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu` : ''}${meta.volumePerOrang > 1 ? ` &times; ${meta.volumePerOrang} Hr` : ''}</span>`);
 
         const combos = typeof getValidPorsiCombinations === 'function'
             ? getValidPorsiCombinations(meta.totalPorsi, hadirDefault, meta.participantMode)
@@ -956,39 +1647,86 @@ function renderKonsumsiTable() {
             `<option value="${esc(c.key)}" ${c.key === curSchemeKey ? 'selected' : ''}>${c.key === curSchemeKey ? '✓ ' : ''}${esc(c.label)}</option>`
         ).join('');
 
+        const totalGabunganNom = (makanMtg ? (Number(makanMtg.nominal) || 0) : 0) + (snackMtg ? (Number(snackMtg.nominal) || 0) : 0);
+        const effectiveBadge = (meta.isAmbiguousEstimate && !grp.isPaired)
+            ? { text: 'Cek Tarif!', cls: 'bg-amber-200 text-amber-950 border-amber-400', title: 'Nominal punya beberapa kemungkinan harga satuan; silakan klik angka harga di bawah bila berbeda dari RKAS' }
+            : (srcBadgeMap[meta.hargaSource] || srcBadgeMap.estimasi);
+        const anyOverSsh = meta.isOverSsh || Boolean(snackMeta?.isOverSsh);
+        const anyNotDiv = !meta.isExactDiv || Boolean(snackMeta && !snackMeta.isExactDiv);
+        const warnPillHtml = anyOverSsh
+            ? `<span class="px-1 py-0 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[8.5px] font-extrabold" title="Melebihi plafon tertinggi SSH">&gt;SSH</span>`
+            : (anyNotDiv ? `<span class="px-1 py-0 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[8.5px] font-extrabold" title="Nominal BKU tidak habis dibagi harga satuan ini">Tak Klop</span>` : '');
+
+        const buildTarifRowLine = (itemMtg, itemMeta, labelTxt, labelCls) => {
+            const unlockBtn = itemMeta.hargaManual
+                ? `<button type="button" onclick="updateMeetingHargaSatuan('${esc(itemMtg.id)}', 0)" class="text-[10px] text-slate-400 hover:text-[#0d5da6] cursor-pointer px-0.5 shrink-0" title="Buka kunci manual &amp; kembalikan ke otomatis RKAS"><i class="fa-solid fa-rotate-left"></i></button>`
+                : '';
+            return `
+            <div class="mt-1 flex items-center justify-between gap-1.5 text-[10px]">
+                <span class="font-bold ${labelCls} shrink-0 whitespace-nowrap">${labelTxt}</span>
+                <span class="inline-flex items-center gap-1 font-semibold text-slate-600 shrink-0">
+                    <span class="whitespace-nowrap tabular-nums">${itemMeta.totalPorsi}p&times;</span>
+                    <input type="text" inputmode="numeric" autocomplete="off" value="${esc(formatKonsumsiPriceInput(itemMeta.hargaSatuan))}" oninput="handleKonsumsiPriceLiveInput(this)" onfocus="this.select()" onchange="updateMeetingHargaSatuan('${esc(itemMtg.id)}', this.value)" class="w-[74px] px-1.5 py-0.5 rounded border ${itemMeta.isOverSsh || !itemMeta.isExactDiv ? 'border-rose-400 bg-rose-50 text-rose-900' : (itemMeta.hargaManual ? 'border-blue-300 bg-blue-50/70 text-blue-950' : (itemMeta.isAmbiguousEstimate ? 'border-amber-400 bg-amber-50 text-amber-950' : 'border-slate-300 bg-white text-slate-800'))} text-right font-mono font-bold text-[11px] tabular-nums outline-none focus:border-[#0d5da6]" title="Klik untuk edit Harga Satuan ${labelTxt} (contoh: 30.000)">
+                    ${unlockBtn}
+                </span>
+            </div>`;
+        };
+
+        const porsiLinesHtml = grp.isPaired
+            ? buildTarifRowLine(makanMtg, meta, `Makan (${fmtRp(meta.nominal, false)})`, 'text-emerald-800')
+              + buildTarifRowLine(snackMtg, snackMeta, `Snack (${fmtRp(snackMeta.nominal, false)})`, 'text-sky-800')
+            : buildTarifRowLine(m, meta, snackMtg && !makanMtg ? 'Snack' : 'Makan', snackMtg && !makanMtg ? 'text-sky-800' : 'text-emerald-800');
+
         const porsiInfoHtml = `
-            <div class="px-1.5 py-1 text-right leading-tight">
-                <div class="font-extrabold text-[11px] text-slate-800">${meta.nominal > 0 ? fmtRp(meta.nominal) : '-'}</div>
-                <div class="text-[9px] font-semibold text-slate-500">${meta.totalPorsi} Porsi &times; ${fmtRp(meta.hargaSatuan, false)}</div>
-                <select onchange="applyMeetingPorsiScheme('${esc(m.id)}', this.value)" class="mt-0.5 w-full px-1 py-0.5 rounded border ${meta.isKlop ? 'border-emerald-300 bg-emerald-50/90 text-emerald-950' : 'border-rose-400 bg-rose-50 text-rose-900'} text-[9.5px] font-extrabold cursor-pointer outline-none" title="Pilih skema pembagian porsi (Jumlah Orang x Jumlah Hari) agar klop dengan ${meta.totalPorsi} Porsi RKAS">
+            <div class="px-2 py-1.5 leading-tight">
+                <div class="flex items-center justify-between gap-1">
+                    <span class="inline-flex items-center gap-0.5">
+                        <span class="px-1 py-0 rounded border text-[8.5px] font-bold ${effectiveBadge.cls}" title="${esc(effectiveBadge.title)}">${esc(effectiveBadge.text)}</span>
+                        ${warnPillHtml}
+                    </span>
+                    <span class="font-extrabold text-[11px] text-slate-900" title="${grp.isPaired ? 'Total gabungan Makan + Snack dalam 1 kegiatan' : 'Nominal BKU'}">${totalGabunganNom > 0 ? fmtRp(totalGabunganNom) : '-'}</span>
+                </div>
+                ${porsiLinesHtml}
+                <select onchange="applyMeetingPorsiScheme('${esc(m.id)}', this.value)" class="mt-1 w-full px-1 py-0.5 rounded border ${meta.isKlop && (!snackMeta || snackMeta.isKlop) ? 'border-emerald-300 bg-emerald-50/90 text-emerald-950' : 'border-rose-400 bg-rose-50 text-rose-900'} text-[9.5px] font-extrabold cursor-pointer outline-none" title="Pilih skema pembagian porsi (Jumlah Orang x Jumlah Hari) agar klop dengan ${meta.totalPorsi} Porsi RKAS">
                     ${schemeOptionsHtml}
                 </select>
             </div>`;
 
         const tamuCellHtml = (meta.tamuCount > 0 || meta.participantMode === 'tamu_only')
-            ? `<input type="text" data-mtg-id="${esc(m.id)}" data-field="ketTamu" value="${esc(meta.ketTamu)}" placeholder="Jabatan/Ket. Tamu" oninput="updateMeetingField('${esc(m.id)}','ketTamu',this.value)" class="w-full px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 border-b border-slate-200 bg-transparent outline-none" title="Jabatan / Keterangan Unsur Tamu">
-               <input type="text" data-mtg-id="${esc(m.id)}" data-field="namaTamu" value="${esc(meta.namaTamu)}" placeholder="Nama Tamu (opsional, kosong = titik-titik)" oninput="updateMeetingField('${esc(m.id)}','namaTamu',this.value)" class="w-full px-1.5 py-0.5 text-[10px] text-blue-800 bg-transparent outline-none" title="Ketik nama tamu jika sudah ada, atau kosongkan agar tercetak garis titik-titik tulis tangan">`
-            : `<div class="px-1.5 py-1 text-[10px] text-emerald-800 font-semibold bg-emerald-50/60 rounded border border-emerald-200/70 leading-tight">
+            ? `<div class="p-1 space-y-0.5">
+                 <input type="text" data-mtg-id="${esc(m.id)}" data-field="ketTamu" value="${esc(meta.ketTamu)}" placeholder="Jabatan/Ket. Tamu" oninput="updateMeetingField('${esc(m.id)}','ketTamu',this.value)" class="w-full px-1.5 py-0.5 text-[10.5px] font-semibold text-slate-800 border-b border-slate-200 bg-transparent outline-none focus:bg-white" title="Jabatan / Keterangan Unsur Tamu">
+                 <input type="text" data-mtg-id="${esc(m.id)}" data-field="namaTamu" value="${esc(meta.namaTamu)}" placeholder="Nama Tamu (kosong = titik-titik)" oninput="updateMeetingField('${esc(m.id)}','namaTamu',this.value)" class="w-full px-1.5 py-0.5 text-[10.5px] text-blue-800 bg-transparent outline-none focus:bg-white" title="Ketik nama tamu jika sudah ada, atau kosongkan agar tercetak garis titik-titik tulis tangan">
+               </div>`
+            : `<div class="m-1 px-2 py-1.5 text-[10.5px] text-emerald-800 font-semibold bg-emerald-50/60 rounded border border-emerald-200/70 leading-snug">
                 <div><i class="fa-solid fa-user-check mr-1 text-emerald-600"></i>${meta.participantMode === 'tukang' ? `${meta.tukangCount} Tukang Internal` : `${meta.guruCount} Guru Internal`}</div>
-                <div class="text-[9px] text-slate-400 font-normal">(Tanpa tamu eksternal)</div>
+                <div class="text-[9.5px] text-slate-400 font-normal">(Tanpa tamu eksternal)</div>
                </div>`;
+
+        const tempatRows = Math.min(3, Math.max(2, Math.ceil((String(m.tempat || '').length || 20) / 22)));
+        const agendaRows = Math.min(4, Math.max(2, Math.ceil((String(m.agenda || '').length || 30) / 30)));
+        const resumeCellHtml = makanMtg
+            ? `<label class="inline-flex flex-col items-center gap-0.5 cursor-pointer" title="Resume/Notulen dicetak khusus pada Konsumsi Makan">
+                 <input type="checkbox" ${makanMtg.cetakResume !== false ? 'checked' : ''} onchange="updateMeetingField('${esc(makanMtg.id)}','cetakResume',this.checked)" class="w-4 h-4 accent-[#107c41] cursor-pointer">
+                 <span class="text-[8.5px] font-bold text-emerald-700">Makan</span>
+               </label>`
+            : `<span class="inline-block text-[9.5px] text-slate-400 font-semibold" title="Resume/Notulen hanya untuk Konsumsi Makan (bukan Snack)">—</span>`;
 
         return `
         <tr class="${rowBg}" data-mtg-id="${esc(m.id)}">
-            <td class="p-1 text-center">
-                <button type="button" onclick="selectMeetingById('${esc(m.id)}')" class="w-full py-1 px-1.5 rounded font-bold cursor-pointer ${isSelected ? 'bg-[#107c41] text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">#${idx + 1}</button>
+            <td class="p-1 text-center min-w-[78px] w-[78px]">
+                <button type="button" onclick="selectMeetingById('${esc(m.id)}')" class="w-full py-1 px-1.5 rounded font-bold cursor-pointer ${isSelected ? 'bg-[#107c41] text-white shadow-2xs' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">#${idx + 1}</button>
                 ${badge}${monthTag}
             </td>
-            <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="nomorBnu" value="${esc(m.nomorBnu)}" oninput="updateMeetingField('${esc(m.id)}','nomorBnu',this.value)" class="excel-cell-input font-bold text-center"></td>
-            <td class="kons-adv-col p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="program" value="${esc(m.program)}" oninput="updateMeetingField('${esc(m.id)}','program',this.value)" class="excel-cell-input text-center"></td>
-            <td class="kons-adv-col p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="kodeKegiatan" value="${esc(m.kodeKegiatan)}" oninput="updateMeetingField('${esc(m.id)}','kodeKegiatan',this.value)" class="excel-cell-input font-mono text-[11px] text-center"></td>
-            <td class="p-0"><input type="date" data-mtg-id="${esc(m.id)}" data-field="tanggal" value="${esc(m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggal',this.value)" class="excel-cell-input"></td>
-            <td class="kons-adv-col p-0"><input type="date" data-mtg-id="${esc(m.id)}" data-field="tanggalLunas" value="${esc(m.tanggalLunas || m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggalLunas',this.value)" class="excel-cell-input"></td>
-            <td class="kons-adv-col p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="waktu" value="${esc(m.waktu)}" oninput="updateMeetingField('${esc(m.id)}','waktu',this.value)" class="excel-cell-input"></td>
-            <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="tempat" value="${esc(m.tempat || '')}" oninput="updateMeetingField('${esc(m.id)}','tempat',this.value)" class="excel-cell-input"></td>
-            <td class="p-0"><input type="text" data-mtg-id="${esc(m.id)}" data-field="agenda" value="${esc(m.agenda)}" oninput="updateMeetingField('${esc(m.id)}','agenda',this.value)" class="excel-cell-input font-medium"></td>
-            <td class="p-0 bg-slate-50/70 whitespace-nowrap">${porsiInfoHtml}</td>
-            <td class="p-0.5 text-center whitespace-nowrap">
+            <td class="p-0 min-w-[68px] w-[68px]"><input type="text" data-mtg-id="${esc(m.id)}" data-field="nomorBnu" value="${esc(m.nomorBnu)}" oninput="updateMeetingField('${esc(m.id)}','nomorBnu',this.value)" class="excel-cell-input font-bold text-center !px-1"></td>
+            <td class="kons-adv-col p-0 min-w-[66px] w-[66px]"><input type="text" data-mtg-id="${esc(m.id)}" data-field="program" value="${esc(m.program)}" oninput="updateMeetingField('${esc(m.id)}','program',this.value)" class="excel-cell-input text-center !px-1 text-[11px]"></td>
+            <td class="kons-adv-col p-0 min-w-[116px] w-[116px]"><input type="text" data-mtg-id="${esc(m.id)}" data-field="kodeKegiatan" value="${esc(m.kodeKegiatan)}" oninput="updateMeetingField('${esc(m.id)}','kodeKegiatan',this.value)" class="excel-cell-input font-mono text-[10.5px] text-center !px-1"></td>
+            <td class="p-0 min-w-[106px] w-[106px]"><input type="date" data-mtg-id="${esc(m.id)}" data-field="tanggal" value="${esc(m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggal',this.value)" class="excel-cell-input text-[11px] !px-1"></td>
+            <td class="kons-adv-col p-0 min-w-[106px] w-[106px]"><input type="date" data-mtg-id="${esc(m.id)}" data-field="tanggalLunas" value="${esc(m.tanggalLunas || m.tanggal)}" onchange="updateMeetingField('${esc(m.id)}','tanggalLunas',this.value)" class="excel-cell-input text-[11px] !px-1"></td>
+            <td class="kons-adv-col p-0 min-w-[104px] w-[104px]"><input type="text" data-mtg-id="${esc(m.id)}" data-field="waktu" value="${esc(m.waktu)}" oninput="updateMeetingField('${esc(m.id)}','waktu',this.value)" class="excel-cell-input text-[11px] !px-1.5"></td>
+            <td class="p-0 min-w-[144px] max-w-[176px]"><textarea rows="${tempatRows}" data-mtg-id="${esc(m.id)}" data-field="tempat" oninput="updateMeetingField('${esc(m.id)}','tempat',this.value)" class="kons-wrap-textarea text-slate-700">${esc(m.tempat || '')}</textarea></td>
+            <td class="p-0 min-w-[205px] max-w-[260px]"><textarea rows="${agendaRows}" data-mtg-id="${esc(m.id)}" data-field="agenda" oninput="updateMeetingField('${esc(m.id)}','agenda',this.value)" class="kons-wrap-textarea font-medium text-slate-900">${esc(m.agenda || '')}</textarea></td>
+            <td class="p-0 bg-slate-50/70 min-w-[238px]">${porsiInfoHtml}</td>
+            <td class="p-1 text-center whitespace-nowrap min-w-[112px]">
                 <div class="inline-flex items-center gap-0.5">
                     <input type="number" data-mtg-id="${esc(m.id)}" data-field="jumlahPeserta" min="1" max="200" value="${esc(meta.jumlahPeserta)}" placeholder="${hadirDefault}" onchange="updateMeetingField('${esc(m.id)}','jumlahPeserta',this.value===''?'':Math.max(1,parseInt(this.value,10)||1))" class="w-11 px-1 py-0.5 rounded border border-slate-300 text-center font-extrabold text-[#107c41] bg-white" title="Jumlah Orang / Peserta per Hari">
                     <span class="text-[9px] font-bold text-slate-400">&times;</span>
@@ -997,20 +1735,20 @@ function renderKonsumsiTable() {
                 </div>
                 ${compBadge}
             </td>
-            <td class="p-0.5">${tamuCellHtml}</td>
-            <td class="p-0"><select data-mtg-id="${esc(m.id)}" data-field="notulisId" onchange="updateMeetingField('${esc(m.id)}','notulisId',this.value)" class="excel-cell-input bg-transparent">${notulisOpts}</select></td>
-            <td class="p-1 text-center"><input type="checkbox" ${m.cetakResume !== false ? 'checked' : ''} onchange="updateMeetingField('${esc(m.id)}','cetakResume',this.checked)" class="w-4 h-4 accent-[#107c41] cursor-pointer" title="Centang agar mencetak Resume/Notulen"></td>
-            <td class="p-1 text-center whitespace-nowrap">
-                <button type="button" onclick="openResumeEditor('${esc(m.id)}')" class="px-2 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold text-[10px] cursor-pointer mr-1" title="Isi / Edit Resume">Isi</button>
-                <button type="button" onclick="deleteMeeting('${esc(m.id)}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button>
+            <td class="p-0 min-w-[164px]">${tamuCellHtml}</td>
+            <td class="p-0 min-w-[136px]"><select data-mtg-id="${esc(m.id)}" data-field="notulisId" onchange="updateMeetingField('${esc(m.id)}','notulisId',this.value)" class="excel-cell-input bg-transparent cursor-pointer">${notulisOpts}</select></td>
+            <td class="p-1 text-center min-w-[56px]">${resumeCellHtml}</td>
+            <td class="p-1 text-center whitespace-nowrap min-w-[76px]">
+                ${makanMtg ? `<button type="button" onclick="openResumeEditor('${esc(makanMtg.id)}')" class="px-2 py-1 rounded bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold text-[10px] cursor-pointer mr-1" title="Isi / Edit Resume (Makan)">Isi</button>` : ''}
+                <button type="button" onclick="deleteMeetingGroup('${esc(m.id)}')" class="px-2 py-1 rounded bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-[10px] cursor-pointer" title="${grp.isPaired ? 'Hapus paket Makan + Snack ini' : 'Hapus rapat ini'}"><i class="fa-solid fa-trash"></i></button>
             </td>
         </tr>`;
     }).join('');
     const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus('konsumsi') : null;
     if (focus && typeof buildFocusedBnuTableFooterRow === 'function') {
         const mk = appState.activeMonth || 'all';
-        const fullInMonth = mk === 'all' ? (appState.meetings || []).length : (appState.meetings || []).filter(m => getMeetingMonthKey(m) === mk).length;
-        tbody.innerHTML += buildFocusedBnuTableFooterRow(visCols, filtered.length, fullInMonth, focus.noBukti, 'baris konsumsi');
+        const fullGroupsCount = buildUnifiedKonsumsiGroups(mk === 'all' ? (appState.meetings || []) : (appState.meetings || []).filter(m => getMeetingMonthKey(m) === mk)).length;
+        tbody.innerHTML += buildFocusedBnuTableFooterRow(visCols, groups.length, fullGroupsCount, focus.noBukti, 'kegiatan konsumsi');
     }
 }
 
@@ -1049,9 +1787,16 @@ function updateMeetingField(id, field, value) {
         const nowIsTamu = typeof isKonsumsiTamuEntry === 'function' ? isKonsumsiTamuEntry(mtg.kodeKegiatan, mtg.agenda) : false;
         if (nowIsTamu !== prevWasTamu || field === 'kodeKegiatan') {
             const empCount = appState.employees.filter(e => e.hadir).length || 10;
-            const smartNow = inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program);
+            const pairedFirst = findPairedConsumptionMeetings(mtg)[0] || null;
+            const smartNow = inferSmartKonsumsiFromNominal(mtg.nominal, mtg.agenda, mtg.kodeKegiatan, empCount, mtg.program, '', {
+                pairedNominal: Number(pairedFirst?.nominal) || 0,
+                manualHarga: mtg.hargaManual ? Number(mtg.hargaSatuan) : 0
+            });
             if (nowIsTamu !== prevWasTamu) {
-                mtg.hargaSatuan = smartNow.hargaSatuan;
+                if (!mtg.hargaManual) {
+                    mtg.hargaSatuan = smartNow.hargaSatuan;
+                    mtg.hargaSource = smartNow.hargaSource || 'estimasi';
+                }
                 mtg.totalPorsi = smartNow.totalPorsi;
                 mtg.jumlahPeserta = smartNow.jumlahPeserta;
                 mtg.volumePerOrang = smartNow.volumePerOrang;
@@ -1106,8 +1851,14 @@ function updateMeetingField(id, field, value) {
                     }
                     if (modeToggled && typeof inferSmartKonsumsiFromNominal === 'function') {
                         const empCount = appState.employees.filter(e => e.hadir).length || 10;
-                        const pSmart = inferSmartKonsumsiFromNominal(pMtg.nominal, pMtg.agenda, pMtg.kodeKegiatan, empCount, pMtg.program);
-                        pMtg.hargaSatuan = pSmart.hargaSatuan;
+                        const pSmart = inferSmartKonsumsiFromNominal(pMtg.nominal, pMtg.agenda, pMtg.kodeKegiatan, empCount, pMtg.program, '', {
+                            pairedNominal: Number(mtg.nominal) || 0,
+                            manualHarga: pMtg.hargaManual ? Number(pMtg.hargaSatuan) : 0
+                        });
+                        if (!pMtg.hargaManual) {
+                            pMtg.hargaSatuan = pSmart.hargaSatuan;
+                            pMtg.hargaSource = pSmart.hargaSource || 'estimasi';
+                        }
                         pMtg.totalPorsi = pSmart.totalPorsi;
                         pMtg.jumlahPeserta = pSmart.jumlahPeserta;
                         pMtg.volumePerOrang = pSmart.volumePerOrang;
@@ -1174,6 +1925,21 @@ function deleteMeeting(id) {
     renderKonsumsiActivePrintSheets();
 }
 
+function deleteMeetingGroup(primaryId) {
+    const groups = buildUnifiedKonsumsiGroups(appState.meetings);
+    const grp = groups.find(g => g.id === primaryId || g.members.some(x => x.id === primaryId));
+    if (!grp) { deleteMeeting(primaryId); return; }
+    if (groups.length <= 1) { toast('Minimal harus tersisa 1 data kegiatan rapat.', 'error'); return; }
+    const rmIds = new Set(grp.members.map(x => x.id));
+    appState.meetings = appState.meetings.filter(m => !rmIds.has(m.id));
+    if (appState.activeMeetingIndex >= appState.meetings.length) appState.activeMeetingIndex = Math.max(0, appState.meetings.length - 1);
+    saveState();
+    renderAllMonthBars();
+    renderKonsumsiTable();
+    renderKonsumsiActivePrintSheets();
+    toast(grp.isPaired ? `Paket rapat Makan & Snack [${grp.primary.nomorBnu}] dihapus.` : `Data rapat [${grp.primary.nomorBnu}] dihapus.`, 'info');
+}
+
 // --- SMART IMPOR & IMPOR MANUAL KONSUMSI ---
 function openKonsumsiArkasModal() {
     konsArkasCandidates = [];
@@ -1186,8 +1952,33 @@ function openKonsumsiArkasModal() {
 }
 
 function draftsToKonsumsiCandidates(draftList) {
-    return draftList.map(d => {
-        const isSnack = /\b(snack|kudapan|kue|ringan)\b/i.test(d.uraian);
+    const subTypes = draftList.map(d =>
+        typeof detectKonsumsiSubtypeFromText === 'function'
+            ? detectKonsumsiSubtypeFromText(d.uraian)
+            : (/\b(snack|snak|kudapan|kue|ringan)\b|snackbox/i.test(d.uraian) ? 'snack' : 'makan')
+    );
+    const byBnu = new Map();
+    draftList.forEach((d, idx) => {
+        const key = `${getDraftMonthKey(d)}||${String(d.noBukti || idx).replace(/\s+/g, '').trim().toUpperCase()}`;
+        if (!byBnu.has(key)) byBnu.set(key, []);
+        byBnu.get(key).push(idx);
+    });
+    byBnu.forEach(idxList => {
+        if (idxList.length === 2) {
+            const [a, b] = idxList;
+            const nA = Math.max(0, Math.round(Number(draftList[a].jumlah) || 0));
+            const nB = Math.max(0, Math.round(Number(draftList[b].jumlah) || 0));
+            if (subTypes[a] !== 'snack' && subTypes[b] !== 'snack' && nA > 0 && nB > 0 && nA !== nB) {
+                const ratio = Math.max(nA, nB) / Math.min(nA, nB);
+                if (ratio >= 1.15 && ratio <= 4.0) {
+                    subTypes[nA > nB ? a : b] = 'makan';
+                    subTypes[nA > nB ? b : a] = 'snack';
+                }
+            }
+        }
+    });
+    return draftList.map((d, idx) => {
+        const isSnack = subTypes[idx] === 'snack';
         const isKombel = /\b(komunitas\s+belajar|kombel)\b/i.test(String(d.uraian || '')) || String(d.program || '').startsWith('04.06');
         return {
             selected: true,

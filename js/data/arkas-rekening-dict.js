@@ -329,7 +329,6 @@ const DIRECT_TF_NON_SIPLAH_REKENING = new Set([
     '5.1.02.02.01.0037', // Pendaftaran Lomba / Jasa Juri Perlombaan
     '5.1.02.02.01.0059', // Tagihan Telepon
     '5.1.02.02.01.0060', // Tagihan Air / PDAM
-    '5.1.02.02.01.0061', // Tagihan Listrik (PLN)
     '5.1.02.02.01.0062', // Langganan Jurnal / Surat Kabar / Majalah
     '5.1.02.02.01.0063', // Internet / WiFi / Bandwidth Berlangganan (baris non-kuota)
     '5.1.02.02.01.0064', // Paket / Pengiriman
@@ -337,6 +336,38 @@ const DIRECT_TF_NON_SIPLAH_REKENING = new Set([
     '5.1.02.02.01.0066', // Registrasi / Keanggotaan
     '5.1.02.02.01.0067'  // Pembayaran Bea & Perizinan
 ]);
+
+// ==================== SUMBER TUNGGAL KATEGORI PASTI BERDASARKAN KODE REKENING ARKAS ====================
+// Menjamin drafts, bkuLedger, Referensi BKU, Audit BNU, dan Buka SPJ SELALU 100% seragam.
+function resolveCanonicalLockedCategory(rekening, uraian = '') {
+    const rek = String(rekening || '').replace(/\s+/g, '').trim();
+    const ur = String(uraian || '').trim();
+    const isGoodsOrAsset = /^(5\.1\.02\.01\.|5\.2\.)/.test(rek);
+    if (rek === '5.1.02.02.01.0013') return 'honor';
+    if (rek === '5.1.02.02.01.0016') return 'tukang';
+    if (rek === '5.1.02.02.01.0029' || /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(ur)) return 'ekskul';
+    if (rek === '5.1.02.02.01.0061' || (!isGoodsOrAsset && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(ur) && !/\b(kabel|lampu|stop\s*kontak|saklar|fitting|mcb)\b/i.test(ur))) return 'listrik';
+    if (rek.startsWith('5.1.02.04.')) return 'transpor';
+    if (/^5\.1\.02\.01\.01\.005[2-8]$/.test(rek)) return 'konsumsi';
+    if (rek === '5.1.02.02.01.0063' && /\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa))\b/i.test(ur)) return 'kuota';
+    return '';
+}
+
+function resolveCanonicalCategoryByRekening(rekening, uraian = '', existingCat = '', program = '') {
+    const rek = String(rekening || '').replace(/\s+/g, '').trim();
+    const ur = String(uraian || '').trim();
+    const cur = String(existingCat || '').trim();
+    const locked = resolveCanonicalLockedCategory(rek, ur);
+    if (locked) return locked;
+    // Lindungi 5.1.02.01.01.0031 (Alat Listrik: Kabel/Lampu) agar tidak pernah salah masuk ke kategori listrik
+    if (rek === '5.1.02.01.01.0031' && cur === 'listrik') return 'spj';
+    // Lindungi 5.1.02.02.01.0063 baris WiFi/Bandwidth agar tidak pernah tercampur jadi kuota atau listrik
+    if (rek === '5.1.02.02.01.0063' && cur === 'listrik') return 'non_siplah';
+    if (cur && ['spj', 'non_siplah', 'konsumsi', 'honor', 'tukang', 'ekskul', 'kuota', 'listrik', 'transpor'].includes(cur)) {
+        return cur;
+    }
+    return smartClassifyArkas2027(rek, ur, program).kategori || 'spj';
+}
 
 function isLockedCategoryRekening(rekening, kategori = '') {
     const rek = String(rekening || '').replace(/\s+/g, '').trim();
@@ -346,7 +377,7 @@ function isLockedCategoryRekening(rekening, kategori = '') {
     if (kat === 'tukang' && (!rek || rek === '5.1.02.02.01.0016')) return true;
     if (rek === '5.1.02.02.01.0016') return true;
     if (kat === 'ekskul' && (!rek || rek === '5.1.02.02.01.0029')) return true;
-    if (rek === '5.1.02.02.01.0029' && kat === 'ekskul') return true;
+    if (rek === '5.1.02.02.01.0029') return true;
     if (kat === 'listrik' && (!rek || rek === '5.1.02.02.01.0061')) return true;
     if (rek === '5.1.02.02.01.0061') return true;
     if (kat === 'transpor' && (!rek || rek.startsWith('5.1.02.04.'))) return true;
@@ -1016,6 +1047,10 @@ function switchFiscalYearWorkspace(targetYear, silent = false) {
 
     if (typeof saveState === 'function') saveState({ immediate: true });
     if (typeof initAllViews === 'function') initAllViews();
+    if (typeof renderCalendarApiStatusBadge === 'function') renderCalendarApiStatusBadge();
+    if (typeof ensureCalendarYearsSynced === 'function') {
+        ensureCalendarYearsSynced([parseInt(yr, 10)], { background: true }).catch(() => {});
+    }
     if (!silent && typeof toast === 'function') {
         toast(`Berpindah ke ${ws.title} (Tahun Anggaran ${yr} • ${(ws.drafts || []).length} transaksi belanja).`, 'success');
     }

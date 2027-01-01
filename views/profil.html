@@ -1,20 +1,32 @@
 <!-- ================================================================= -->
 <!-- MODUL 4: PROFIL SEKOLAH, KOP 2 LOGO & MASTER PEGAWAI              -->
 <!-- ================================================================= -->
-<section id="mod-profil" class="hidden space-y-5">
-    <div class="spj-card p-5 space-y-4">
+<section id="mod-profil" class="hidden space-y-4">
+    <!-- TAB FOKUS 4 LANGKAH PROFIL & PEGAWAI (TANPA SCROLL PANJANG MENUMPUK) -->
+    <div class="sheet-tab-strip spj-tab-scroller flex items-center" role="tablist" aria-label="Pengaturan Profil Sekolah &amp; Pegawai">
+        <button type="button" id="profil-tab-sekolah" onclick="switchProfilTab('sekolah')" class="sheet-tab active px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>1. Identitas &amp; Kop Surat</span></button>
+        <button type="button" id="profil-tab-pegawai" onclick="switchProfilTab('pegawai')" class="sheet-tab px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>2. Daftar Guru &amp; Pegawai</span></button>
+        <button type="button" id="profil-tab-ekskul" onclick="switchProfilTab('ekskul')" class="sheet-tab px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>3. Pembina Ekskul Luar</span></button>
+        <button type="button" id="profil-tab-keamanan" onclick="switchProfilTab('keamanan')" class="sheet-tab px-3.5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"><span>4. Keamanan Brankas</span></button>
+    </div>
+
+    <p class="text-xs text-slate-500">
+        1. Isi identitas &amp; kop 2 logo &rarr; 2. Lengkapi daftar guru &amp; pegawai (untuk Rapat &amp; SK Honor) &rarr; 3. Tambah pembina ekskul luar bila ada
+    </p>
+
+    <div id="profil-pane-sekolah" class="spj-card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-                <h2 class="font-extrabold text-base text-slate-900"><i class="fa-solid fa-school text-[#107c41] mr-1.5"></i>Profil Sekolah &amp; Kop Surat Terpusat (2 Logo)</h2>
-                <p class="text-xs text-slate-500">Berlaku otomatis untuk seluruh dokumen cetak SPJ, Konsumsi Rapat, dan Honorarium.</p>
+                <h2 class="font-bold text-sm sm:text-base text-[#0f172a]">Identitas Sekolah &amp; Kop Surat (2 Logo)</h2>
+                <p class="text-xs text-slate-500">Berlaku otomatis untuk seluruh dokumen cetak SPJ, Konsumsi, Honor, dan SPPD.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <div class="text-xs bg-emerald-50 border border-emerald-200 text-emerald-900 px-2.5 py-1.5 rounded-xl">
-                    <span class="font-semibold">KS Terdeteksi di Pegawai:</span>
-                    <span id="prof-auto-kepsek-badge" class="font-bold ml-1">-</span>
+                <div class="text-xs bg-slate-50 border border-slate-200 text-slate-700 px-3 py-1.5 rounded-lg">
+                    <span class="text-slate-500">Kepala Sekolah:</span>
+                    <span id="prof-auto-kepsek-badge" class="font-semibold text-[#0f172a] ml-1">-</span>
                 </div>
-                <button type="button" onclick="openResetConfirmModal()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">
-                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset Default
+                <button type="button" onclick="openResetConfirmModal()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold cursor-pointer transition">
+                    Reset Default
                 </button>
             </div>
         </div>
@@ -22,8 +34,8 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
             <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block font-semibold text-slate-600 mb-1">Kop Instansi (Baris 1 &amp; 2)</label>
-                    <textarea id="prof-instansi" rows="2" oninput="saveSchoolProfile()" class="w-full rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600"></textarea>
+                    <label class="block font-semibold text-slate-600 mb-1">Kop Instansi (Pemda / Yayasan)</label>
+                    <textarea id="prof-instansi" rows="2" oninput="saveSchoolProfile()" placeholder="PEMERINTAH KABUPATEN BANDUNG BARAT" class="w-full rounded-xl border border-slate-300 p-2.5 outline-none focus:border-emerald-600"></textarea>
                 </div>
                 <div>
                     <label class="block font-semibold text-slate-600 mb-1">Nama Sekolah &amp; NPSN</label>
@@ -105,9 +117,9 @@
                 <div class="col-span-2 pt-2 border-t border-slate-200">
                     <label class="flex justify-between font-semibold text-slate-700 mb-1">
                         <span>Jarak Logo Kiri &amp; Kanan ke Teks</span>
-                        <span class="logo-offset-label text-[#107c41]">4%</span>
+                        <span class="logo-offset-label text-[#0d5da6] tabular-nums">4%</span>
                     </label>
-                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#107c41]">
+                    <input type="range" min="0" max="22" step="1" value="4" oninput="updateLogoOffset(this.value)" class="logo-offset-slider w-full accent-[#0d5da6]">
                     <div class="flex justify-between text-[10px] text-slate-400">
                         <span>Melebar (Tepi)</span>
                         <span>Mendekat ke Teks</span>
@@ -119,27 +131,27 @@
     </div>
 
     <!-- Master Daftar Guru & Pegawai -->
-    <div id="master-employees-card" class="spj-card p-5 space-y-4">
+    <div id="master-employees-card" class="hidden spj-card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-users text-[#0d5da6] mr-1.5"></i>Master Daftar Guru &amp; Pegawai (Rapat, Konsumsi &amp; SK Honor)</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Lengkapi <strong>Status</strong>, <strong>Jabatan</strong>, <strong>Tugas/Mengajar Kelas</strong>, <strong>TTL</strong>, <strong>Pendidikan</strong>, dan <strong>Alamat</strong> di sini agar otomatis mengisi <strong>SK Honor</strong> (khusus Guru Honorer, Tenaga Perpustakaan, OPS &amp; Penjaga Sekolah berstatus Honorer).</p>
+                <p class="text-xs text-slate-500 mt-0.5">Unggah <strong>Daftar Guru &amp; Daftar Tendik Dapodik (.xlsx)</strong> agar NIP, Status, Kepala Sekolah, Bendahara BOS, TTL &amp; Alamat terisi otomatis untuk Rapat, SPPD &amp; SK Honor.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="syncHonorerFromDaftarHonorToEmployees()" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#107c41] border border-emerald-200 transition" title="Tambahkan penerima dari Daftar Honor yang belum terdaftar di Master Pegawai">
-                    <i class="fa-solid fa-user-check"></i> + Tarik Honorer dari Daftar Honor
+                <button type="button" onclick="openImportEmployeesModal()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#edf4fc] hover:bg-[#dfecfa] text-[#0d5da6] border border-[#b9d2ec] transition" title="Unggah file Excel Daftar Guru dan Daftar Tendik langsung dari Dapodik">
+                    <i class="fa-solid fa-file-excel text-[12px]"></i><span>Impor Dapodik (Guru &amp; Tendik)</span>
                 </button>
-                <button type="button" onclick="openImportEmployeesModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
-                    <i class="fa-solid fa-file-import"></i> Impor Guru (Excel / Paste)
+                <button type="button" onclick="syncHonorerFromDaftarHonorToEmployees()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 transition" title="Tambahkan penerima dari Daftar Honor yang belum terdaftar di Master Pegawai">
+                    <span>+ Tarik Honorer dari Daftar Honor</span>
                 </button>
-                <button type="button" onclick="toggleAllEmployeesHadir(true)" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
+                <button type="button" onclick="toggleAllEmployeesHadir(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">
                     Centang Semua
                 </button>
-                <button type="button" onclick="toggleAllEmployeesHadir(false)" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300">
+                <button type="button" onclick="toggleAllEmployeesHadir(false)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-slate-200">
                     Kosongkan
                 </button>
-                <button type="button" onclick="addEmployeeRow()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
-                    <i class="fa-solid fa-user-plus"></i> Tambah Pegawai
+                <button type="button" onclick="addEmployeeRow()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
+                    <span>+ Tambah Pegawai</span>
                 </button>
             </div>
         </div>
@@ -184,8 +196,55 @@
         </datalist>
     </div>
 
+    <!-- Master Pembina / Pelatih Ekstrakurikuler (Luar Sekolah / Non-Guru) -->
+    <div id="master-ekskul-trainers-card" class="hidden spj-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="font-bold text-sm text-[#0f172a]">Master Pembina / Pelatih Ekstrakurikuler (Luar Sekolah / Non-Guru)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Khusus pelatih/pembina ekstrakurikuler dari <strong>luar sekolah (Non-Guru)</strong>. Disimpan terpisah agar <strong>tidak ikut masuk</strong> ke Daftar Hadir Rapat Guru, Konsumsi Kombel, maupun SK Honor 1 Tahun, tetapi otomatis menyuplai <strong>Honor Pembina Ekskul, Jadwal Latihan &amp; SK Pembina Ekskul</strong>.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="syncEkskulTrainersToPeriods(false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 transition" title="Terapkan daftar Pembina Ekskul Luar Sekolah ini ke seluruh bulan Honor Pembina Ekskul &amp; SK Pembina Ekskul (nominal BKU tetap klop)">
+                    <span>Terapkan ke Semua Bulan Ekskul</span>
+                </button>
+                <button type="button" onclick="addEkskulTrainerRow()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent transition">
+                    <span>+ Tambah Pembina Luar</span>
+                </button>
+            </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl spj-table-contain">
+            <table class="w-full excel-grid text-xs">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-700 font-bold text-center">
+                        <th class="py-2 px-1.5 w-11">Aktif</th>
+                        <th class="py-2 px-1.5 w-9">No</th>
+                        <th class="py-2 px-2 text-left min-w-[190px]">Nama Pembina / Pelatih</th>
+                        <th class="py-2 px-2 min-w-[150px]">NIK / No. KTA / NUPTK</th>
+                        <th class="py-2 px-2 min-w-[180px]">Asal / Status</th>
+                        <th class="py-2 px-2 min-w-[155px]">Bidang Ekstrakurikuler</th>
+                        <th class="py-2 px-2 min-w-[165px]">Jadwal Latihan Rutin</th>
+                        <th class="py-2 px-2 min-w-[175px]">No. HP / Alamat</th>
+                        <th class="py-2 px-1.5 w-11">Hapus</th>
+                    </tr>
+                </thead>
+                <tbody id="ekskul-trainers-tbody"></tbody>
+            </table>
+        </div>
+        <datalist id="ekskul-bidang-list">
+            <option value="PRAMUKA"></option>
+            <option value="SENI TARI"></option>
+            <option value="PENCAK SILAT"></option>
+            <option value="KARATE"></option>
+            <option value="FUTSAL / OLAHRAGA"></option>
+            <option value="DRUMBAND / MUSIK"></option>
+            <option value="BTQ / KEAGAMAAN"></option>
+            <option value="PASKIBRA"></option>
+            <option value="ENGLISH CLUB"></option>
+        </datalist>
+    </div>
+
     <!-- Kartu Keamanan, Enkripsi Brankas (AES-256) & Mode Localhost -->
-    <div id="card-profil-security" class="spj-card p-5 space-y-4">
+    <div id="card-profil-security" class="hidden spj-card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
                 <h3 class="font-extrabold text-base text-slate-900">

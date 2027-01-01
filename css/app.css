@@ -50,25 +50,61 @@
         --p-radius-xl: 18px;
 
         /* =================================================================
-           LAYER 2: SEMANTIC TOKENS (Makna Permukaan, Teks, Garis & Fokus)
+           LAYER 2: SEMANTIC TOKENS — TEMA 1 (DEFAULT): FIGMA UI3 CLEAN
            ================================================================= */
         --spj-bg-canvas: #f3f6fb;
+        --spj-canvas-pattern: radial-gradient(circle at 18% 0%, rgba(13, 93, 166, 0.045) 0%, transparent 48%);
         --spj-bg-surface: var(--p-slate-0);
         --spj-bg-subtle: var(--p-slate-50);
         --spj-bg-muted: var(--p-slate-100);
         --spj-bg-stage: var(--p-slate-150);
+        --spj-header-bg: rgba(255, 255, 255, 0.96);
+        --spj-header-border: #e2e8f0;
+        --spj-footer-bg: #ffffff;
         --spj-navy: var(--p-slate-950);
+        --spj-sidebar-start: #0d5da6;
+        --spj-sidebar-end: #0b4f90;
+        --spj-sidebar-parent-bg: #084078;
+        --spj-sidebar-accent: #38bdf8;
+        --spj-sidebar-pocket-start: #f5f9ff;
+        --spj-sidebar-pocket-end: #e7f1fe;
+        --spj-sidebar-pocket-border: #bae6fd;
+        --spj-sidebar-subtext: #1e3a5f;
+        --spj-sidebar-subhover: #dbeafe;
         --spj-brand-primary: var(--p-blue-600);
         --spj-brand-mid: var(--p-blue-700);
         --spj-brand-deep: var(--p-blue-800);
         --spj-brand-soft: var(--p-blue-50);
+        --spj-brand-rgb: 13, 93, 166;
+        --spj-tab-dock-start: #edf3fa;
+        --spj-tab-dock-end: #e2ecf8;
+        --spj-tab-dock-border: #c4d7ec;
+        --spj-tab-active-start: #1368b6;
+        --spj-tab-active-end: #0d5da6;
+        --spj-table-head-bg: #eef3f9;
+        --spj-table-head-text: #1e293b;
+        --spj-table-border: #dde5f0;
+        --spj-table-border-strong: #c8d6e6;
+        --spj-table-stripe: #fafcfe;
+        --spj-table-hover: #f0f6fd;
+        --spj-card-bg: #ffffff;
+        --spj-card-border: #d8e3f0;
+        --spj-btn-sec-bg: #f8fbff;
+        --spj-btn-sec-hover: #eef4fc;
+        --spj-btn-sec-border: #ccd9ea;
+        --spj-btn-sec-text: #1e293b;
+        --spj-row-selected-bg: #eaf3fc;
+        --spj-pill-bg: #e1effe;
+        --spj-pill-border: #b6d5f6;
+        --spj-pill-text: #0b4f90;
+        --spj-cell-soft-bg: #f3f7fc;
         --spj-status-ok: var(--p-emerald-600);
         --spj-status-warn: var(--p-amber-600);
         --spj-status-danger: var(--p-rose-600);
         --spj-text-primary: var(--p-slate-900);
         --spj-text-secondary: var(--p-slate-700);
         --spj-text-muted: var(--p-slate-500);
-        --spj-border-subtle: rgba(15, 23, 42, 0.085);
+        --spj-border-subtle: rgba(15, 23, 42, 0.09);
         --spj-border-strong: var(--p-slate-300);
         --spj-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px rgba(13, 93, 166, 0.38);
 
@@ -79,12 +115,252 @@
         --spj-radius-lg: var(--p-radius-lg);
         --spj-radius-xl: var(--p-radius-xl);
         --spj-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.035), 0 4px 14px -3px rgba(15, 23, 42, 0.045);
-        --spj-shadow-card-hover: 0 6px 16px -4px rgba(15, 23, 42, 0.07), 0 12px 26px -8px rgba(13, 93, 166, 0.11);
+        --spj-shadow-card-hover: 0 6px 16px -4px rgba(15, 23, 42, 0.07), 0 12px 26px -8px rgba(var(--spj-brand-rgb), 0.12);
         --spj-shadow-float: 0 22px 48px -12px rgba(15, 23, 42, 0.22), 0 4px 14px rgba(15, 23, 42, 0.06);
         --spj-toolbar-bg: var(--p-slate-950);
         --spj-tab-strip-bg: #eef2f7;
         --spj-doc-zoom: 1;
         --spj-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* TEMA 2 (FIGMA): FIGMA WARM CANVAS — Alabaster Hangat & Charcoal Elegan */
+    html[data-spj-theme="figma-figjam"] {
+        --spj-bg-canvas: #f5f2eb;
+        --spj-canvas-pattern: radial-gradient(circle at 82% 8%, rgba(180, 130, 70, 0.065) 0%, transparent 45%), radial-gradient(circle at 12% 90%, rgba(59, 91, 219, 0.045) 0%, transparent 45%);
+        --spj-bg-surface: #ffffff;
+        --spj-bg-stage: #eae5da;
+        --spj-header-bg: rgba(255, 253, 249, 0.96);
+        --spj-header-border: #e3dcd0;
+        --spj-footer-bg: #fcfaf6;
+        --spj-sidebar-start: #2b3446;
+        --spj-sidebar-end: #1e2533;
+        --spj-sidebar-parent-bg: #151b26;
+        --spj-sidebar-accent: #f59e0b;
+        --spj-sidebar-pocket-start: #fcfaf5;
+        --spj-sidebar-pocket-end: #f2ede2;
+        --spj-sidebar-pocket-border: #ded5c3;
+        --spj-sidebar-subtext: #292524;
+        --spj-sidebar-subhover: #ebe4d5;
+        --spj-brand-primary: #3b5bdb;
+        --spj-brand-mid: #304bc4;
+        --spj-brand-deep: #243a9e;
+        --spj-brand-soft: #eef2ff;
+        --spj-brand-rgb: 59, 91, 219;
+        --spj-tab-dock-start: #efeae0;
+        --spj-tab-dock-end: #e6dfd2;
+        --spj-tab-dock-border: #d5cbb8;
+        --spj-tab-active-start: #4665e2;
+        --spj-tab-active-end: #3b5bdb;
+        --spj-table-head-bg: #f1ede4;
+        --spj-table-head-text: #292524;
+        --spj-table-border: #e2dbd0;
+        --spj-table-border-strong: #cfc6b6;
+        --spj-table-stripe: #fcfbf8;
+        --spj-table-hover: #f5f1e7;
+        --spj-card-bg: #fffdf9;
+        --spj-card-border: #ded6c7;
+        --spj-btn-sec-bg: #faf6ee;
+        --spj-btn-sec-hover: #f1eadc;
+        --spj-btn-sec-border: #d7ccb8;
+        --spj-btn-sec-text: #292524;
+        --spj-row-selected-bg: #f2ece0;
+        --spj-pill-bg: #ebe3d3;
+        --spj-pill-border: #d1c3a9;
+        --spj-pill-text: #2b3446;
+        --spj-cell-soft-bg: #f7f3ea;
+        --spj-border-subtle: rgba(41, 37, 36, 0.1);
+    }
+
+    /* TEMA 3 (FIGMA): FIGMA DEV BLUEPRINT — Mist Teal & Technical Micro-Dot Grid */
+    html[data-spj-theme="figma-blueprint"] {
+        --spj-bg-canvas: #edf4f6;
+        --spj-canvas-pattern: radial-gradient(rgba(14, 116, 144, 0.12) 1px, transparent 1px);
+        --spj-bg-surface: #ffffff;
+        --spj-bg-stage: #e1ecef;
+        --spj-header-bg: rgba(250, 253, 254, 0.96);
+        --spj-header-border: #cfe1e6;
+        --spj-footer-bg: #f8fcfd;
+        --spj-sidebar-start: #0f5f68;
+        --spj-sidebar-end: #0a464e;
+        --spj-sidebar-parent-bg: #07363c;
+        --spj-sidebar-accent: #2dd4bf;
+        --spj-sidebar-pocket-start: #f3fbfc;
+        --spj-sidebar-pocket-end: #e3f3f6;
+        --spj-sidebar-pocket-border: #b7dfe6;
+        --spj-sidebar-subtext: #134e4a;
+        --spj-sidebar-subhover: #d4edf2;
+        --spj-brand-primary: #0e7490;
+        --spj-brand-mid: #0c5f76;
+        --spj-brand-deep: #09495c;
+        --spj-brand-soft: #ecfeff;
+        --spj-brand-rgb: 14, 116, 144;
+        --spj-tab-dock-start: #e5f2f5;
+        --spj-tab-dock-end: #d8eaef;
+        --spj-tab-dock-border: #b8d8e0;
+        --spj-tab-active-start: #1283a2;
+        --spj-tab-active-end: #0e7490;
+        --spj-table-head-bg: #e7f3f6;
+        --spj-table-head-text: #134e4a;
+        --spj-table-border: #d0e3e8;
+        --spj-table-border-strong: #b2d1d9;
+        --spj-table-stripe: #f7fcfd;
+        --spj-table-hover: #ebf6f8;
+        --spj-card-bg: #fbfefe;
+        --spj-card-border: #c2dce3;
+        --spj-btn-sec-bg: #f0f9fb;
+        --spj-btn-sec-hover: #e2f2f6;
+        --spj-btn-sec-border: #b6d5de;
+        --spj-btn-sec-text: #134e4a;
+        --spj-row-selected-bg: #dff1f5;
+        --spj-pill-bg: #d4edf3;
+        --spj-pill-border: #9fd0dc;
+        --spj-pill-text: #0b4f5c;
+        --spj-cell-soft-bg: #edf7f9;
+        --spj-border-subtle: rgba(14, 116, 144, 0.14);
+    }
+
+    /* TEMA 4 (ANTIGRAVITY): NUSANTARA SAGE — Sejuk Keuangan Hijau Bendahara */
+    html[data-spj-theme="agy-emerald"] {
+        --spj-bg-canvas: #f0f6f3;
+        --spj-canvas-pattern: radial-gradient(circle at 20% 0%, rgba(16, 124, 65, 0.055) 0%, transparent 50%);
+        --spj-bg-surface: #ffffff;
+        --spj-bg-stage: #e3ede8;
+        --spj-header-bg: rgba(252, 254, 253, 0.96);
+        --spj-header-border: #d3e5db;
+        --spj-footer-bg: #fafdfb;
+        --spj-sidebar-start: #0f6b47;
+        --spj-sidebar-end: #0a5136;
+        --spj-sidebar-parent-bg: #073f29;
+        --spj-sidebar-accent: #6ee7b7;
+        --spj-sidebar-pocket-start: #f4fbf7;
+        --spj-sidebar-pocket-end: #e5f5ec;
+        --spj-sidebar-pocket-border: #b8e3cb;
+        --spj-sidebar-subtext: #14532d;
+        --spj-sidebar-subhover: #d7f0e2;
+        --spj-brand-primary: #107c41;
+        --spj-brand-mid: #0c6334;
+        --spj-brand-deep: #094d28;
+        --spj-brand-soft: #ecfdf5;
+        --spj-brand-rgb: 16, 124, 65;
+        --spj-tab-dock-start: #e7f4ec;
+        --spj-tab-dock-end: #daece2;
+        --spj-tab-dock-border: #bbd9c7;
+        --spj-tab-active-start: #148b4b;
+        --spj-tab-active-end: #107c41;
+        --spj-table-head-bg: #e9f4ee;
+        --spj-table-head-text: #14532d;
+        --spj-table-border: #d3e5da;
+        --spj-table-border-strong: #b6d5c3;
+        --spj-table-stripe: #f8fcfa;
+        --spj-table-hover: #edf7f1;
+        --spj-card-bg: #fcfefd;
+        --spj-card-border: #c5dfd0;
+        --spj-btn-sec-bg: #f1faf5;
+        --spj-btn-sec-hover: #e3f4ea;
+        --spj-btn-sec-border: #b8d8c6;
+        --spj-btn-sec-text: #14532d;
+        --spj-row-selected-bg: #e2f5ea;
+        --spj-pill-bg: #d8f2e3;
+        --spj-pill-border: #a4d9ba;
+        --spj-pill-text: #0c5d31;
+        --spj-cell-soft-bg: #eef8f2;
+        --spj-border-subtle: rgba(16, 124, 65, 0.13);
+    }
+
+    /* TEMA 5 (ANTIGRAVITY): INDIGO HORIZON — Eksekutif Modern & Segar */
+    html[data-spj-theme="agy-aurora"] {
+        --spj-bg-canvas: #f2f3fa;
+        --spj-canvas-pattern: radial-gradient(circle at 85% 4%, rgba(79, 70, 229, 0.065) 0%, transparent 48%), radial-gradient(circle at 12% 85%, rgba(14, 165, 233, 0.05) 0%, transparent 46%);
+        --spj-bg-surface: #ffffff;
+        --spj-bg-stage: #e5e7f4;
+        --spj-header-bg: rgba(252, 252, 255, 0.96);
+        --spj-header-border: #d9dcf0;
+        --spj-footer-bg: #fbfbff;
+        --spj-sidebar-start: #313b8e;
+        --spj-sidebar-end: #232a6e;
+        --spj-sidebar-parent-bg: #1a2057;
+        --spj-sidebar-accent: #818cf8;
+        --spj-sidebar-pocket-start: #f6f7ff;
+        --spj-sidebar-pocket-end: #eaecfe;
+        --spj-sidebar-pocket-border: #c7cdfa;
+        --spj-sidebar-subtext: #1e1b4b;
+        --spj-sidebar-subhover: #dfe3fc;
+        --spj-brand-primary: #4338ca;
+        --spj-brand-mid: #3730a3;
+        --spj-brand-deep: #2a2485;
+        --spj-brand-soft: #eef2ff;
+        --spj-brand-rgb: 67, 56, 202;
+        --spj-tab-dock-start: #eceefd;
+        --spj-tab-dock-end: #e0e3fa;
+        --spj-tab-dock-border: #c4caf2;
+        --spj-tab-active-start: #4f46e5;
+        --spj-tab-active-end: #4338ca;
+        --spj-table-head-bg: #eef0fa;
+        --spj-table-head-text: #1e1b4b;
+        --spj-table-border: #d8dcf0;
+        --spj-table-border-strong: #bfc6e8;
+        --spj-table-stripe: #fafaff;
+        --spj-table-hover: #f0f2fc;
+        --spj-card-bg: #fdfdff;
+        --spj-card-border: #cdd3f2;
+        --spj-btn-sec-bg: #f4f5fe;
+        --spj-btn-sec-hover: #e8ebfc;
+        --spj-btn-sec-border: #c3caf0;
+        --spj-btn-sec-text: #1e1b4b;
+        --spj-row-selected-bg: #e9ecfe;
+        --spj-pill-bg: #e2e5fd;
+        --spj-pill-border: #b8c0f5;
+        --spj-pill-text: #312e81;
+        --spj-cell-soft-bg: #f2f4fd;
+        --spj-border-subtle: rgba(67, 56, 202, 0.12);
+    }
+
+    /* TEMA 6 (ANTIGRAVITY): TWILIGHT SLATE — Low-Glare Lembur & Malam Nyaman Mata */
+    html[data-spj-theme="agy-dusk"] {
+        --spj-bg-canvas: #dfe6ef;
+        --spj-canvas-pattern: radial-gradient(circle at 50% 0%, rgba(30, 58, 138, 0.06) 0%, transparent 55%);
+        --spj-bg-surface: #f9fbfe;
+        --spj-bg-stage: #d1dbe7;
+        --spj-header-bg: rgba(244, 247, 252, 0.96);
+        --spj-header-border: #c6d2e2;
+        --spj-footer-bg: #edf2f8;
+        --spj-sidebar-start: #182338;
+        --spj-sidebar-end: #0f172a;
+        --spj-sidebar-parent-bg: #0b1120;
+        --spj-sidebar-accent: #60a5fa;
+        --spj-sidebar-pocket-start: #eef3f9;
+        --spj-sidebar-pocket-end: #e2eaf4;
+        --spj-sidebar-pocket-border: #b8c9df;
+        --spj-sidebar-subtext: #0f172a;
+        --spj-sidebar-subhover: #d4e0ef;
+        --spj-brand-primary: #1d5fa7;
+        --spj-brand-mid: #164b87;
+        --spj-brand-deep: #103a6b;
+        --spj-brand-soft: #e6f0fb;
+        --spj-brand-rgb: 29, 95, 167;
+        --spj-tab-dock-start: #d5dfec;
+        --spj-tab-dock-end: #cad6e6;
+        --spj-tab-dock-border: #b0c2d8;
+        --spj-tab-active-start: #226bb8;
+        --spj-tab-active-end: #1d5fa7;
+        --spj-table-head-bg: #e4ecf5;
+        --spj-table-head-text: #0f172a;
+        --spj-table-border: #c9d5e4;
+        --spj-table-border-strong: #aebfd5;
+        --spj-table-stripe: #f2f6fb;
+        --spj-table-hover: #e7eff9;
+        --spj-card-bg: #eef3f9;
+        --spj-card-border: #bccadb;
+        --spj-btn-sec-bg: #e4ecf5;
+        --spj-btn-sec-hover: #d8e3f0;
+        --spj-btn-sec-border: #b2c3d8;
+        --spj-btn-sec-text: #0f172a;
+        --spj-row-selected-bg: #d7e3f1;
+        --spj-pill-bg: #cfdded;
+        --spj-pill-border: #a2b9d4;
+        --spj-pill-text: #123b69;
+        --spj-cell-soft-bg: #e5edf7;
+        --spj-border-subtle: rgba(15, 23, 42, 0.14);
     }
 }
 
@@ -264,13 +540,13 @@
         }
     }
 
-    /* Sidebar Biru Kiri Responsif (Wajib #0d5da6 -> #0b4f90, Hierarki z-index Ketat: Mobile z-80, Backdrop z-75) */
+    /* Sidebar Kiri Responsif (Default #0d5da6 -> #0b4f90, adaptif 6 Tema) */
     .app-sidebar {
-        width: 256px;
-        min-width: 256px;
-        background: linear-gradient(180deg, #0d5da6 0%, #0b4f90 100%);
+        width: 266px;
+        min-width: 266px;
+        background: linear-gradient(180deg, var(--spj-sidebar-start) 0%, var(--spj-sidebar-end) 100%);
         border-inline-end: 1px solid rgba(255, 255, 255, 0.1);
-        transition: width 0.26s var(--spj-ease-out), min-width 0.26s var(--spj-ease-out), transform 0.26s var(--spj-ease-out), opacity 0.2s ease;
+        transition: width 0.26s var(--spj-ease-out), min-width 0.26s var(--spj-ease-out), transform 0.26s var(--spj-ease-out), opacity 0.2s ease, background 0.25s ease;
     }
     @media (min-width: 1024px) {
         .app-sidebar {
@@ -284,8 +560,8 @@
             top: 0;
             bottom: 0;
             left: 0;
-            width: 256px;
-            min-width: 256px;
+            width: 266px;
+            min-width: 266px;
             z-index: 80;
             transform: translateX(-100%);
             opacity: 0;
@@ -372,30 +648,30 @@
         background-color: #ffffff !important;
         color: #0f172a !important;
         font-weight: 700 !important;
-        box-shadow: inset 4px 0 0 #38bdf8, 0 4px 14px rgba(5, 38, 72, 0.24) !important;
+        box-shadow: inset 4px 0 0 var(--spj-sidebar-accent), 0 4px 14px rgba(5, 38, 72, 0.24) !important;
     }
     .app-sidebar .sidebar-nav-item.active span {
         color: #0f172a !important;
     }
     .app-sidebar .sidebar-nav-item.active i {
-        color: #0d5da6 !important;
+        color: var(--spj-brand-primary) !important;
     }
     .app-sidebar .sidebar-nav-item.active span[id^="sb-badge-"] {
-        background-color: #e0f2fe !important;
-        color: #0b4f90 !important;
+        background-color: var(--spj-brand-soft) !important;
+        color: var(--spj-brand-mid) !important;
         font-weight: 700 !important;
     }
     .app-sidebar .sidebar-nav-item.active::before {
         content: none;
     }
 
-    /* Submenu Dropdown Import BKU & SPJ di Sidebar Biru — OPSI B: Kartu Soft Ice Terang */
+    /* Submenu Dropdown Import BKU & SPJ di Sidebar — Kartu Soft Terang Selaras Tema */
     .app-sidebar #main-nav-spj[aria-expanded="true"],
     .app-sidebar .sidebar-nav-item.spj-parent-active {
-        background-color: #084078 !important;
+        background-color: var(--spj-sidebar-parent-bg) !important;
         color: #ffffff !important;
         font-weight: 700 !important;
-        border: 1px solid rgba(186, 230, 253, 0.34) !important;
+        border: 1px solid rgba(255, 255, 255, 0.26) !important;
         box-shadow: 0 2px 8px rgba(4, 22, 46, 0.22) !important;
     }
     .app-sidebar #main-nav-spj[aria-expanded="true"] span,
@@ -406,7 +682,7 @@
     }
     .app-sidebar #main-nav-spj[aria-expanded="true"] #icon-spj-submenu-caret,
     .app-sidebar .sidebar-nav-item.spj-parent-active #icon-spj-submenu-caret {
-        color: #bae6fd !important;
+        color: var(--spj-sidebar-accent) !important;
     }
     .app-sidebar #main-nav-spj[aria-expanded="true"] span[id^="sb-badge-"],
     .app-sidebar .sidebar-nav-item.spj-parent-active span[id^="sb-badge-"] {
@@ -414,52 +690,60 @@
         color: #ffffff !important;
     }
 
-    /* Kotak Kartu Dropdown Soft Ice Terang + Aksen Garis Kiri Sky Cyan (#38bdf8) */
+    /* Kotak Kartu Dropdown Soft Terang + Aksen Garis Kiri Adaptif Tema */
     .app-sidebar .sidebar-submenu-pocket {
         margin: 0.25rem 0.15rem 0.5rem 0.45rem;
         padding: 0.45rem 0.45rem 0.45rem 0.55rem;
         border-radius: 0.8rem;
-        background: linear-gradient(180deg, #f5f9ff 0%, #e7f1fe 100%);
-        border: 1px solid #bae6fd;
-        border-left: 3.5px solid #38bdf8;
+        background: linear-gradient(180deg, var(--spj-sidebar-pocket-start) 0%, var(--spj-sidebar-pocket-end) 100%);
+        border: 1px solid var(--spj-sidebar-pocket-border);
+        border-left: 3.5px solid var(--spj-sidebar-accent);
         box-shadow: 0 8px 20px rgba(4, 24, 50, 0.26);
     }
 
     .app-sidebar .sidebar-subnav-item {
-        color: #1e3a5f !important;
+        color: var(--spj-sidebar-subtext) !important;
         font-weight: 600;
         transition: background-color 0.15s ease, color 0.15s ease;
     }
     .app-sidebar .sidebar-subnav-item span {
-        color: #1e3a5f;
+        color: var(--spj-sidebar-subtext);
     }
     .app-sidebar .sidebar-subnav-item i {
-        color: #0d5da6 !important;
+        color: var(--spj-brand-primary) !important;
     }
     .app-sidebar .sidebar-subnav-item span[id^="badge-"]:not(#badge-rkas-sisa-count) {
-        background-color: #dbeafe !important;
-        color: #0b4f90 !important;
+        background-color: var(--spj-sidebar-subhover) !important;
+        color: var(--spj-brand-mid) !important;
         font-weight: 700 !important;
     }
     .app-sidebar .sidebar-subnav-item #badge-rkas-sisa-count {
         background-color: #fecdd3 !important;
         color: #881337 !important;
     }
+    .app-sidebar .sidebar-subnav-item #badge-rkas-sisa-count.bg-emerald-100 {
+        background-color: #dcfce7 !important;
+        color: #166534 !important;
+    }
+    .app-sidebar .sidebar-subnav-item #badge-rkas-sisa-count.bg-slate-200 {
+        background-color: #e2e8f0 !important;
+        color: #334155 !important;
+    }
     .app-sidebar .sidebar-subnav-item:hover:not(.active) {
-        background-color: #dbeafe !important;
+        background-color: var(--spj-sidebar-subhover) !important;
         color: #0c2d57 !important;
     }
     .app-sidebar .sidebar-subnav-item:hover:not(.active) span {
         color: #0c2d57 !important;
     }
 
-    /* Submenu Aktif: Pil Biru Solid (#0d5da6) + Indikator Kiri Amber Emas (#f59e0b) */
+    /* Submenu Aktif: Pil Warna Utama Tema + Indikator Kiri Amber Emas (#f59e0b) */
     .app-sidebar .sidebar-subnav-item.active,
     .app-sidebar .sidebar-subnav-item.active:hover {
-        background: linear-gradient(90deg, #0d5da6 0%, #0b4f90 100%) !important;
+        background: linear-gradient(90deg, var(--spj-brand-primary) 0%, var(--spj-brand-mid) 100%) !important;
         color: #ffffff !important;
         font-weight: 700 !important;
-        box-shadow: inset 3.5px 0 0 #f59e0b, 0 3px 10px rgba(13, 93, 166, 0.32) !important;
+        box-shadow: inset 3.5px 0 0 #f59e0b, 0 3px 10px rgba(var(--spj-brand-rgb), 0.32) !important;
     }
     .app-sidebar .sidebar-subnav-item.active span,
     .app-sidebar .sidebar-subnav-item.active i {
@@ -474,6 +758,10 @@
         background-color: #ffe4e6 !important;
         color: #9f1239 !important;
     }
+    .app-sidebar .sidebar-subnav-item.active #badge-rkas-sisa-count.bg-emerald-100 {
+        background-color: #dcfce7 !important;
+        color: #166534 !important;
+    }
 
     .hamburger-btn i {
         transition: transform 0.2s var(--spj-ease-out), color 0.16s ease;
@@ -482,10 +770,10 @@
         transform: rotate(90deg);
     }
 
-    /* Header Putih Bersih & Mudah Dibaca (Tanpa Glassmorphism Berlebihan, z-30) */
+    /* Header Bersih Adaptif Tema (z-30) */
     .spj-glass-header {
-        background-color: rgba(255, 255, 255, 0.97);
-        border-bottom: 1px solid #e2e8f0;
+        background-color: var(--spj-header-bg);
+        border-bottom: 1px solid var(--spj-header-border);
     }
 
     /* Command Palette Native <dialog> (z-100 di Top Layer) */
@@ -562,21 +850,73 @@
                 color: #ffffff;
             }
 
-            /* Ribbon Modul Formal Seragam (Navy Institusi Modern) */
+            /* Toolbar Modul Terang Anti-Slop (Pengganti Ribbon Gelap Berat) */
             .spj-ribbon {
-                background: linear-gradient(180deg, #0f1d35 0%, var(--spj-toolbar-bg) 100%);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            }
-            /* Sub-Toolbar Konteks Bersih & Netral (Menggantikan Bar Pastel Mencolok) */
-            .spj-subbar {
-                background-color: #f8fafc;
+                background: #ffffff !important;
+                color: var(--spj-text-primary) !important;
                 border-bottom: 1px solid #e2e8f0;
             }
+            .spj-ribbon .text-white {
+                color: #0f172a;
+            }
+            .spj-ribbon .bg-\[\#0d5da6\],
+            .spj-ribbon .bg-\[\#0d5da6\] span,
+            .spj-ribbon .bg-\[\#0d5da6\] i {
+                color: #ffffff !important;
+            }
+            .spj-ribbon .border-white\/20,
+            .spj-ribbon .border-white\/25 {
+                border-color: #e2e8f0 !important;
+            }
+            .spj-ribbon .bg-black\/25,
+            .spj-ribbon .bg-black\/20 {
+                background-color: #f8fafc !important;
+                border-color: #e2e8f0 !important;
+                color: #0f172a !important;
+            }
+            .spj-ribbon .bg-white\/15,
+            .spj-ribbon .bg-white\/10 {
+                background-color: #ffffff !important;
+                border: 1px solid #e2e8f0 !important;
+                color: #334155 !important;
+            }
+            .spj-ribbon .bg-white\/15:hover,
+            .spj-ribbon .bg-white\/10:hover {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+                color: #0f172a !important;
+            }
+            .spj-ribbon .text-sky-300,
+            .spj-ribbon .text-emerald-200,
+            .spj-ribbon .text-amber-300,
+            .spj-ribbon .text-emerald-100 {
+                color: var(--spj-brand-primary) !important;
+            }
+            .spj-ribbon select {
+                border: 1px solid #e2e8f0 !important;
+                color: #0f172a !important;
+                box-shadow: none !important;
+            }
+
+            /* Sub-Toolbar Konteks Bersih & Netral */
+            .spj-subbar {
+                background-color: #fafbfd;
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            /* Strip Tab Dock Elegan Adaptif Tema dengan Border Halus & Active Pill */
             .sheet-tab-strip {
-                background-color: var(--spj-tab-strip-bg);
-                border-top: 1px solid #e2e8f0;
+                width: fit-content;
+                max-width: 100%;
+                overflow-x: auto;
+                background: linear-gradient(180deg, var(--spj-tab-dock-start) 0%, var(--spj-tab-dock-end) 100%) !important;
+                border: 1px solid var(--spj-tab-dock-border) !important;
+                border-radius: 12px;
+                padding: 5px;
+                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 1px 2px rgba(var(--spj-brand-rgb), 0.07);
                 scroll-snap-type: inline proximity;
                 scrollbar-width: none;
+                gap: 4px;
             }
             .sheet-tab-strip::-webkit-scrollbar {
                 display: none;
@@ -585,10 +925,15 @@
                 position: relative;
                 flex: none;
                 scroll-snap-align: start;
-                min-block-size: 2.3rem;
-                transition: background-color 0.15s ease, color 0.15s ease;
-                font-weight: 600;
-                color: #475569;
+                min-block-size: 2.25rem;
+                padding: 0.42rem 0.9rem !important;
+                border-radius: 8px !important;
+                border: 1px solid transparent;
+                background-color: transparent !important;
+                box-shadow: none !important;
+                transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+                font-weight: 500;
+                color: #334155;
                 letter-spacing: -0.005em;
             }
             .sheet-tab:not(.active) i {
@@ -596,18 +941,24 @@
                 transition: color 0.15s ease;
             }
             .sheet-tab:hover:not(.active) {
-                background-color: rgba(255, 255, 255, 0.72);
-                color: #0f172a;
+                background-color: rgba(255, 255, 255, 0.78) !important;
+                border-color: var(--spj-tab-dock-border);
+                color: var(--spj-brand-primary);
             }
             .sheet-tab:hover:not(.active) i {
-                color: #334155 !important;
+                color: var(--spj-brand-primary) !important;
+            }
+            .sheet-tab:focus-visible {
+                outline: 2px solid var(--spj-brand-primary);
+                outline-offset: 1px;
             }
             .sheet-tab.active,
             .sheet-tab.active:hover {
-                background-color: var(--spj-brand-primary) !important;
+                background: linear-gradient(180deg, var(--spj-tab-active-start) 0%, var(--spj-tab-active-end) 100%) !important;
+                border-color: var(--spj-brand-mid) !important;
                 color: #ffffff !important;
-                font-weight: 700 !important;
-                box-shadow: 0 2px 8px rgba(13, 93, 166, 0.28) !important;
+                font-weight: 600 !important;
+                box-shadow: 0 2px 6px rgba(var(--spj-brand-rgb), 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
             }
             .sheet-tab.active span:not([id*="badge"]):not(.rounded-full) {
                 color: #ffffff !important;
@@ -617,11 +968,11 @@
             }
             .sheet-tab.active span[id*="badge"],
             .sheet-tab.active .rounded-full {
-                background-color: rgba(255, 255, 255, 0.22) !important;
+                background-color: rgba(255, 255, 255, 0.2) !important;
                 color: #ffffff !important;
             }
             .sheet-tab.active::after {
-                content: none;
+                display: none;
             }
 
             /* Panggung Pratinjau Dokumen Kertas F4/A4 & Kontrol Zoom Layar */
@@ -850,35 +1201,34 @@
     }
 
     @media screen {
+        /* Gerakan tenang & disengaja: tidak pakai slide-up generik pada setiap kartu */
         .spj-motion-enter {
-            animation: spjFigmaEntrance 0.28s var(--spj-ease-out) both;
-            animation-delay: calc(var(--stagger, 0) * 35ms);
+            animation: none;
         }
         .spj-bar-grow {
             transform-origin: 50% 100%;
-            animation: spjFigmaBarGrow 0.34s var(--spj-ease-out) both;
-            animation-delay: calc(60ms + var(--bar-idx, 0) * 20ms);
+            animation: spjFigmaBarGrow 0.24s var(--spj-ease-out) both;
         }
         .spj-hbar-grow {
             transform-origin: 0% 50%;
-            animation: spjFigmaHBarGrow 0.34s var(--spj-ease-out) both;
-            animation-delay: calc(50ms + var(--bar-idx, 0) * 35ms);
+            animation: spjFigmaHBarGrow 0.24s var(--spj-ease-out) both;
         }
         .spj-modal-card {
-            animation: spjModalPop 0.18s var(--spj-ease-out) both;
+            animation: spjModalPop 0.16s var(--spj-ease-out) both;
         }
         .spj-toast-item {
-            animation: spjToastIn 0.2s var(--spj-ease-out) both;
+            animation: spjToastIn 0.18s var(--spj-ease-out) both;
         }
 
-        #app-main.vt-active {
-            view-transition-name: spj-main;
+        /* Disclosure <details> rapi bergaya referensi */
+        details.spj-disclosure > summary {
+            list-style: none;
         }
-        ::view-transition-old(spj-main) {
-            animation: 110ms ease-out both spjVtFadeOut;
+        details.spj-disclosure > summary::-webkit-details-marker {
+            display: none;
         }
-        ::view-transition-new(spj-main) {
-            animation: 180ms var(--spj-ease-out) both spjVtSlideIn;
+        details.spj-disclosure[open] > summary .spj-disclosure-caret {
+            transform: rotate(90deg);
         }
     }
 
@@ -928,15 +1278,299 @@
 
     body.vault-locked #app-shell { display: none !important; }
     body.vault-locked { overflow: hidden; }
+    body.mod-dashboard-active #btn-header-disk-status { display: none !important; }
 
     /* Mode Tampilan Ringkas pada Tabel Master Konsumsi (sembunyikan 4 kolom teknis BKU) */
     #konsumsi-master-table.kons-compact .kons-adv-col {
         display: none !important;
+    }
+    #konsumsi-master-table th {
+        vertical-align: middle;
+        line-height: 1.25;
+    }
+    #konsumsi-master-table td {
+        vertical-align: top;
+    }
+    #konsumsi-master-table .excel-cell-input {
+        box-sizing: border-box;
+        padding: 6px 8px;
+        min-block-size: 2.1rem;
+    }
+    .kons-wrap-textarea {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        font-size: 0.75rem;
+        line-height: 1.38;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        resize: none;
+        background: transparent;
+        border: none;
+        outline: none;
+        overflow-y: auto;
+    }
+    .kons-wrap-textarea:focus {
+        background-color: #ffffff;
+        box-shadow: inset 0 0 0 1.5px var(--spj-brand-primary);
     }
 
     @media print {
         .no-print,
         #smart-cmd-palette { display: none !important; }
         body.vault-locked * { display: none !important; }
+    }
+}
+
+/* ==========================================================================
+   UNLAYERED OVERRIDES (MENGALAHKAN TAILWIND CDN PREFLIGHT SECARA PRESISI)
+   1. Latar Kanvas & Pola 6 Tema (Figma + Antigravity)
+   2. Sistem Tabel Garis Pemisah Kolom Tipis di Seluruh Sheet (Anti-Cetak)
+   3. Jembatan Aksen Warna Utama untuk 5 Tema Non-Default
+   ========================================================================== */
+@media screen {
+    body,
+    #app-shell {
+        background-color: var(--spj-bg-canvas) !important;
+        background-image: var(--spj-canvas-pattern);
+    }
+    html[data-spj-theme="figma-blueprint"] body,
+    html[data-spj-theme="figma-blueprint"] #app-shell {
+        background-size: 20px 20px;
+    }
+    #footer-storage-note {
+        background-color: var(--spj-footer-bg);
+        border-top-color: var(--spj-header-border);
+    }
+
+    /* Sistem Tabel Rapi & Garis Pemisah Kolom Tipis Seluruh Modul (Kecuali Kertas Cetak!) */
+    @scope (#app-main) to (.paper-sheet, .preview-paper) {
+        .excel-grid,
+        .spj-card table {
+            border-collapse: collapse;
+        }
+        .excel-grid thead th,
+        .spj-card table thead th {
+            background-color: var(--spj-table-head-bg);
+            color: var(--spj-table-head-text);
+            border-top: 1px solid var(--spj-table-border);
+            border-bottom: 1.5px solid var(--spj-table-border-strong);
+            border-right: 1px solid var(--spj-table-border);
+            font-weight: 700;
+            vertical-align: middle;
+        }
+        .excel-grid tbody td,
+        .excel-grid tfoot td,
+        .spj-card table tbody td,
+        .spj-card table tfoot td {
+            border-bottom: 1px solid var(--spj-table-border);
+            border-right: 1px solid var(--spj-table-border);
+        }
+        .excel-grid th:last-child,
+        .excel-grid td:last-child,
+        .spj-card table th:last-child,
+        .spj-card table td:last-child {
+            border-right: none;
+        }
+        .excel-grid tbody tr:nth-child(even):not([class*="bg-emerald"]):not([class*="bg-blue"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-sky"]),
+        .spj-card table tbody tr:nth-child(even):not([class*="bg-emerald"]):not([class*="bg-blue"]):not([class*="bg-amber"]):not([class*="bg-rose"]):not([class*="bg-sky"]) {
+            background-color: var(--spj-table-stripe);
+        }
+        .excel-grid tbody tr:hover:not([class*="bg-emerald"]):not([class*="bg-blue"]),
+        .spj-card table tbody tr:hover:not([class*="bg-emerald"]):not([class*="bg-blue"]) {
+            background-color: var(--spj-table-hover);
+        }
+
+        /* Rapatkan padding sel input pada tabel Master Konsumsi agar kolom padat & proporsional */
+        #konsumsi-master-table .excel-cell-input {
+            padding: 4px 5px;
+            min-block-size: 1.9rem;
+        }
+        #konsumsi-master-table .kons-wrap-textarea {
+            padding: 5px 6px;
+        }
+    }
+
+    /* Sinkronisasi MENYELURUH seluruh komponen, kartu, tombol, baris aktif & badge ke 6 Tema (Kertas Cetak F4/A4 Tetap Putih Resmi!) */
+    @scope (#app-shell) to (.paper-sheet, .preview-paper) {
+        /* 0. Kelas Semantik Tema Khusus (Honor Guru, Tukang, Ekskul, Pulsa/Kuota, Listrik PLN & Modul Lain) */
+        .spj-theme-row-active {
+            background-color: var(--spj-row-selected-bg) !important;
+        }
+        .spj-theme-btn-active {
+            background-color: var(--spj-brand-primary) !important;
+            color: #ffffff !important;
+        }
+        .spj-theme-btn-active:hover {
+            background-color: var(--spj-brand-mid) !important;
+        }
+        .spj-theme-tfoot {
+            background-color: var(--spj-table-head-bg) !important;
+            border-top-color: var(--spj-table-border-strong) !important;
+        }
+        .spj-theme-badge {
+            background-color: var(--spj-pill-bg) !important;
+            border: 1px solid var(--spj-pill-border) !important;
+            color: var(--spj-pill-text) !important;
+        }
+        .spj-theme-text-accent {
+            color: var(--spj-pill-text) !important;
+        }
+
+        /* 1. Permukaan Kartu, Dropdown, Header Kontrol, Return Banner & Panel Lipat */
+        .spj-card {
+            background-color: var(--spj-card-bg) !important;
+            border-color: var(--spj-card-border) !important;
+        }
+        .month-dropdown-menu,
+        #dd-honor-mode,
+        #menu-cetak-dokumen,
+        #header-fy-dropdown,
+        #header-theme-dropdown {
+            background-color: var(--spj-card-bg) !important;
+            border-color: var(--spj-card-border) !important;
+        }
+        #spj-return-banner {
+            background-color: var(--spj-header-bg) !important;
+            border-bottom-color: var(--spj-header-border) !important;
+        }
+        header button.bg-white,
+        header input.bg-white,
+        #app-main button.bg-white:not([class*="rose"]):not([class*="red"]),
+        #app-main label.bg-white:not([class*="rose"]):not([class*="red"]),
+        #app-main select.bg-white:not([class*="rose"]):not([class*="amber"]),
+        #app-main details.spj-disclosure {
+            background-color: var(--spj-btn-sec-bg) !important;
+            border-color: var(--spj-btn-sec-border) !important;
+            color: var(--spj-btn-sec-text);
+        }
+        header button.bg-white:hover,
+        #app-main button.bg-white:not([class*="rose"]):not([class*="red"]):hover,
+        #app-main label.bg-white:not([class*="rose"]):not([class*="red"]):hover {
+            background-color: var(--spj-btn-sec-hover) !important;
+        }
+        #app-main .spj-card div[class*="bg-slate-50"],
+        #app-main .spj-card section[class*="bg-slate-50"] {
+            background-color: var(--spj-cell-soft-bg) !important;
+        }
+
+        /* 2. Baris Tabel Biasa, Baris Aktif/Terpilih & Sel Tinted di Seluruh Modul */
+        #app-main .spj-card tbody tr.bg-white {
+            background-color: var(--spj-card-bg) !important;
+        }
+        #app-main tr[class*="bg-emerald-50"],
+        #app-main tr[class*="bg-blue-50"],
+        #app-main tr[class*="bg-sky-50"],
+        #app-main tr[class*="bg-cyan-50"],
+        #app-main tr[class*="bg-indigo-50"],
+        #app-main tr[class*="bg-teal-50"],
+        #app-main tr[class*="bg-orange-50"],
+        #app-main tr[class*="bg-amber-50"] {
+            background-color: var(--spj-row-selected-bg) !important;
+        }
+        #app-main td[class*="bg-slate-50"] {
+            background-color: var(--spj-cell-soft-bg) !important;
+        }
+        #app-main tfoot[class*="bg-emerald-50"],
+        #app-main tfoot[class*="bg-amber-50"],
+        #app-main tfoot[class*="bg-orange-50"],
+        #app-main tfoot[class*="bg-indigo-50"],
+        #app-main tfoot[class*="bg-cyan-50"],
+        #app-main tfoot tr[class*="bg-emerald-50"],
+        #app-main tfoot tr[class*="bg-amber-50"],
+        #app-main tfoot tr[class*="bg-orange-50"],
+        #app-main tfoot tr[class*="bg-indigo-50"],
+        #app-main tfoot tr[class*="bg-cyan-50"] {
+            background-color: var(--spj-table-head-bg) !important;
+            border-top-color: var(--spj-table-border-strong) !important;
+        }
+
+        /* 3. Tombol Pilih Baris (#1, #2, #3), Aksen Utama, Badge & Dropdown di Dalam Tabel/Kartu */
+        #app-main td button.bg-slate-200 {
+            background-color: var(--spj-btn-sec-bg) !important;
+            border: 1px solid var(--spj-btn-sec-border) !important;
+            color: var(--spj-btn-sec-text) !important;
+        }
+        #app-main td button.bg-slate-200:hover {
+            background-color: var(--spj-btn-sec-hover) !important;
+        }
+        #app-main button.bg-\[\#107c41\],
+        #app-main .bg-\[\#107c41\]:not([data-kaldik-dot]),
+        #app-main .bg-\[\#0b5d31\],
+        #app-main table button[class*="bg-amber-600"],
+        #app-main table button[class*="bg-orange-600"],
+        #app-main table button[class*="bg-indigo-600"],
+        #app-main table button[class*="bg-cyan-600"],
+        #app-main table button[class*="bg-emerald-600"],
+        #app-main table button[class*="bg-blue-600"],
+        #app-main table button[class*="bg-teal-600"],
+        .bg-\[\#0d5da6\] {
+            background-color: var(--spj-brand-primary) !important;
+            color: #ffffff !important;
+        }
+        .hover\:bg-\[\#0b4f90\]:hover,
+        #app-main button.bg-\[\#107c41\]:hover {
+            background-color: var(--spj-brand-mid) !important;
+        }
+        #app-main span[class*="bg-emerald-100"]:not(#badge-rkas-sisa-count),
+        #app-main span[class*="bg-sky-100"],
+        #app-main span[class*="bg-cyan-100"],
+        #app-main span[class*="bg-indigo-100"],
+        #app-main span[class*="bg-blue-50"],
+        #app-main span[class*="bg-blue-100"],
+        #app-main span[class*="bg-teal-100"],
+        #app-main select[class*="bg-emerald-50"],
+        #app-main select[class*="bg-blue-50"],
+        #app-main div[class*="bg-emerald-50"],
+        #app-main div[class*="bg-blue-50"],
+        #app-main div[class*="bg-sky-50"],
+        #app-main div[class*="bg-cyan-50"],
+        #app-main div[class*="bg-indigo-50"],
+        #app-main button[class*="bg-[#eff6ff]"],
+        #app-main button[class*="bg-[#edf4fc]"],
+        #app-main [class*="bg-[#f3f8fd]"] {
+            background-color: var(--spj-pill-bg) !important;
+            border-color: var(--spj-pill-border) !important;
+            color: var(--spj-pill-text) !important;
+        }
+        #app-main input[class*="bg-blue-50"] {
+            background-color: var(--spj-pill-bg) !important;
+            border-color: var(--spj-pill-border) !important;
+            color: var(--spj-pill-text) !important;
+        }
+
+        /* 4. Warna Teks Aksen & Checkbox/Radio (Kecuali Indikator Status Klop/Tersimpan) */
+        .text-\[\#0d5da6\],
+        .hover\:text-\[\#0d5da6\]:hover,
+        #app-main .text-\[\#107c41\]:not(#dash-status-bku):not(#dash-status-ntpn):not(.fa-circle-check),
+        #app-main .text-emerald-700:not(#dash-status-bku):not(#dash-status-ntpn),
+        #app-main .text-emerald-800,
+        #app-main .text-emerald-900,
+        #app-main .text-emerald-950,
+        #app-main .text-sky-800,
+        #app-main .text-sky-900,
+        #app-main .text-cyan-700,
+        #app-main .text-cyan-800,
+        #app-main .text-indigo-700,
+        #app-main .text-indigo-800,
+        #app-main .text-blue-700,
+        #app-main .text-blue-800 {
+            color: var(--spj-pill-text) !important;
+        }
+        .border-\[\#0d5da6\],
+        .focus\:border-\[\#0d5da6\]:focus,
+        #app-main [class*="border-emerald-"],
+        #app-main [class*="border-blue-200"],
+        #app-main [class*="border-blue-300"],
+        #app-main [class*="border-[#b9d2ec]"] {
+            border-color: var(--spj-pill-border) !important;
+        }
+        .accent-\[\#0d5da6\],
+        .accent-\[\#107c41\],
+        #app-main input[type="checkbox"][class*="accent-"] {
+            accent-color: var(--spj-brand-primary) !important;
+        }
     }
 }

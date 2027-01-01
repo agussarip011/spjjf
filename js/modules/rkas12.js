@@ -130,7 +130,7 @@ function getRkas12Analytics() {
 }
 
 function buildRkas12JuknisCheckHtml(data) {
-    const { rows, pagu, totalRkas, diff } = data;
+    const { rows, pagu, totalRkas, totalBku, totalSisa, diff } = data;
     const denom = pagu > 0 ? pagu : totalRkas;
     const getRow = (k) => rows.find(x => x.kode === k) || { jumlahRkas: 0, pctRkas: 0 };
     const pos02 = getRow('02');
@@ -138,17 +138,22 @@ function buildRkas12JuknisCheckHtml(data) {
     const pos12 = getRow('12');
 
     const isKlop = pagu > 0 && diff === 0;
+    const isBkuExceedsRkas = pagu > 0 && totalBku > pagu + 1000;
     const isPos02Ok = denom > 0 && pos02.pctRkas >= 9.995;
     const isPos12Ok = denom > 0 && pos12.pctRkas <= 20.005;
     const isPos08Ok = denom > 0 && pos08.pctRkas <= 20.005;
 
     const cards = [
         {
-            ok: isKlop,
-            icon: isKlop ? 'fa-circle-check' : 'fa-triangle-exclamation',
-            title: 'Validasi Pagu RKAS',
-            value: isKlop ? '100,00% KLOP' : `Selisih ${fmtRp(Math.abs(diff))}`,
-            desc: isKlop ? 'Total 12 Komponen sama persis dengan Pagu BOSP Reguler.' : (diff > 0 ? 'Melebihi Pagu RKAS (cek duplikasi/kelebihan).' : 'Kurang dari Pagu RKAS (ada pos belum masuk).')
+            ok: isKlop && !isBkuExceedsRkas,
+            icon: (isKlop && !isBkuExceedsRkas) ? 'fa-circle-check' : 'fa-triangle-exclamation',
+            title: isBkuExceedsRkas ? 'RKAS & BKU Tidak Sepasang' : 'Validasi Pagu RKAS',
+            value: isBkuExceedsRkas
+                ? `Selisih ${fmtRp(totalSisa)}`
+                : (isKlop ? '100,00% KLOP' : `Selisih ${fmtRp(Math.abs(diff))}`),
+            desc: isBkuExceedsRkas
+                ? `Realisasi BKU (${fmtRp(totalBku)}) melebihi Pagu RKAS (${fmtRp(pagu)}). Kemungkinan file RKAS masih milik sekolah/revisi lain — unggah ulang RKAS sekolah aktif di Smart Import (Kotak B).`
+                : (isKlop ? 'Total 12 Komponen sama persis dengan Pagu BOSP Reguler.' : (diff > 0 ? 'Melebihi Pagu RKAS (cek duplikasi/kelebihan).' : 'Kurang dari Pagu RKAS (ada pos belum masuk).'))
         },
         {
             ok: isPos02Ok,
@@ -174,15 +179,16 @@ function buildRkas12JuknisCheckHtml(data) {
     ];
 
     return cards.map(c => {
-        const wrapCls = c.ok ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900' : 'border-rose-200 bg-rose-50/70 text-rose-900';
-        const icCls = c.ok ? 'text-emerald-600' : 'text-rose-600';
+        const wrapCls = c.ok ? 'border-slate-200 bg-white text-slate-900' : 'border-rose-200 bg-rose-50/40 text-rose-950';
+        const icCls = c.ok ? 'text-[#107c41]' : 'text-rose-600';
+        const valCls = c.ok ? 'text-[#107c41]' : 'text-rose-700';
         return `
-        <div class="rounded-xl border ${wrapCls} p-3 flex items-start gap-2.5">
+        <div class="rounded-xl border ${wrapCls} p-3.5 flex items-start gap-2.5 tabular-nums">
             <i class="fa-solid ${c.icon} ${icCls} text-sm mt-0.5 shrink-0"></i>
             <div class="min-w-0">
-                <div class="text-[11px] font-bold uppercase tracking-tight">${esc(c.title)}</div>
-                <div class="text-xs font-extrabold mt-0.5">${esc(c.value)}</div>
-                <div class="text-[10px] opacity-85 mt-0.5 leading-snug">${esc(c.desc)}</div>
+                <div class="text-xs font-semibold text-slate-700">${esc(c.title)}</div>
+                <div class="text-xs font-bold ${valCls} mt-0.5">${esc(c.value)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${esc(c.desc)}</div>
             </div>
         </div>`;
     }).join('');
@@ -320,9 +326,17 @@ function setRkas12ViewMode(mode) {
 
 function resetRkas12ToVerified2026() {
     appState.rkas12 = getDefaultRkas12State();
+    if (typeof getDefaultRkasRincian2026 === 'function') {
+        appState.rkasRincian = getDefaultRkasRincian2026();
+    }
     saveState();
     renderRkas12View();
-    toast('Data RKAS TA 2026 terverifikasi (Rp 162.240.000 / 100,00% Klop) dimuat ulang.', 'success');
+    if (typeof renderDualUploadStatusPills === 'function') renderDualUploadStatusPills();
+    if (typeof renderRkasReconcileSummaryBanner === 'function') renderRkasReconcileSummaryBanner();
+    if (typeof renderRkasReconcileView === 'function' && !document.getElementById('spj-pane-rekonsiliasi')?.classList.contains('hidden')) {
+        renderRkasReconcileView();
+    }
+    toast('Data RKAS & Kertas Kerja TA 2026 terverifikasi (Rp 162.240.000 / 100,00% Klop) dimuat ulang.', 'success');
 }
 
 function buildRkas12DocHtml(extraClass = '') {

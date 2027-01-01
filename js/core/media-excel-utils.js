@@ -128,8 +128,8 @@ function isLocalhostDiskApiCandidate() {
 function formatByteSizeId(bytes) {
     const b = Number(bytes) || 0;
     if (b < 1024) return `${b} B`;
-    if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
-    return `${(b / 1048576).toFixed(2)} MB`;
+    if (b < 1048576) return `${(b / 1024).toFixed(1).replace('.', ',')} KB`;
+    return `${(b / 1048576).toFixed(2).replace('.', ',')} MB`;
 }
 
 function updateHeaderDiskStatusUI(status, detail = '') {
@@ -137,17 +137,29 @@ function updateHeaderDiskStatusUI(status, detail = '') {
     const icon = document.getElementById('header-disk-icon');
     const lbl = document.getElementById('header-disk-label');
     const foot = document.getElementById('footer-storage-note');
+    const dashLbl = document.getElementById('dash-disk-inline-label');
+    const dashChk = document.getElementById('dash-disk-inline-check');
     if (!btn || !icon || !lbl) return;
+
+    const syncInline = (txt, isOk = true) => {
+        if (dashLbl) dashLbl.textContent = txt;
+        if (dashChk) {
+            dashChk.textContent = isOk ? '✓' : '•';
+            dashChk.className = isOk ? 'text-[#107c41] font-bold' : 'text-amber-600 font-bold';
+        }
+    };
 
     if (status === 'saving') {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-rotate fa-spin text-sky-600';
         lbl.textContent = 'Menyimpan...';
+        syncInline('Menyimpan...', false);
     } else if (status === 'saved') {
         const sizeTxt = diskSyncRuntime.lastSavedBytes > 0 ? ` (${formatByteSizeId(diskSyncRuntime.lastSavedBytes)})` : '';
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-circle-check text-[#107c41] text-[10px]';
         lbl.textContent = `Tersimpan${sizeTxt}`;
+        syncInline(`Tersimpan${sizeTxt}`, true);
         btn.title = `Tersimpan otomatis di harddisk lokal: data_lokal\\database_spj_bos.json${sizeTxt} (teks JSON saja — foto dokumentasi tersimpan terpisah di data_lokal\\media\\ agar tetap ringan). Klik untuk melihat statistik & titik pulih.`;
         if (foot) {
             foot.innerHTML = `<i class="fa-solid fa-circle-check text-[#107c41] mr-1"></i>Database lokal aktif: <strong>data_lokal/database_spj_bos.json</strong>${sizeTxt} (foto terpisah di <code>media/</code>) &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
@@ -157,6 +169,7 @@ function updateHeaderDiskStatusUI(status, detail = '') {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-circle-check text-[#107c41] text-[10px]';
         lbl.textContent = `Tersimpan Web${sizeTxt}`;
+        syncInline(`Tersimpan${sizeTxt}`, true);
         btn.title = `Mode Web Aman (Cloudflare / Browser): Data teks JSON tersimpan privat di IndexedDB${sizeTxt}, sedangkan foto disimpan terpisah sebagai Blob biner di store media IndexedDB. Gunakan Backup JSON untuk pindah perangkat.`;
         if (foot) {
             foot.innerHTML = `<i class="fa-solid fa-shield-halved text-[#107c41] mr-1"></i>Mode Web Aman (IndexedDB Lokal Browser${sizeTxt} &bull; Foto di Blob Store terpisah) &bull; Pintasan cari: <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">Ctrl + K</kbd>`;
@@ -165,6 +178,7 @@ function updateHeaderDiskStatusUI(status, detail = '') {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold cursor-pointer transition';
         icon.className = 'fa-solid fa-database text-amber-600';
         lbl.textContent = detail || 'Memori Browser';
+        syncInline(detail || 'Memori Browser', false);
         btn.title = 'Jalankan lewat Buka_SPJ_BOS.bat (Windows) atau ./buka_spj_bos.sh (Linux/macOS) agar Auto-Save ke data_lokal/database_spj_bos.json aktif.';
     }
 }

@@ -467,6 +467,11 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
         let tableTopY = vp.height + 20;
         let tableBottomY = 0;
         let jumlahColX = vp.width * 0.31;
+        let exactJmlColX = -1;
+        let volColX = -1;
+        let satColX = -1;
+        let hargaColX = -1;
+        let hasUnitCols = false;
         lines.forEach(ln => {
             ln.items.sort((a, b) => a.x - b.x);
             const txt = ln.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
@@ -478,11 +483,21 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
                 const nums = ln.items.map(i => parseRkasPdfMoneyToken(i.str)).filter(v => v !== null && v >= 1000000);
                 if (nums.length) detectedPagu = nums[0];
             }
-            const jmlHdr = ln.items.find(i => /^Jumlah$/i.test(i.str) && i.x > vp.width * 0.25 && i.x < vp.width * 0.45);
-            if (jmlHdr && /Kode|Uraian/i.test(txt)) {
+            const jmlHdr = ln.items.find(i => /^(Jumlah|Total)$/i.test(i.str) && i.x > vp.width * 0.25);
+            const volHdr = ln.items.find(i => /^(Volume|Vol\.?|Koefisien)$/i.test(i.str) && i.x > vp.width * 0.25);
+            const satHdr = ln.items.find(i => /^Satuan$/i.test(i.str) && i.x > vp.width * 0.30);
+            const hargaHdr = ln.items.find(i => /^(Harga|Tarif)$/i.test(i.str) && i.x > vp.width * 0.35);
+            if (volHdr && hargaHdr) {
+                hasUnitCols = true;
+                volColX = volHdr.x - 10;
+                satColX = satHdr ? (satHdr.x - 10) : -1;
+                hargaColX = hargaHdr.x - 12;
+                if (jmlHdr && jmlHdr.x > hargaHdr.x) exactJmlColX = jmlHdr.x - 12;
+                jumlahColX = Math.min(jumlahColX, volColX);
+            } else if (jmlHdr && jmlHdr.x < vp.width * 0.45 && /Kode|Uraian/i.test(txt)) {
                 jumlahColX = jmlHdr.x - 12;
             }
-            if ((/\bOperasi\b/i.test(txt) && /\bModal\b/i.test(txt)) || (/Kode\s+Rekening/i.test(txt) && /Uraian/i.test(txt))) {
+            if ((/\bOperasi\b/i.test(txt) && /\bModal\b/i.test(txt)) || (/Kode\s+Rekening/i.test(txt) && /Uraian/i.test(txt)) || (volHdr && hargaHdr)) {
                 tableTopY = Math.min(tableTopY, ln.y - 3);
             }
         });
@@ -506,27 +521,59 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
             const band = tableItems.filter(it => it !== anc && it.y <= topBound && it.y > botBound);
             const leftTokens = band.filter(it => it.x < jumlahColX - 6);
             // Ambil angka hanya dari baris puncak (sejajar anc.y) agar tidak tercampur angka di dalam teks spesifikasi
-            const rightNums = band
+            const rightPeakTokens = band
                 .filter(it => it.x >= jumlahColX - 6 && Math.abs(it.y - anc.y) <= 5)
-                .sort((a, b) => a.x - b.x)
+                .sort((a, b) => a.x - b.x);
+            let pdfVol = 0, pdfSat = '', pdfHarga = 0;
+            let moneySourceTokens = rightPeakTokens;
+            if (hasUnitCols && volColX > 0 && hargaColX > volColX) {
+                const volEnd = satColX > volColX ? satColX : hargaColX;
+                const volTok = rightPeakTokens.find(t => t.x >= volColX && t.x < volEnd && /^\d+(?:[.,]\d+)?$/.test(t.str.replace(/\s+/g, '')));
+                if (volTok) pdfVol = Math.round(parseFloat(volTok.str.replace(/\./g, '').replace(',', '.')) || 0);
+                if (satColX > 0) {
+                    pdfSat = rightPeakTokens
+                        .filter(t => t.x >= satColX && t.x < hargaColX && !/^\d+(?:[.,]\d+)?$/.test(t.str))
+                        .map(t => t.str).join(' ').trim();
+                }
+                const hargaEnd = exactJmlColX > hargaColX ? exactJmlColX : (vp.width * 0.85);
+                const hargaTok = rightPeakTokens.find(t => t.x >= hargaColX && t.x < hargaEnd && parseRkasPdfMoneyToken(t.str) !== null);
+                if (hargaTok) pdfHarga = parseRkasPdfMoneyToken(hargaTok.str) || 0;
+                if (exactJmlColX > 0) {
+                    moneySourceTokens = rightPeakTokens.filter(t => t.x >= exactJmlColX);
+                } else {
+                    moneySourceTokens = rightPeakTokens.filter(t => t !== volTok && t !== hargaTok);
+                }
+            }
+            const rightNums = moneySourceTokens
                 .map(it => parseRkasPdfMoneyToken(it.str))
                 .filter(v => v !== null);
             if (!rightNums.length) return;
             const split = typeof splitLevel2OpModNumbers === 'function'
                 ? splitLevel2OpModNumbers(rightNums)
                 : { total: rightNums[0] || 0, op: rightNums[1] ?? (rightNums[0] || 0), mod: rightNums[2] || 0 };
+            if (hasUnitCols && pdfVol > 0 && pdfHarga > 0 && split.total > 0) {
+                const expectedTot = Math.round(pdfVol * pdfHarga);
+                if (Math.abs(expectedTot - split.total) > Math.max(100, split.total * 0.02)) {
+                    pdfVol = 0;
+                    pdfHarga = 0;
+                }
+            } else if (hasUnitCols && pdfHarga > 0 && split.total > 0 && (pdfHarga > split.total || split.total % pdfHarga !== 0)) {
+                pdfHarga = 0;
+            }
             let kodeRek = '';
             let kodeKeg = '';
             let hasIndentPrefix = false;
+            const rekTokParts = [];
             const uraianParts = [];
             const subLines = [];
             [...leftTokens].sort((a, b) => Math.abs(b.y - a.y) > 3.5 ? b.y - a.y : a.x - b.x).forEach(t => {
-                if (!kodeRek && t.x < vp.width * 0.11 && /^5\.\d+\.\d{2}\.\d{2}\.\d{2}\.\d{2,4}$/.test(t.str.replace(/\s+/g, ''))) {
-                    kodeRek = normRkasRekCode(t.str);
+                const cTok = t.str.replace(/\s+/g, '');
+                if (t.x < vp.width * 0.115 && (/^5\.\d+\.\d{2}(?:\.\d{2}){0,2}(?:\.\d{2,4})?\.?$/.test(cTok) || (rekTokParts.length > 0 && /^(?:\.?\d{2,4}|\d{2}\.\d{2,4})$/.test(cTok)))) {
+                    rekTokParts.push(cTok);
                     return;
                 }
-                if (!kodeKeg && t.x >= vp.width * 0.09 && t.x < vp.width * 0.155 && /^\d{1,2}(?:\.\d{2,3}){0,2}\.?$/.test(t.str)) {
-                    kodeKeg = t.str.endsWith('.') ? t.str : (t.str + '.');
+                if (!kodeKeg && t.x >= vp.width * 0.09 && t.x < vp.width * 0.16 && /^\d{1,2}(?:\.\d{2,3}){0,2}\.?$/.test(cTok)) {
+                    kodeKeg = cTok.endsWith('.') ? cTok : (cTok + '.');
                     return;
                 }
                 if (Math.abs(t.y - anc.y) <= 4 && /^\d{1,3}\.\s*/.test(t.str)) {
@@ -536,6 +583,11 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
                 if (lastL && Math.abs(lastL.y - t.y) <= 3.5) lastL.parts.push(t.str);
                 else subLines.push({ y: t.y, parts: [t.str] });
             });
+            if (rekTokParts.length > 0) {
+                const joinedRek = rekTokParts.join('').replace(/\.{2,}/g, '.').replace(/\.$/, '');
+                const mRek = joinedRek.match(/^5\.\d+\.\d{2}\.\d{2}\.\d{2}\.\d{2,4}$/);
+                if (mRek) kodeRek = normRkasRekCode(mRek[0]);
+            }
             subLines.forEach(sl => uraianParts.push(sl.parts.join(' ')));
             const uraian = uraianParts.join(' ').replace(/\s+/g, ' ').trim();
             if (!kodeRek && /^\d{1,2}\.\d{2}\.$/.test(kodeKeg)) {
@@ -565,7 +617,10 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
                     isNumberedLeaf,
                     operasi: split.op,
                     modal: split.mod,
-                    jumlah: split.total
+                    jumlah: split.total,
+                    volume: pdfVol,
+                    satuan: pdfSat,
+                    hargaSatuan: pdfHarga
                 });
             }
         });
@@ -635,27 +690,36 @@ function extractRkasRincianFromMatrix(aoa) {
         ['11', /^(november|nov|bulan\s*11|bln\s*11)$/i],
         ['12', /^(desember|des|dec|bulan\s*12|bln\s*12)$/i]
     ];
-    // Pindai 25 baris pertama untuk mengenali kolom header termasuk kolom Bulan Jan-Des
-    aoa.slice(0, 28).forEach(row => {
+    // Pindai 30 baris pertama untuk mengenali kolom header (termasuk header 2 baris bertumpuk khas ekspor Excel ARKAS)
+    const scanHeaderRows = aoa.slice(0, 30);
+    const matchHeaderCell = (s, idx) => {
+        if (!s) return;
+        if (colRek < 0 && /^kode\s*rekening$/i.test(s)) colRek = idx;
+        if (colKeg < 0 && /^kode\s*(kegiatan|program)$/i.test(s)) colKeg = idx;
+        if (colUraian < 0 && /^uraian(\s*kegiatan|\s*komponen)?$/i.test(s)) colUraian = idx;
+        if (colJumlah < 0 && /^(jumlah|total)(\s*\(rp\))?$/i.test(s)) colJumlah = idx;
+        if (colOp < 0 && /belanja\s*operasi/i.test(s)) colOp = idx;
+        if (colMod < 0 && /belanja\s*modal/i.test(s)) colMod = idx;
+        if (colHargaSatuan < 0 && (/^harga\s*satuan(?:\s*\(rp\))?$/i.test(s) || /^tarif(?:\s*harga)?$/i.test(s) || /^harga(?:\s*\(rp\))?$/i.test(s))) colHargaSatuan = idx;
+        if (colVol < 0 && /^(volume|vol\.?|qty|koefisien)$/i.test(s)) colVol = idx;
+        if (colSatuan < 0 && /^satuan$/i.test(s)) colSatuan = idx;
+        monthAliases.forEach(([mm, rx]) => {
+            if (rx.test(s) && monthCols[mm] === undefined) {
+                monthCols[mm] = idx;
+                hasMonthlyColumns = true;
+            }
+        });
+    };
+    scanHeaderRows.forEach((row, rIdx) => {
         if (!Array.isArray(row)) return;
+        const nextRow = Array.isArray(scanHeaderRows[rIdx + 1]) ? scanHeaderRows[rIdx + 1] : null;
         row.forEach((cell, idx) => {
-            const s = String(cell ?? '').replace(/\s+/g, ' ').trim();
-            if (!s) return;
-            if (colRek < 0 && /^kode\s*rekening$/i.test(s)) colRek = idx;
-            if (colKeg < 0 && /^kode\s*(kegiatan|program)$/i.test(s)) colKeg = idx;
-            if (colUraian < 0 && /^uraian(\s*kegiatan)?$/i.test(s)) colUraian = idx;
-            if (colJumlah < 0 && /^(jumlah|total)$/i.test(s)) colJumlah = idx;
-            if (colOp < 0 && /belanja\s*operasi/i.test(s)) colOp = idx;
-            if (colMod < 0 && /belanja\s*modal/i.test(s)) colMod = idx;
-            if (colHargaSatuan < 0 && /^harga\s*satuan$/i.test(s)) colHargaSatuan = idx;
-            if (colVol < 0 && /^(volume|vol|qty)$/i.test(s)) colVol = idx;
-            if (colSatuan < 0 && /^satuan$/i.test(s)) colSatuan = idx;
-            monthAliases.forEach(([mm, rx]) => {
-                if (rx.test(s) && monthCols[mm] === undefined) {
-                    monthCols[mm] = idx;
-                    hasMonthlyColumns = true;
-                }
-            });
+            const s1 = String(cell ?? '').replace(/\s+/g, ' ').trim();
+            matchHeaderCell(s1, idx);
+            if (nextRow) {
+                const s2 = String(nextRow[idx] ?? '').replace(/\s+/g, ' ').trim();
+                if (s1 && s2 && s1 !== s2) matchHeaderCell(`${s1} ${s2}`, idx);
+            }
         });
     });
     const kegiatanMap = {};
@@ -750,9 +814,12 @@ function extractRkasRincianFromMatrix(aoa) {
         } else if ((rek && keg) || (ctxKeg && ctxRek && uraian && !/^(Jumlah|Sub\s*Jumlah|Total)/i.test(uraian))) {
             const finalKeg = normRkasProgCode(keg || ctxKeg);
             const finalRek = rek || ctxRek;
-            const rowHs = colHargaSatuan >= 0 ? parseIdNumber(row[colHargaSatuan]) : 0;
+            let rowHs = colHargaSatuan >= 0 ? parseIdNumber(row[colHargaSatuan]) : 0;
             const rowVol = colVol >= 0 ? parseIdNumber(row[colVol]) : 0;
             const rowSat = colSatuan >= 0 ? String(row[colSatuan] ?? '').trim() : '';
+            if (rowHs <= 0 && rowVol > 0 && split.total > 0 && split.total % rowVol === 0) {
+                rowHs = Math.round(split.total / rowVol);
+            }
             rawRekRows.push({
                 program: finalKeg,
                 rekening: finalRek,
@@ -838,6 +905,9 @@ function applyParsedRkasRincianToState(res, fileName) {
         if (finalPagu > 0) r12.pagu = finalPagu;
         r12.tahun = finalYear;
         r12.sourceLabel = `Impor: ${fileName}`;
+    }
+    if (typeof enrichAllKonsumsiHargaFromRkas === 'function') {
+        enrichAllKonsumsiHargaFromRkas(true);
     }
     saveState();
     if (typeof renderRkas12View === 'function') renderRkas12View();

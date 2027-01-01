@@ -58,11 +58,9 @@ function applySpjJalurVisibility(tx) {
     const guideHint = document.getElementById('du-jalur-guide-hint');
     if (guideHint) {
         guideHint.textContent = isNon
-            ? 'Mode Non-SIPLah: seluruh 7 sheet (Pembandingan, Negosiasi, SP, Pemeriksaan & BAST) aktif.'
-            : 'Mode SIPLah: cukup lengkapi Workplan & Penyedia (kolom Non-SIPLah disembunyikan agar ringkas).';
-        guideHint.className = isNon
-            ? 'text-[11px] font-semibold text-violet-700'
-            : 'text-[11px] font-semibold text-[#0d5da6]';
+            ? '1. Lengkapi Workplan, pembanding & tanggal → 2. Cek rincian barang → 3. Cetak paket 7 sheet'
+            : '1. Cek Workplan & penyedia → 2. Periksa rincian barang → 3. Cetak Workplan';
+        guideHint.className = 'text-xs text-slate-500';
     }
     const blok3Title = document.getElementById('du-blok3-title');
     if (blok3Title) blok3Title.textContent = isNon ? 'Tanggal, Waktu Serah & Nomor Surat' : 'Tanggal & Waktu Serah (Workplan)';
@@ -73,11 +71,11 @@ function applySpjJalurVisibility(tx) {
     const btnNon = document.getElementById('btn-tx-jalur-nonsiplah');
     if (btnSip && btnNon) {
         btnSip.className = !isNon
-            ? 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition bg-[#0d5da6] text-white shadow-2xs'
-            : 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition text-slate-600 hover:text-slate-900';
+            ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition bg-[#0d5da6] text-white shadow-2xs'
+            : 'px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition text-slate-600 hover:text-slate-900';
         btnNon.className = isNon
-            ? 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition bg-violet-700 text-white shadow-2xs'
-            : 'px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition text-slate-600 hover:text-slate-900';
+            ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition bg-[#0d5da6] text-white shadow-2xs'
+            : 'px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition text-slate-600 hover:text-slate-900';
     }
     const titleEl = document.getElementById('spj-ribbon-mode-title');
     if (titleEl) titleEl.textContent = isNon ? 'Data Pendukung Non-SIPLah (7 Sheet)' : 'Data Pendukung SIPLah (Workplan)';

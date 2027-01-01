@@ -341,6 +341,7 @@ function renderVendorsTable() {
                 <button type="button" onclick="deleteVendor('${esc(v.id)}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button>
             </td>
         </tr>`).join('');
+    if (typeof renderListrikConfigFields === 'function') renderListrikConfigFields();
 }
 
 function openVendorModal(vendorId = null) {

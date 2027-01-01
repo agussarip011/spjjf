@@ -7,7 +7,7 @@
 | Modul / Fitur | View HTML (`views/`) | Logika Bisnis (`js/`) | Cetak & PDF (`js/print/`) | Kunci `appState` |
 | :--- | :--- | :--- | :--- | :--- |
 | **Shell, Sidebar, Header, CSS Tokens & Preview Zoom** | [Entry HTML](aplikasi_pembantu_keuangan_bos_spj_arkas_terpadu.html) + [app.css](css/app.css) + `vendor/fonts/inter.css` | `js/core/navigation.js` (`initDocumentPreviewStages`, `setSpjDocPreviewZoom`), `js/core/view-loader.js`, `js/boot.js` | `print-engine.js` (`buildKopHtml`, `executePrintDirect`) | `paperSize`, `activeMonth`, `SPJ_DOC_ZOOM_KEY` |
-| **State, Sanitasi, Media & Snapshots** | `views/modals-system.html` | `js/core/constants.js`, `js/core/helpers.js`, `js/core/state.js`, `js/core/media-excel-utils.js`, `js/core/snapshot-media-manager.js` | — | `STORAGE_KEY` (`spj_bos_terpadu_v3`), `data_lokal/media/`, `data_lokal/snapshots/` |
+| **State, Sanitasi, Kalender, Media & Snapshots** | `views/modals-system.html` | `js/core/constants.js`, `js/core/helpers.js`, `js/core/calendar-intelligence.js`, `js/core/state.js`, `js/core/media-excel-utils.js`, `js/core/snapshot-media-manager.js` | — | `STORAGE_KEY` (`spj_bos_terpadu_v3`), `spj_kaldik_libur_api_cache_v1`, `data_lokal/media/`, `data_lokal/snapshots/` |
 | **Data Referensi & Sampel BKU** | — | `js/data/arkas-rekening-dict.js`, `bosp-12-master.js`, `sample-rkas-kertas-kerja.js`, `sample-bku.js` | — | — |
 | **Dashboard Analitik (5 Blok KPI)** | `views/dashboard.html` | `js/modules/dashboard.js` | — | Membaca seluruh modul |
 | **Dual-Upload (BKU vs RKAS), Anti-Tubrukan & Smart Merge** | `views/spj.html` (`#spj-pane-import`) | `js/modules/bku-parser.js`, `js/modules/bku-distributors.js`, `js/modules/bku-smart-merge.js` | — | `drafts`, `bkuLedger`, `rkasRincian`, `rkas12` |
