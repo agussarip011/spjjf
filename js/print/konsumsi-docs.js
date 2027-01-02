@@ -27,6 +27,18 @@ function formatKonsumsiCompSummary(meta) {
     return `${meta.guruCount} Guru/PTK${meta.tamuCount > 0 ? ` + ${meta.tamuCount} Tamu (${meta.ketTamu})` : ' Internal'}`;
 }
 
+function formatNotulenPesertaLabel(pesertaCount, meta) {
+    const cnt = Number(pesertaCount) || 0;
+    if (meta && meta.participantMode === 'tukang') {
+        return `${cnt} Orang (Pekerja / Tukang Pemeliharaan)`;
+    }
+    if (meta && (meta.isKonsumsiTamu || meta.participantMode === 'tamu_only')) {
+        const comp = formatKonsumsiCompSummary(meta);
+        return comp ? `${cnt} Orang (${comp})` : `${cnt} Orang`;
+    }
+    return `${cnt} Orang`;
+}
+
 function buildPenerimaKonsumsiHtml(m, extraClass = '') {
     const sc = appState.school;
     const peserta = getMeetingParticipants(m);
@@ -258,7 +270,7 @@ function buildResumeRapatHtml(m, extraClass = '', showSkipNotice = false) {
     const sc = appState.school;
     const peserta = getMeetingParticipants(m);
     const meta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta(m) : null;
-    const compSummary = formatKonsumsiCompSummary(meta);
+    const pesertaLabel = formatNotulenPesertaLabel(peserta.length, meta);
     const cleanAcara = cleanCombinedKonsumsiAgenda(m.agenda);
     const ks = getKepalaSekolahForPrint();
     const notulis = getNotulisForPrint(m);
@@ -285,7 +297,7 @@ function buildResumeRapatHtml(m, extraClass = '', showSkipNotice = false) {
             <tr><td>Tempat</td><td>:</td><td>${esc(m.tempat)}</td></tr>
             <tr><td>Pimpinan Rapat</td><td>:</td><td>${esc(ks.nama)} (Kepala Sekolah)</td></tr>
             <tr><td>Notulis Rapat</td><td>:</td><td>${esc(notulis.nama)}</td></tr>
-            <tr><td>Jumlah Peserta</td><td>:</td><td class="bold">${peserta.length} Orang (${esc(compSummary)})</td></tr>
+            <tr><td>Jumlah Peserta</td><td>:</td><td class="bold">${esc(pesertaLabel)}</td></tr>
             <tr><td>Acara / Kegiatan</td><td>:</td><td class="bold">${esc(cleanAcara)}</td></tr>
         </table>
         <div class="bold" style="border-top:1px solid #000; padding-top:8px; margin-bottom:6px;">Jalannya Rapat / Pembahasan &amp; Keputusan:</div>
@@ -577,7 +589,7 @@ function buildDokumentasiKonsumsiHtml(m, extraClass = '') {
     const sc = appState.school;
     const peserta = getMeetingParticipants(m);
     const meta = typeof getSmartMeetingMeta === 'function' ? getSmartMeetingMeta(m) : null;
-    const compSummary = formatKonsumsiCompSummary(meta);
+    const pesertaLabel = formatNotulenPesertaLabel(peserta.length, meta);
     const cleanAcara = cleanCombinedKonsumsiAgenda(m.agenda);
     const ks = getKepalaSekolahForPrint();
     const grid = ensureKonsumsiPhotoGrid(m);
@@ -637,7 +649,7 @@ function buildDokumentasiKonsumsiHtml(m, extraClass = '') {
             <tr><td style="width:24%;" class="bold">Nama Kegiatan</td><td class="bold">${esc(cleanAcara)}</td></tr>
             <tr><td class="bold">Hari / Tanggal</td><td>${esc(fotoDateRange.hariTanggalLabel)} &nbsp;&bull;&nbsp; Waktu: ${esc(m.waktu || '-')}</td></tr>
             <tr><td class="bold">Tempat / Nomor Bukti</td><td>${esc(m.tempat || ('Ruang Guru ' + (sc.sekolah || 'Sekolah')))} &nbsp;&bull;&nbsp; No. BNU: <strong>${esc(m.nomorBnu || '-')}</strong></td></tr>
-            <tr><td class="bold">Peserta Kegiatan</td><td>${peserta.length} Orang (${esc(compSummary)})</td></tr>
+            <tr><td class="bold">Peserta Kegiatan</td><td>${esc(formatNotulenPesertaLabel(peserta.length, meta))}</td></tr>
         </table>
         <div class="${wrapCls}" data-photo-count="${photoCount}" style="${wrapStyle}">
             ${gridCellsHtml}

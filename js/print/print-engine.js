@@ -236,7 +236,7 @@ function syncCurrentPendukungFromBku() {
         toast('Matriks Realisasi Penggunaan Dana BOSP (8 Standar × 12 Sub-Program) dianalisis & disinkronkan dari BKU!', 'success');
     } else if (s === 'buku' && typeof renderBukuPembantuView === 'function') {
         renderBukuPembantuView();
-        toast('Buku Pembantu Kas Tunai, Bank, Pajak & Berita Acara Kas disinkronkan 100% klop dari BKU!', 'success');
+        toast('Register Penutupan Kas, BA Pemeriksaan Kas & Lembar Pengaduan/Kritik disinkronkan 100% klop dari BKU!', 'success');
     } else if (s === 'audit' && typeof renderAuditKelengkapanBnuView === 'function') {
         if (typeof syncPajakRekapToTransactions === 'function') syncPajakRekapToTransactions();
         renderAuditKelengkapanBnuView();

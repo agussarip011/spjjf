@@ -1349,7 +1349,9 @@ function renderKonsumsiInspectorCard(activeGrp) {
         const schemeOpts = (!hasExact
             ? `<option value="${esc(curSchemeKey)}" selected>⚠ ${meta.jumlahPeserta} Org × ${meta.volumePerOrang} Hr</option>`
             : '') + combos.map(c => `<option value="${esc(c.key)}" ${c.key === curSchemeKey ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
-        const notulisOpts = appState.employees.map(e => `<option value="${esc(e.id)}" ${e.id === m.notulisId ? 'selected' : ''}>${esc(e.nama)}</option>`).join('');
+        const eligibleNotulis = typeof getEligibleNotulisEmployees === 'function' ? getEligibleNotulisEmployees() : appState.employees;
+        const activeNotulisId = typeof getDefaultNotulisEmployeeId === 'function' ? getDefaultNotulisEmployeeId(m.notulisId) : m.notulisId;
+        const notulisOpts = eligibleNotulis.map(e => `<option value="${esc(e.id)}" ${e.id === activeNotulisId ? 'selected' : ''}>${esc(e.nama)}</option>`).join('');
         const makanHargaInput = makanMtg && makanMeta ? `
             <label class="block">
                 <span class="block text-[11px] font-medium text-slate-500 mb-0.5">Tarif Makan (Rp)</span>
@@ -1628,7 +1630,9 @@ function renderKonsumsiTable() {
                 ? '<span class="inline-flex items-center justify-center gap-0.5 mt-1 px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-[9px] font-bold whitespace-nowrap">Snack</span>'
                 : '<span class="inline-flex items-center justify-center gap-0.5 mt-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-bold whitespace-nowrap">Makan</span>');
         const monthTag = `<span class="block text-[9.5px] text-slate-500 mt-0.5 whitespace-nowrap">${esc(formatMonthKeyLabel(getMeetingMonthKey(m)))}</span>`;
-        const notulisOpts = appState.employees.map(e => `<option value="${esc(e.id)}" ${e.id === m.notulisId ? 'selected' : ''}>${esc(e.nama)}</option>`).join('');
+        const eligibleNotulis = typeof getEligibleNotulisEmployees === 'function' ? getEligibleNotulisEmployees() : appState.employees;
+        const activeNotulisId = typeof getDefaultNotulisEmployeeId === 'function' ? getDefaultNotulisEmployeeId(m.notulisId) : m.notulisId;
+        const notulisOpts = eligibleNotulis.map(e => `<option value="${esc(e.id)}" ${e.id === activeNotulisId ? 'selected' : ''}>${esc(e.nama)}</option>`).join('');
 
         const compBadge = meta.participantMode === 'tukang'
             ? `<span class="block text-[9.5px] font-bold text-amber-800 mt-0.5">${meta.tukangCount} Tukang</span>`
@@ -1895,7 +1899,7 @@ function addKonsumsiPair() {
     const qty = appState.employees.filter(e => e.hadir).length || 10;
     const ts = Date.now();
     const bnu = 'BNU' + (90 + appState.meetings.length + 1);
-    const defNot = appState.employees[2]?.id || appState.employees[0]?.id || '';
+    const defNot = typeof getDefaultNotulisEmployeeId === 'function' ? getDefaultNotulisEmployeeId() : (appState.employees[1]?.id || appState.employees[0]?.id || '');
     const m1 = {
         id: 'mtg-' + ts + '-m', bulanKey: mKey, pairGroupId: 'pair-' + ts, nomorBnu: bnu, program: '04.06.01.', kodeKegiatan: '5.1.02.01.01.0055',
         tanggal: defDate, tanggalLunas: defDate, waktu: '12.30 s/d Selesai', tempat: 'Ruang Guru ' + (appState.school.sekolah || 'Sekolah'),
@@ -1916,20 +1920,19 @@ function addKonsumsiPair() {
 }
 
 function deleteMeeting(id) {
-    if (appState.meetings.length <= 1) { toast('Minimal harus tersisa 1 data rapat.', 'error'); return; }
     appState.meetings = appState.meetings.filter(m => m.id !== id);
-    if (appState.activeMeetingIndex >= appState.meetings.length) appState.activeMeetingIndex = appState.meetings.length - 1;
+    if (appState.activeMeetingIndex >= appState.meetings.length) appState.activeMeetingIndex = Math.max(0, appState.meetings.length - 1);
     saveState();
     renderAllMonthBars();
     renderKonsumsiTable();
     renderKonsumsiActivePrintSheets();
+    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
 }
 
 function deleteMeetingGroup(primaryId) {
     const groups = buildUnifiedKonsumsiGroups(appState.meetings);
     const grp = groups.find(g => g.id === primaryId || g.members.some(x => x.id === primaryId));
     if (!grp) { deleteMeeting(primaryId); return; }
-    if (groups.length <= 1) { toast('Minimal harus tersisa 1 data kegiatan rapat.', 'error'); return; }
     const rmIds = new Set(grp.members.map(x => x.id));
     appState.meetings = appState.meetings.filter(m => !rmIds.has(m.id));
     if (appState.activeMeetingIndex >= appState.meetings.length) appState.activeMeetingIndex = Math.max(0, appState.meetings.length - 1);
@@ -1937,6 +1940,7 @@ function deleteMeetingGroup(primaryId) {
     renderAllMonthBars();
     renderKonsumsiTable();
     renderKonsumsiActivePrintSheets();
+    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
     toast(grp.isPaired ? `Paket rapat Makan & Snack [${grp.primary.nomorBnu}] dihapus.` : `Data rapat [${grp.primary.nomorBnu}] dihapus.`, 'info');
 }
 
@@ -2065,7 +2069,7 @@ function confirmKonsumsiArkasImport() {
     const chosen = konsArkasCandidates.filter(c => c.selected);
     if (chosen.length === 0) { toast('Pilih minimal 1 transaksi konsumsi.', 'error'); return; }
     const mode = document.querySelector('input[name="kons-arkas-mode"]:checked')?.value || 'append';
-    const defNot = appState.employees[2]?.id || appState.employees[0]?.id || '';
+    const defNot = typeof getDefaultNotulisEmployeeId === 'function' ? getDefaultNotulisEmployeeId() : (appState.employees[1]?.id || appState.employees[0]?.id || '');
     const defQty = appState.employees.filter(e => e.hadir).length || appState.employees.length;
 
     const fakeDrafts = chosen.map((it, idx) => ({
@@ -2129,7 +2133,7 @@ function applyImportedManualMeetings(rows) {
     if (valid.length === 0) { toast('Tidak ada baris kegiatan valid ditemukan.', 'error'); return; }
     const mode = document.querySelector('input[name="import-manual-mtg-mode"]:checked')?.value || 'append';
     const autoRes = document.getElementById('import-manual-auto-resume')?.checked !== false;
-    const defNot = appState.employees[2]?.id || appState.employees[0]?.id || '';
+    const defNot = typeof getDefaultNotulisEmployeeId === 'function' ? getDefaultNotulisEmployeeId() : (appState.employees[1]?.id || appState.employees[0]?.id || '');
     const defQty = appState.employees.filter(e => e.hadir).length || appState.employees.length;
     const today = new Date().toISOString().slice(0, 10);
 

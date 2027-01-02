@@ -48,6 +48,8 @@ function renderRkasReconcileBadge() {
 
 function _isRkasBkuSchoolOrPaguMismatch(rec) {
     if (!rec || !rec.hasRkasItems) return false;
+    const npsnMismatch = Boolean(rec.rkasSchoolNpsn && rec.bkuSchoolNpsn && rec.rkasSchoolNpsn !== rec.bkuSchoolNpsn);
+    if (npsnMismatch) return true;
     return rec.totalRkas > 0 && (rec.totalRealisasi > rec.totalRkas + 1000 || (rec.counts.over >= 5 && rec.sisaNettoRkas < -1000));
 }
 
@@ -63,7 +65,14 @@ function renderRkasReconcileSummaryBanner() {
     }
     box.classList.remove('hidden');
     if (_isRkasBkuSchoolOrPaguMismatch(rec)) {
-        const canRestore2026 = String(appState?.school?.tahun || '2026') === '2026' && Math.abs(rec.totalRealisasi - 162240000) <= 1000 && typeof resetRkas12ToVerified2026 === 'function';
+        const npsnMismatch = Boolean(rec.rkasSchoolNpsn && rec.bkuSchoolNpsn && rec.rkasSchoolNpsn !== rec.bkuSchoolNpsn);
+        const canRestore2026 = !npsnMismatch && String(appState?.school?.tahun || '2026') === '2026' && Math.abs(rec.totalRealisasi - 162240000) <= 1000 && typeof resetRkas12ToVerified2026 === 'function';
+        const titleHtml = npsnMismatch
+            ? `RKAS &amp; BKU Berasal dari Sekolah Berbeda (<span class="text-rose-700 font-extrabold">NPSN ${esc(rec.rkasSchoolNpsn)} vs ${esc(rec.bkuSchoolNpsn)}</span>)`
+            : `Indikasi RKAS &amp; BKU Tidak Sepasang (Selisih <span class="text-rose-700 font-extrabold">${fmtRp(rec.sisaNettoRkas)}</span>)`;
+        const descHtml = npsnMismatch
+            ? `BKU aktif milik <strong>${esc(rec.bkuSchoolName || ('NPSN ' + rec.bkuSchoolNpsn))}</strong> (${fmtRp(rec.totalRealisasi)}), sedangkan Kertas Kerja RKAS tersimpan masih milik <strong>${esc(rec.rkasSchoolName || ('NPSN ' + rec.rkasSchoolNpsn))}</strong> (${fmtRp(rec.totalRkas)}). Unggah file <strong>Kertas Kerja RKAS</strong> milik sekolah aktif di Kotak B agar rekonsiliasi 100% klop.`
+            : `Pagu Kertas Kerja RKAS tersimpan (<strong>${fmtRp(rec.totalRkas)}</strong>) lebih kecil dari realisasi BKU aktif (<strong>${fmtRp(rec.totalRealisasi)}</strong>). Biasanya terjadi bila Anda mengunggah ulang BKU sekolah lain tanpa ikut mengganti file <strong>Kertas Kerja RKAS</strong> di Kotak B.`;
         box.className = 'rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
         box.innerHTML = `
             <div class="flex items-start gap-3 min-w-0">
@@ -71,12 +80,8 @@ function renderRkasReconcileSummaryBanner() {
                     <i class="fa-solid fa-triangle-exclamation text-sm"></i>
                 </div>
                 <div class="min-w-0 text-xs">
-                    <div class="font-bold text-slate-900">
-                        Indikasi RKAS &amp; BKU Tidak Sepasang (Selisih <span class="text-rose-700 font-extrabold">${fmtRp(rec.sisaNettoRkas)}</span>)
-                    </div>
-                    <p class="text-[11px] text-slate-600 mt-0.5">
-                        Pagu Kertas Kerja RKAS tersimpan (<strong>${fmtRp(rec.totalRkas)}</strong>) lebih kecil dari realisasi BKU aktif (<strong>${fmtRp(rec.totalRealisasi)}</strong>). Biasanya terjadi bila Anda mengunggah ulang BKU sekolah lain tanpa ikut mengganti file <strong>Kertas Kerja RKAS</strong> di Kotak B.
-                    </p>
+                    <div class="font-bold text-slate-900">${titleHtml}</div>
+                    <p class="text-[11px] text-slate-600 mt-0.5">${descHtml}</p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">

@@ -295,7 +295,7 @@ function Show-ServerBanner {
     Write-Host "  Alamat Lokal : $Prefix" -ForegroundColor Green
     Write-Host "  Folder Kerja : $AppDir" -ForegroundColor Gray
     Write-Host "  Mode Mesin   : $EngineLabel (Hanya Loopback PC Ini)" -ForegroundColor Gray
-    Write-Host '  Catatan      : Port 5784 terpisah dari Dapodik (5774).' -ForegroundColor Yellow
+    Write-Host '  Catatan      : Server berjalan lokal khusus di port 5784.' -ForegroundColor Yellow
     Write-Host '                 Jangan tutup jendela ini selama memakai app.' -ForegroundColor Yellow
     Write-Host '                 Tekan Ctrl+C, tombol Q, atau klik (X) untuk berhenti.' -ForegroundColor Gray
     Write-Host '============================================================' -ForegroundColor Cyan

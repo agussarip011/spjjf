@@ -5,7 +5,7 @@ echo ========================================================
 echo   UJI COBA LOKAL CLOUDFLARE WORKERS - SPJ BOS TERPADU
 echo   Alamat : http://localhost:8787/
 echo   Data   : IndexedDB Browser Privat (bebas batas 5 MB)
-echo   Catatan: Terpisah dari Desktop Rust (5784) & Dapodik (5774)
+echo   Catatan: Server uji coba berjalan lokal khusus di port 8787
 echo ========================================================
 echo.
 start "" "http://localhost:8787/"

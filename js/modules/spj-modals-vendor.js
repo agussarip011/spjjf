@@ -327,20 +327,31 @@ function exportSpjToExcel() {
 
 // ==================== PENYEDIA ====================
 function renderVendorsTable() {
-    document.getElementById('spj-vendor-tbody').innerHTML = appState.vendors.map(v => `
-        <tr class="hover:bg-slate-50">
-            <td class="py-2.5 px-3">
-                <div class="font-bold">${esc(v.nama)}</div>
-                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${esc(v.jenisPenyedia || (typeof guessVendorJenisPenyedia === 'function' ? guessVendorJenisPenyedia(v.nama) : 'Perorangan'))}</span>
+    const tbody = document.getElementById('spj-vendor-tbody');
+    if (!tbody) return;
+    const list = appState.vendors || [];
+    tbody.innerHTML = list.length === 0
+        ? '<tr><td colspan="5" class="py-6 text-center text-slate-400 italic">Belum ada data penyedia / toko. Klik <strong>Tambah Penyedia</strong>.</td></tr>'
+        : list.map(v => {
+            const jenis = v.jenisPenyedia || (typeof guessVendorJenisPenyedia === 'function' ? guessVendorJenisPenyedia(v.nama) : 'Perorangan');
+            const badgeCls = jenis === 'Badan Usaha'
+                ? 'inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold spj-theme-badge'
+                : 'inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/90';
+            return `
+        <tr>
+            <td class="py-2.5 px-3 align-middle">
+                <div class="font-bold text-slate-900 leading-snug">${esc(v.nama)}</div>
+                <span class="${badgeCls}">${esc(jenis)}</span>
             </td>
-            <td class="py-2.5 px-3">${esc(v.pimpinan)} <span class="text-[11px] text-slate-500">(${esc(v.jabatan || 'Direktur')})</span></td>
-            <td class="py-2.5 px-3">${esc(v.alamat)}${v.linkSiplah ? `<div><a href="${esc(v.linkSiplah)}" target="_blank" rel="noopener" class="text-[11px] text-blue-600 hover:underline break-all">${esc(v.linkSiplah)}</a></div>` : ''}</td>
-            <td class="py-2.5 px-3">${esc(v.npwp || '-')}${v.telp && v.telp !== '-' ? `<div class="text-[11px] text-slate-500">HP: ${esc(v.telp)}</div>` : ''}</td>
-            <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                <button type="button" onclick="openVendorModal('${esc(v.id)}')" class="px-2 py-1 rounded bg-blue-100 hover:bg-blue-200 text-blue-700 cursor-pointer mr-1" title="Edit"><i class="fa-solid fa-pen"></i></button>
-                <button type="button" onclick="deleteVendor('${esc(v.id)}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button>
+            <td class="py-2.5 px-3 align-middle text-slate-800">${esc(v.pimpinan)} <span class="text-[11px] text-slate-500">(${esc(v.jabatan || 'Direktur')})</span></td>
+            <td class="py-2.5 px-3 align-middle text-slate-800">${esc(v.alamat)}${v.linkSiplah ? `<div class="mt-0.5"><a href="${esc(v.linkSiplah)}" target="_blank" rel="noopener" class="text-[11px] text-[#0d5da6] hover:underline break-all">${esc(v.linkSiplah)}</a></div>` : ''}</td>
+            <td class="py-2.5 px-3 align-middle tabular-nums text-slate-800">${esc(v.npwp || '-')}${v.telp && v.telp !== '-' ? `<div class="text-[11px] text-slate-500 mt-0.5">HP: ${esc(v.telp)}</div>` : ''}</td>
+            <td class="py-2.5 px-3 align-middle text-center whitespace-nowrap">
+                <button type="button" onclick="openVendorModal('${esc(v.id)}')" class="spj-vendor-edit-btn w-7 h-7 rounded-lg inline-flex items-center justify-center cursor-pointer mr-1 transition" title="Edit Penyedia"><i class="fa-solid fa-pen text-[11px]"></i></button>
+                <button type="button" onclick="deleteVendor('${esc(v.id)}')" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 inline-flex items-center justify-center cursor-pointer transition" title="Hapus Penyedia"><i class="fa-solid fa-trash text-[11px]"></i></button>
             </td>
-        </tr>`).join('');
+        </tr>`;
+        }).join('');
     if (typeof renderListrikConfigFields === 'function') renderListrikConfigFields();
 }
 
@@ -400,11 +411,11 @@ function saveNewVendor() {
 }
 
 function deleteVendor(id) {
-    if (appState.vendors.length <= 1) { toast('Minimal harus ada 1 penyedia.', 'error'); return; }
-    appState.vendors = appState.vendors.filter(v => v.id !== id);
+    appState.vendors = (appState.vendors || []).filter(v => v.id !== id);
     saveState({ immediate: true });
     renderVendorsTable();
     renderTransactionsTable();
     renderActiveTxToMainSheet();
     renderSpjActivePrintSheets();
+    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
 }

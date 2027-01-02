@@ -761,7 +761,12 @@ function renderActiveTxItemsTable() {
     const tx = getActiveTransaction();
     const tbody = document.getElementById('du-items-tbody');
     if (!tx || !tbody) return;
-    tbody.innerHTML = (tx.items || []).map((it, idx) => {
+    const items = tx.items || [];
+    if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="py-5 text-center text-slate-400 italic">Belum ada rincian barang/jasa. Klik <strong>+ Tambah Baris</strong> di atas.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = items.map((it, idx) => {
         const jml = Math.round((Number(it.vol) || 0) * (Number(it.harga) || 0));
         const hTawar = it.hargaPenawaran !== undefined && it.hargaPenawaran !== '' ? it.hargaPenawaran : (it.harga || 0);
         const spekSt = it.spesifikasiStatus || 'Sesuai';
@@ -820,13 +825,13 @@ function addActiveTxItemRow() {
 function deleteActiveTxItem(idx) {
     const tx = getActiveTransaction();
     if (!tx || !Array.isArray(tx.items)) return;
-    if (tx.items.length <= 1) { toast('Minimal harus ada 1 rincian barang/jasa.', 'error'); return; }
     tx.items.splice(idx, 1);
     saveState();
     renderActiveTxItemsTable();
     updateActiveTxItemSummary();
     renderTransactionsTable();
     renderSpjActivePrintSheets();
+    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
 }
 
 function calcTxTaxByTypeFromBruto(bruto, taxes, jenis) {

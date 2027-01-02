@@ -34,3 +34,40 @@ function getDefaultRkas12State() {
         }))
     };
 }
+
+function getEmptyRkas12State(yearStr = '2027') {
+    const yr = String(yearStr || '2027').trim();
+    return {
+        tahun: yr,
+        pagu: 0,
+        viewMode: 'rkas',
+        sourceLabel: `Belum ada RKAS TA ${yr} (Silakan impor RKAS/BKU TA ${yr})`,
+        kotaTtd: 'Bandung Barat',
+        tglDok: `${yr}-01-15`,
+        tglVerif: '',
+        pengawasNama: '',
+        pengawasNip: '',
+        items: BOSP_12_KOMPONEN_MASTER.map(k => ({
+            kode: k.kode,
+            uraian: k.uraian,
+            operasi: 0,
+            modal: 0,
+            rincian: ''
+        }))
+    };
+}
+
+function isUntouchedDefault2026Rkas12(rkasObj) {
+    if (!rkasObj || typeof rkasObj !== 'object') return false;
+    const def = getDefaultRkas12State();
+    if (Number(rkasObj.pagu) !== Number(def.pagu)) return false;
+    if (/\.pdf|\.xlsx|impor|manual/i.test(String(rkasObj.sourceLabel || ''))) return false;
+    const items = Array.isArray(rkasObj.items) ? rkasObj.items : [];
+    if (items.length === 0) return true;
+    return def.items.every(defIt => {
+        const cur = items.find(it => String(it?.kode || '').padStart(2, '0') === defIt.kode);
+        if (!cur) return false;
+        return Math.round(Number(cur.operasi) || 0) === Math.round(Number(defIt.operasi) || 0)
+            && Math.round(Number(cur.modal) || 0) === Math.round(Number(defIt.modal) || 0);
+    });
+}

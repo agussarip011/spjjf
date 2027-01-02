@@ -41,29 +41,56 @@ function renderBendaharaPickDropdown() {
         appState.employees.map(e => `<option value="${esc(e.id)}" ${e.id === appState.school.bendaharaId ? 'selected' : ''}>${esc(e.nama)}</option>`).join('');
 }
 
+function _refreshAllViewsAfterEmployeeChange() {
+    updateKepsekBadgeOnProfil();
+    renderBendaharaPickDropdown();
+    if (typeof renderActiveTxToMainSheet === 'function') renderActiveTxToMainSheet();
+    if (typeof renderSpjActivePrintSheets === 'function') renderSpjActivePrintSheets();
+    if (typeof renderKonsumsiTable === 'function') renderKonsumsiTable();
+    if (typeof renderKonsumsiActivePrintSheets === 'function') renderKonsumsiActivePrintSheets();
+    if (typeof renderHonorPeriodsTable === 'function') renderHonorPeriodsTable();
+    if (typeof renderHonorRecipientsTable === 'function') renderHonorRecipientsTable();
+    if (typeof renderEkskulEmpPickDropdown === 'function') renderEkskulEmpPickDropdown();
+    if (typeof renderEkskulPeriodsTable === 'function') renderEkskulPeriodsTable();
+    if (typeof renderEkskulRecipientsTable === 'function') renderEkskulRecipientsTable();
+    if (typeof renderEkskulScheduleTable === 'function') renderEkskulScheduleTable();
+    if (typeof renderKuotaEmpPickDropdown === 'function') renderKuotaEmpPickDropdown();
+    if (typeof renderKuotaPeriodsTable === 'function') renderKuotaPeriodsTable();
+    if (typeof renderKuotaRecipientsTable === 'function') renderKuotaRecipientsTable();
+    if (typeof renderHonorActivePrintSheets === 'function') renderHonorActivePrintSheets();
+    if (typeof renderTransporTable === 'function') renderTransporTable();
+    if (typeof renderActiveTransporToMaster === 'function') renderActiveTransporToMaster();
+    if (typeof renderTransporActivePrintSheets === 'function') renderTransporActivePrintSheets();
+    if (typeof renderRekapPajakPreviewOnly === 'function') renderRekapPajakPreviewOnly();
+    if (typeof renderRkas12PrintPreview === 'function') renderRkas12PrintPreview();
+    if (typeof renderBukuPembantuView === 'function') renderBukuPembantuView();
+    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
+}
+
 function selectBendaharaFromEmployee(empId) {
     if (!empId) return;
     const emp = appState.employees.find(e => e.id === empId);
     if (!emp) return;
+    const prevBend = String(appState.school.bendaharaNama || '').trim();
     appState.school.bendaharaId = emp.id;
     appState.school.bendaharaNama = emp.nama;
     appState.school.bendaharaNip = emp.nip || '-';
     document.getElementById('prof-bendahara-nama').value = emp.nama;
     document.getElementById('prof-bendahara-nip').value = emp.nip || '-';
+    if (typeof syncAllModulesWithMasterEmployees === 'function') {
+        const renameMap = (prevBend && prevBend !== emp.nama) ? { [prevBend]: emp.nama } : null;
+        syncAllModulesWithMasterEmployees({ source: 'school_profile', renameMap });
+    }
     saveState({ immediate: true });
-    renderActiveTxToMainSheet();
-    renderSpjActivePrintSheets();
-    renderKonsumsiActivePrintSheets();
-    renderHonorActivePrintSheets();
-    renderTransporActivePrintSheets();
-    if (typeof renderRekapPajakPreviewOnly === 'function') renderRekapPajakPreviewOnly();
-    if (typeof renderRkas12PrintPreview === 'function') renderRkas12PrintPreview();
+    _refreshAllViewsAfterEmployeeChange();
     toast(`Bendahara BOS diisi dari pegawai: ${emp.nama}.`, 'success');
 }
 
 function saveSchoolProfile() {
     const getP = (id, fallback = '') => document.getElementById(id)?.value ?? fallback;
     const prevYear = String(appState.school.tahun || '2026').trim();
+    const prevKepsek = String(appState.school.kepsekNama || '').trim();
+    const prevBend = String(appState.school.bendaharaNama || '').trim();
     appState.school.instansi = getP('prof-instansi');
     appState.school.sekolah = getP('prof-sekolah');
     appState.school.npsn = getP('prof-npsn');
@@ -79,21 +106,23 @@ function saveSchoolProfile() {
     appState.school.kepsekNip = getP('prof-kepsek-nip');
     appState.school.bendaharaNama = getP('prof-bendahara-nama');
     appState.school.bendaharaNip = getP('prof-bendahara-nip');
-    if (typeof ensureHonorSkConfig === 'function') ensureHonorSkConfig();
+    const renameMap = {};
+    if (prevKepsek && appState.school.kepsekNama && prevKepsek !== appState.school.kepsekNama) renameMap[prevKepsek] = appState.school.kepsekNama;
+    if (prevBend && appState.school.bendaharaNama && prevBend !== appState.school.bendaharaNama) renameMap[prevBend] = appState.school.bendaharaNama;
+    if (typeof syncAllModulesWithMasterEmployees === 'function') {
+        syncAllModulesWithMasterEmployees({ source: 'school_profile', renameMap });
+    } else {
+        if (typeof ensureHonorSkConfig === 'function') ensureHonorSkConfig();
+        if (typeof sanitizeMeetingNotulisIds === 'function') sanitizeMeetingNotulisIds();
+    }
     saveState({ immediate: true });
-    renderActiveTxToMainSheet();
-    renderSpjActivePrintSheets();
-    renderKonsumsiActivePrintSheets();
-    renderHonorActivePrintSheets();
-    renderTransporActivePrintSheets();
-    if (typeof renderRekapPajakPreviewOnly === 'function') renderRekapPajakPreviewOnly();
-    if (typeof renderRkas12PrintPreview === 'function') renderRkas12PrintPreview();
+    renderEmployeesTable();
+    _refreshAllViewsAfterEmployeeChange();
     if (typeof renderCalendarApiStatusBadge === 'function') renderCalendarApiStatusBadge();
     const nextYear = parseInt(String(appState.school.tahun || '').slice(0, 4), 10);
     if (Number.isFinite(nextYear) && (String(nextYear) !== prevYear) && typeof ensureCalendarYearsSynced === 'function') {
         ensureCalendarYearsSynced([nextYear], { background: true }).catch(() => {});
     }
-    refreshDashboardStats();
 }
 
 function updateLogoOffset(val) {
@@ -164,6 +193,7 @@ function updatePaperSize(sz) {
 function updateEmployeeField(idx, field, val) {
     const emp = appState.employees[idx];
     if (!emp) return;
+    const prevNama = String(emp.nama || '').trim();
     emp[field] = val;
     if (field === 'nip' && !String(emp.ttl || '').trim() && typeof extractBirthDateFromNipSimple === 'function') {
         const autoTtl = extractBirthDateFromNipSimple(val, appState.school?.kota || 'Bandung Barat');
@@ -181,18 +211,38 @@ function updateEmployeeField(idx, field, val) {
                 : 'excel-cell-input text-center font-semibold text-slate-700 bg-white cursor-pointer';
         }
     }
-    if (typeof ensureHonorSkConfig === 'function') {
+    const renameMap = (field === 'nama' && prevNama && String(val || '').trim() && prevNama !== String(val || '').trim())
+        ? { [prevNama]: String(val || '').trim() }
+        : null;
+    if (typeof syncAllModulesWithMasterEmployees === 'function') {
+        syncAllModulesWithMasterEmployees({ source: 'employee_edit', editedEmp: emp, renameMap });
+    } else if (typeof ensureHonorSkConfig === 'function') {
         ensureHonorSkConfig();
     }
     saveState({ immediate: true });
-    if (field === 'nama' || field === 'nip' || field === 'jabatan') {
-        updateKepsekBadgeOnProfil();
+    _refreshAllViewsAfterEmployeeChange();
+}
+
+function deleteEmployeeRow(idx) {
+    const removed = appState.employees[idx];
+    const removedNames = removed && removed.nama ? [removed.nama] : [];
+    appState.employees.splice(idx, 1);
+    if (typeof syncAllModulesWithMasterEmployees === 'function') {
+        syncAllModulesWithMasterEmployees({ source: 'employee_delete', removedNames });
+    } else if (typeof ensureHonorSkConfig === 'function') {
+        ensureHonorSkConfig();
     }
-    if (field === 'nama') {
-        renderBendaharaPickDropdown();
-    }
-    if (typeof renderHonorActivePrintSheets === 'function') {
-        renderHonorActivePrintSheets();
+    commitEmployeeNotulisSync();
+    saveState({ immediate: true });
+    renderEmployeesTable();
+    _refreshAllViewsAfterEmployeeChange();
+}
+
+function commitEmployeeNotulisSync() {
+    if (typeof sanitizeMeetingNotulisIds === 'function' && sanitizeMeetingNotulisIds() > 0) {
+        saveState({ immediate: true });
+        if (typeof renderKonsumsiTable === 'function') renderKonsumsiTable();
+        if (typeof renderKonsumsiActivePrintSheets === 'function') renderKonsumsiActivePrintSheets();
     }
 }
 
@@ -215,20 +265,20 @@ function renderEmployeesTable() {
         <tr class="bg-white" data-emp-key="${esc(empKey)}">
             <td class="p-1 text-center"><input type="checkbox" ${e.hadir ? 'checked' : ''} onchange="appState.employees[${i}].hadir=this.checked; saveState(); renderKonsumsiActivePrintSheets();" class="w-4 h-4 accent-[#107c41] cursor-pointer"></td>
             <td class="p-1 text-center font-semibold text-slate-500">${i + 1}</td>
-            <td class="p-0"><input type="text" value="${esc(e.nama)}" oninput="updateEmployeeField(${i}, 'nama', this.value)" class="excel-cell-input font-semibold"></td>
-            <td class="p-0"><input type="text" value="${esc(e.nip)}" oninput="updateEmployeeField(${i}, 'nip', this.value)" class="excel-cell-input text-center font-mono text-[11px]"></td>
+            <td class="p-0"><input type="text" value="${esc(e.nama)}" oninput="updateEmployeeField(${i}, 'nama', this.value)" onchange="commitEmployeeNotulisSync()" class="excel-cell-input font-semibold"></td>
+            <td class="p-0"><input type="text" value="${esc(e.nip)}" oninput="updateEmployeeField(${i}, 'nip', this.value)" onchange="commitEmployeeNotulisSync()" class="excel-cell-input text-center font-mono text-[11px]"></td>
             <td class="p-0">
                 <select id="emp-status-${i}" onchange="updateEmployeeField(${i}, 'statusKepegawaian', this.value)" class="${statusSelectClass}">
                     ${statusOpts.map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
                 </select>
             </td>
-            <td class="p-0"><input type="text" list="emp-jabatan-list" value="${esc(e.jabatan)}" oninput="updateEmployeeField(${i}, 'jabatan', this.value)" placeholder="GURU HONORER / OPS / PERPUS" class="excel-cell-input text-center"></td>
+            <td class="p-0"><input type="text" list="emp-jabatan-list" value="${esc(e.jabatan)}" oninput="updateEmployeeField(${i}, 'jabatan', this.value)" onchange="commitEmployeeNotulisSync()" placeholder="GURU HONORER / OPS / PERPUS" class="excel-cell-input text-center"></td>
             <td class="p-0"><input type="text" value="${esc(e.golongan)}" oninput="updateEmployeeField(${i}, 'golongan', this.value)" class="excel-cell-input text-center"></td>
             <td class="p-0"><input type="text" id="emp-tugas-${i}" value="${esc(e.tugasMengajar || '')}" oninput="updateEmployeeField(${i}, 'tugasMengajar', this.value)" placeholder="Misal: Guru Kelas III" class="excel-cell-input"></td>
             <td class="p-0"><input type="text" id="emp-ttl-${i}" value="${esc(e.ttl || '')}" oninput="updateEmployeeField(${i}, 'ttl', this.value)" placeholder="Bandung Barat, 14 Mei 1991" class="excel-cell-input"></td>
             <td class="p-0"><input type="text" list="emp-pendidikan-list" id="emp-pend-${i}" value="${esc(e.pendidikan || '')}" oninput="updateEmployeeField(${i}, 'pendidikan', this.value)" placeholder="S1 / SMA" class="excel-cell-input text-center"></td>
             <td class="p-0"><input type="text" id="emp-alamat-${i}" value="${esc(e.alamat || '')}" oninput="updateEmployeeField(${i}, 'alamat', this.value)" placeholder="Kp. ... RT/RW ... Ds. ... Kec. ..." class="excel-cell-input"></td>
-            <td class="p-1 text-center"><button type="button" onclick="appState.employees.splice(${i},1); if(typeof ensureHonorSkConfig==='function') ensureHonorSkConfig(); saveState({ immediate: true }); renderEmployeesTable(); updateKepsekBadgeOnProfil(); renderBendaharaPickDropdown(); if(typeof renderHonorActivePrintSheets==='function') renderHonorActivePrintSheets();" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
+            <td class="p-1 text-center"><button type="button" onclick="deleteEmployeeRow(${i})" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
         </tr>`;
     }).join('');
 }
@@ -987,6 +1037,7 @@ function applyImportedEmployees(rows, opts = {}) {
 
     let addedCount = 0;
     let updatedCount = 0;
+    const prevEmployeesSnapshot = Array.isArray(appState.employees) ? appState.employees.map(e => ({ nama: e?.nama || '', nip: e?.nip || '' })) : [];
 
     if (mode === 'replace') {
         const deduped = _mergeRowsIntoStagedList([], valid);
@@ -1032,22 +1083,21 @@ function applyImportedEmployees(rows, opts = {}) {
         }
     }
 
-    if (typeof ensureHonorSkConfig === 'function') ensureHonorSkConfig();
+    const removedNames = prevEmployeesSnapshot
+        .map(pe => String(pe.nama || '').trim())
+        .filter(Boolean);
+    if (typeof syncAllModulesWithMasterEmployees === 'function') {
+        syncAllModulesWithMasterEmployees({ source: 'employee_import', removedNames });
+    } else {
+        if (typeof ensureHonorSkConfig === 'function') ensureHonorSkConfig();
+        if (typeof sanitizeMeetingNotulisIds === 'function') sanitizeMeetingNotulisIds();
+    }
     saveState({ immediate: true });
     clearStagedEmployeeImport();
     closeModal('modal-import-employees');
     renderSchoolProfileFields();
     renderEmployeesTable();
-    updateKepsekBadgeOnProfil();
-    renderBendaharaPickDropdown();
-    if (typeof renderActiveTxToMainSheet === 'function') renderActiveTxToMainSheet();
-    if (typeof renderSpjActivePrintSheets === 'function') renderSpjActivePrintSheets();
-    if (typeof renderKonsumsiActivePrintSheets === 'function') renderKonsumsiActivePrintSheets();
-    if (typeof renderHonorActivePrintSheets === 'function') renderHonorActivePrintSheets();
-    if (typeof renderTransporActivePrintSheets === 'function') renderTransporActivePrintSheets();
-    if (typeof renderRekapPajakPreviewOnly === 'function') renderRekapPajakPreviewOnly();
-    if (typeof renderRkas12PrintPreview === 'function') renderRkas12PrintPreview();
-    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
+    _refreshAllViewsAfterEmployeeChange();
 
     const detail = mode === 'merge'
         ? `${updatedCount} diperbarui, ${addedCount} baru`

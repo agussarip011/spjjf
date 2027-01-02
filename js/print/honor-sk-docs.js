@@ -192,7 +192,7 @@ function classifyEligibleHonorerRole(jabatanStr, statusKepegawaian, tugasMengaja
 function _formatTugasUtamaClause(roleKey, tugasMengajarRaw) {
     const preset = HONOR_SK_ROLE_PRESETS[roleKey] || HONOR_SK_ROLE_PRESETS.guru;
     const raw = String(tugasMengajarRaw || '').replace(/\s+/g, ' ').trim();
-    if (!raw) return preset.defaultTugasUtama;
+    if (!raw || /^[-–—]+$/.test(raw)) return preset.defaultTugasUtama;
     const cleaned = raw.replace(/[.;]+$/, '');
     if (/^(melaksanakan|membantu|mengelola|menjaga|bertugas)\b/i.test(cleaned)) {
         return `${cleaned};`;
@@ -202,6 +202,20 @@ function _formatTugasUtamaClause(roleKey, tugasMengajarRaw) {
         return `Melaksanakan tugas mengajar sebagai ${lowerStart};`;
     }
     return `Melaksanakan tugas sebagai ${cleaned};`;
+}
+
+function _formatTugasUtamaHtml(clauseStr) {
+    const raw = String(clauseStr || '').trim();
+    if (!raw) return '';
+    const m = raw.match(/^([\s\S]*?\bsebagai\s+)([\s\S]+?)([;.]*)$/i);
+    if (m) {
+        return `${esc(m[1])}<strong>${esc(m[2].trim())}</strong>${esc(m[3])}`;
+    }
+    const mp = raw.match(/^([\s\S]*?)(Perpustakaan Sekolah)([;.]*)$/i);
+    if (mp) {
+        return `${esc(mp[1])}<strong>${esc(mp[2])}</strong>${esc(mp[3])}`;
+    }
+    return esc(raw);
 }
 
 function _findEmployeeByNameKey(key) {
@@ -503,9 +517,10 @@ function _buildNumberedListTableHtml(items, editable = false, onBlurPrefix = '',
                 ? ` contenteditable="true" onblur="saveHonorSkProfileOverride('${esc(item.fieldKey)}', this.innerText)"`
                 : '');
         const marker = listStyle === 'alpha' ? `${String.fromCharCode(97 + idx)}.` : `${idx + 1}.`;
+        const contentHtml = (isObj && typeof item.html === 'string') ? item.html : esc(text);
         return `<tr>
             <td style="width:20px; vertical-align:top; padding:1.5px 2px 1.5px 0; border:none; font-size:${fontSizePt}pt; line-height:1.4; white-space:nowrap;">${marker}</td>
-            <td style="text-align:left; vertical-align:top; padding:1.5px 0; border:none; font-size:${fontSizePt}pt; line-height:1.4; word-spacing:normal;"><span${editAttr}>${esc(text)}</span>${subHtml}</td>
+            <td style="text-align:left; vertical-align:top; padding:1.5px 0; border:none; font-size:${fontSizePt}pt; line-height:1.4; word-spacing:normal;"><span${editAttr}>${contentHtml}</span>${subHtml}</td>
         </tr>`;
     }).join('');
     return `<table class="plain" style="width:100%; border-collapse:collapse; margin:0; font-size:${fontSizePt}pt; line-height:1.4;">${rows}</table>`;
@@ -577,7 +592,7 @@ function buildHonorSkDocHtml(recipientKeyOrRec = null, extraClass = '', editable
             text: 'PIHAK KEDUA mempunyai kewajiban :',
             subStyle: 'alpha',
             sub: [
-                { text: live.tugasUtama, fieldKey: '__tugasUtama' },
+                { text: live.tugasUtama, html: _formatTugasUtamaHtml(live.tugasUtama), fieldKey: '__tugasUtama' },
                 { text: ov.p2_2_2 || 'Mematuhi Peraturan Sekolah baik tertulis maupun tidak tertulis;', fieldKey: 'p2_2_2' },
                 { text: ov.p2_2_3 || 'Melaksanakan tugas dari Kepala Sekolah;', fieldKey: 'p2_2_3' },
                 { text: ov.p2_2_4 || `Menjaga nama baik Sekolah dan ${dinasKab}.`, fieldKey: 'p2_2_4' }
@@ -616,20 +631,22 @@ function buildHonorSkDocHtml(recipientKeyOrRec = null, extraClass = '', editable
                 <td style="width:48%; vertical-align:top; text-align:center; border:none;">
                     <div>&nbsp;</div>
                     <div>&nbsp;</div>
+                    <div>&nbsp;</div>
                     <div>PIHAK KEDUA,</div>
-                    <div style="height:58px;"></div>
+                    <div style="height:76px; line-height:76px;">&nbsp;</div>
                     <div style="font-weight:bold; text-decoration:underline;">${esc(live.nama)}</div>
                     <div>${esc(live.peranLabel)}</div>
                 </td>
                 <td style="width:52%; vertical-align:top; border:none;">
-                    <table class="plain" style="width:auto; margin:0 auto 4px auto; border-collapse:collapse; font-size:${fs}pt;">
-                        <tr><td style="width:94px; padding:1px 2px; border:none;">Dibuat di</td><td style="width:10px; padding:1px 2px; border:none;">:</td><td style="padding:1px 2px; border:none;">${esc(kota)}</td></tr>
+                    <table class="plain" style="width:auto; margin:0 auto 6px auto; border-collapse:collapse; font-size:${fs}pt; line-height:1.45;">
+                        <tr><td style="width:136px; padding:1px 2px; border:none;">Dibuat di</td><td style="width:12px; padding:1px 2px; border:none;">:</td><td style="padding:1px 2px; border:none;">${esc(kota)}</td></tr>
                         <tr><td style="padding:1px 2px; border:none;">Pada tanggal</td><td style="padding:1px 2px; border:none;">:</td><td style="padding:1px 2px; border:none;">${esc(tglStr)}</td></tr>
+                        <tr><td style="padding:1px 2px; border:none;">Ditandatangani oleh</td><td style="padding:1px 2px; border:none;">:</td><td style="padding:1px 2px; border:none;">&nbsp;</td></tr>
                     </table>
-                    <div style="text-align:center;">
+                    <div style="text-align:center; margin-top:6px;">
                         <div>PIHAK KESATU,</div>
                         <div>Kepala ${esc(sekolah)},</div>
-                        <div style="height:54px;"></div>
+                        <div style="height:76px; line-height:76px;">&nbsp;</div>
                         <div style="font-weight:bold; text-decoration:underline;">${esc(live.ksNama)}</div>
                         <div>NIP. ${esc(nipSpaced)}</div>
                     </div>
@@ -638,18 +655,19 @@ function buildHonorSkDocHtml(recipientKeyOrRec = null, extraClass = '', editable
         </table>`
         : `<table class="plain" style="width:100%; border-collapse:collapse; margin-top:22px; font-size:${fs}pt; page-break-inside:avoid; break-inside:avoid;">
             <tr>
-                <td style="width:52%; vertical-align:top; line-height:1.55; border:none;">
-                    <table class="plain" style="width:auto; border-collapse:collapse; font-size:${fs}pt;">
-                        <tr><td style="width:98px; padding:1px 0; border:none;">Dibuat di</td><td style="width:12px; padding:1px 0; border:none;">:</td><td style="padding:1px 0; border:none;">${esc(kota)}</td></tr>
+                <td style="width:44%; border:none;">&nbsp;</td>
+                <td style="width:56%; vertical-align:top; border:none;">
+                    <table class="plain" style="width:100%; border-collapse:collapse; font-size:${fs}pt; line-height:1.45;">
+                        <tr><td style="width:142px; padding:1px 0; border:none;">Dibuat di</td><td style="width:14px; padding:1px 0; border:none;">:</td><td style="padding:1px 0; border:none;">${esc(kota)}</td></tr>
                         <tr><td style="padding:1px 0; border:none;">Pada tanggal</td><td style="padding:1px 0; border:none;">:</td><td style="padding:1px 0; border:none;">${esc(tglStr)}</td></tr>
-                        <tr><td colspan="3" style="padding:2px 0 0 0; border:none;">Ditandatangani oleh :</td></tr>
+                        <tr><td style="padding:1px 0; border:none;">Ditandatangani oleh</td><td style="padding:1px 0; border:none;">:</td><td style="padding:1px 0; border:none;">&nbsp;</td></tr>
                     </table>
-                </td>
-                <td style="width:48%; vertical-align:top; text-align:center; border:none;">
-                    <div>Kepala ${esc(sekolah)},</div>
-                    <div style="height:60px;"></div>
-                    <div style="font-weight:bold; text-decoration:underline;">${esc(live.ksNama)}</div>
-                    <div>NIP. ${esc(nipSpaced)}</div>
+                    <div style="margin-top:14px; text-align:center;">
+                        <div>Kepala ${esc(sekolah)},</div>
+                        <div style="height:78px; line-height:78px;">&nbsp;</div>
+                        <div style="font-weight:bold; text-decoration:underline;">${esc(live.ksNama)}</div>
+                        <div>NIP. ${esc(nipSpaced)}</div>
+                    </div>
                 </td>
             </tr>
         </table>`;
@@ -1027,6 +1045,9 @@ function saveHonorSkProfileOverride(fieldKey, val) {
             emp.tugasMengajar = txt.replace(/;+$/, '').trim();
             if (typeof renderEmployeesTable === 'function') renderEmployeesTable();
         }
+        saveState();
+        renderHonorSkSheet();
+        return;
     } else {
         if (!profile.customOverrides || typeof profile.customOverrides !== 'object') profile.customOverrides = {};
         profile.customOverrides[fieldKey] = txt;

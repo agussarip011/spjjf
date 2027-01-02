@@ -58,6 +58,8 @@ function ensureRkasRincianState() {
     if (!rr.monthlyTargets || typeof rr.monthlyTargets !== 'object') rr.monthlyTargets = {};
     if (!Number.isFinite(Number(rr.pagu))) rr.pagu = 0;
     if (!rr.tahun) rr.tahun = curYear;
+    if (typeof rr.schoolNpsn !== 'string') rr.schoolNpsn = '';
+    if (typeof rr.schoolName !== 'string') rr.schoolName = '';
     if (!rr.sourceLabel) rr.sourceLabel = `Kertas Kerja RKAS TA ${rr.tahun}`;
     return rr;
 }
@@ -407,6 +409,10 @@ function computeRkasVsBkuReconciliation() {
     return {
         tahun: yr,
         sourceLabel: rr.sourceLabel,
+        rkasSchoolNpsn: String(rr.schoolNpsn || '').replace(/\D+/g, '').trim(),
+        rkasSchoolName: String(rr.schoolName || '').trim(),
+        bkuSchoolNpsn: String(appState?.bkuSchoolMeta?.npsn || appState?.school?.npsn || '').replace(/\D+/g, '').trim(),
+        bkuSchoolName: String(appState?.bkuSchoolMeta?.sekolah || appState?.school?.sekolah || '').trim(),
         hasRkasItems: (rr.items || []).length > 0,
         hasMonthlyColumns: Boolean(rr.hasMonthlyColumns),
         paguRkas: rr.pagu > 0 ? rr.pagu : totalRkas,
@@ -444,6 +450,8 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     let detectedPagu = 0;
     let detectedTahun = '';
+    let detectedNpsn = '';
+    let detectedSchoolName = '';
     const kegiatanMap = {};
     const rawRekRows = [];
     const acc12 = {};
@@ -478,6 +486,14 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
             if (!detectedTahun) {
                 const ym = txt.match(/TAHUN\s+ANGGARAN\s*[:\-]?\s*(20\d{2})/i);
                 if (ym) detectedTahun = ym[1];
+            }
+            if (!detectedNpsn && p <= 3) {
+                const nm = txt.match(/NPSN\s*[:\-]?\s*(\d{8})\b/i);
+                if (nm) detectedNpsn = nm[1].trim();
+            }
+            if (!detectedSchoolName && p <= 3) {
+                const sm = txt.match(/Nama\s+Sekolah\s*[:\-]\s*(.+?)(?=$|\s+NPSN\b|\s+Kecamatan\b|\s+Kabupaten\b|\s+Halaman\b)/i);
+                if (sm && !/NPSN/i.test(sm[1])) detectedSchoolName = sm[1].trim();
             }
             if (!detectedPagu && p <= 3 && /\bBOSP\s+Reguler\b/i.test(txt) && !/Komponen|SiLPA/i.test(txt)) {
                 const nums = ln.items.map(i => parseRkasPdfMoneyToken(i.str)).filter(v => v !== null && v >= 1000000);
@@ -632,6 +648,8 @@ async function extractRkasRincianFromPdf(arrayBuffer) {
     return {
         detectedPagu,
         detectedTahun,
+        detectedNpsn,
+        detectedSchoolName,
         hasMonthlyColumns: false,
         kegiatan: Object.values(kegiatanMap),
         items: leafItems,
@@ -672,6 +690,8 @@ function _selectLeafRowsWithoutDoubleCount(rawRekRows) {
 function extractRkasRincianFromMatrix(aoa) {
     let detectedPagu = 0;
     let detectedTahun = '';
+    let detectedNpsn = '';
+    let detectedSchoolName = '';
     const monthCols = {};
     let colRek = -1, colKeg = -1, colUraian = -1, colJumlah = -1, colOp = -1, colMod = -1;
     let colHargaSatuan = -1, colVol = -1, colSatuan = -1;
@@ -738,6 +758,14 @@ function extractRkasRincianFromMatrix(aoa) {
         if (!detectedTahun) {
             const ym = joined.match(/TAHUN\s+ANGGARAN\s*[:\-]?\s*(20\d{2})/i);
             if (ym) detectedTahun = ym[1];
+        }
+        if (!detectedNpsn) {
+            const nm = joined.match(/NPSN\s*[:\-]?\s*(\d{8})\b/i);
+            if (nm) detectedNpsn = nm[1].trim();
+        }
+        if (!detectedSchoolName) {
+            const sm = joined.match(/Nama\s+Sekolah\s*[:\-]\s*(.+?)(?=$|\s+NPSN\b|\s+Kecamatan\b|\s+Kabupaten\b)/i);
+            if (sm && !/NPSN/i.test(sm[1])) detectedSchoolName = sm[1].trim();
         }
         if (!detectedPagu && /\bBOSP\s+Reguler\b/i.test(joined) && !/SiLPA|Komponen/i.test(joined)) {
             for (const c of row) {
@@ -855,6 +883,8 @@ function extractRkasRincianFromMatrix(aoa) {
     return {
         detectedPagu,
         detectedTahun,
+        detectedNpsn,
+        detectedSchoolName,
         hasMonthlyColumns,
         kegiatan: Object.values(kegiatanMap),
         items: leafItems,
@@ -867,9 +897,21 @@ function applyParsedRkasRincianToState(res, fileName) {
     const sumLeaf = (res.items || []).reduce((s, i) => s + (Number(i.jumlah) || 0), 0);
     const finalPagu = res.detectedPagu > 0 ? res.detectedPagu : sumLeaf;
     const finalYear = res.detectedTahun || appState?.school?.tahun || rr.tahun || '2026';
+    const rkasNpsn = String(res.detectedNpsn || '').replace(/\D+/g, '').trim();
+    const rkasSek = String(res.detectedSchoolName || '').trim();
+    const hasDraftsNow = Array.isArray(appState?.drafts) && appState.drafts.length > 0;
+    // Jika BKU belum diunggah (sekolah baru mulai dari RKAS), ikut setel identitas sekolah dari header RKAS
+    if (!hasDraftsNow && appState?.school) {
+        if (rkasNpsn) appState.school.npsn = rkasNpsn;
+        if (rkasSek) appState.school.sekolah = rkasSek;
+    }
+    const finalSchoolNpsn = rkasNpsn || String(appState?.school?.npsn || '').replace(/\D+/g, '').trim();
+    const finalSchoolName = rkasSek || String(appState?.school?.sekolah || '').trim();
     appState.rkasRincian = {
         tahun: finalYear,
         pagu: finalPagu,
+        schoolNpsn: finalSchoolNpsn,
+        schoolName: finalSchoolName,
         sourceLabel: `File: ${fileName}`,
         hasMonthlyColumns: Boolean(res.hasMonthlyColumns),
         monthlyTargets: rr.monthlyTargets || {},
@@ -904,6 +946,8 @@ function applyParsedRkasRincianToState(res, fileName) {
         }
         if (finalPagu > 0) r12.pagu = finalPagu;
         r12.tahun = finalYear;
+        r12.schoolNpsn = finalSchoolNpsn;
+        r12.schoolName = finalSchoolName;
         r12.sourceLabel = `Impor: ${fileName}`;
     }
     if (typeof enrichAllKonsumsiHargaFromRkas === 'function') {

@@ -312,12 +312,12 @@ function applyHonorModeUI() {
     const tukangPer = getActiveTukangPeriod();
     const ekskulPer = getActiveEkskulPeriod();
     const kuotaPer = getActiveKuotaPeriod();
-    const guruCnt = getActiveHonorTotals(guruPer?.recipients || appState.honorRecipients).count;
-    const tukangCnt = getActiveHonorTotals(tukangPer?.recipients || appState.tukangRecipients).count;
-    const ekskulCnt = getActiveHonorTotals(ekskulPer?.recipients || appState.ekskulRecipients).count;
-    const kuotaCnt = getActiveHonorTotals(kuotaPer?.recipients || appState.kuotaRecipients).count;
+    const guruCnt = getActiveHonorTotals(guruPer ? guruPer.recipients : appState.honorRecipients).count;
+    const tukangCnt = getActiveHonorTotals(tukangPer ? tukangPer.recipients : appState.tukangRecipients).count;
+    const ekskulCnt = getActiveHonorTotals(ekskulPer ? ekskulPer.recipients : appState.ekskulRecipients).count;
+    const kuotaCnt = getActiveHonorTotals(kuotaPer ? kuotaPer.recipients : appState.kuotaRecipients).count;
 
-    const calmTriggerCls = 'min-h-[34px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold cursor-pointer inline-flex items-center gap-2 border border-slate-300 transition';
+    const calmTriggerCls = 'h-9 px-3 rounded-[10px] bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold cursor-pointer inline-flex items-center gap-2 border border-slate-200 shadow-2xs transition';
     const calmCaretCls = 'fa-solid fa-chevron-down text-[10px] text-slate-400 ml-0.5';
     const calmRowActive = 'w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer bg-[#eff6ff] text-[#0d5da6] font-semibold';
     const calmRowInactive = 'w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer text-slate-700 font-medium';
@@ -495,6 +495,7 @@ function switchHonorMode(mode) {
         renderListrikRecipientsTable();
         renderListrikStrukPhotosList();
     }
+    syncHonorWrapTextareasInContainer(document.getElementById('master-' + appState.activeHonorMode + '-section'));
     renderHonorActivePrintSheets();
 }
 
@@ -535,7 +536,7 @@ function updateHonorHeaderAndFormula() {
     const idx = (total > 0 && per) ? (filtered.findIndex(p => p.id === per.id) + 1) : 0;
     const lbl = document.getElementById('nav-period-label');
     const sum = document.getElementById('active-period-summary');
-    const totals = getActiveHonorTotals(per?.recipients || appState[cfg.recKey]);
+    const totals = getActiveHonorTotals(per ? per.recipients : appState[cfg.recKey]);
 
     applyHonorModeUI();
     const navLabelMap = { tukang: 'Upah', ekskul: 'Ekskul', kuota: 'Kuota', listrik: 'Listrik', guru: 'Honor' };
@@ -632,27 +633,29 @@ function renderPeriodsTableByMode(mode) {
     const [selFn, updFn, delFn] = fnMap[cfg.mode] || fnMap.guru;
     tbody.innerHTML = filtered.map((p, idx) => {
         const isSel = Boolean(cur && cur.id === p.id);
-        const pTot = getActiveHonorTotals(p.recipients || appState[cfg.recKey]);
+        const pTot = getActiveHonorTotals(Array.isArray(p.recipients) ? p.recipients : appState[cfg.recKey]);
         const extraInfo = cfg.mode === 'ekskul'
             ? `<span class="block text-[9px] text-slate-500">${(p.schedules || []).length} Jdw / ${(p.photos || []).length} Foto</span>`
             : (cfg.mode === 'listrik'
                 ? `<span class="block text-[9px] text-amber-700">${(p.strukPhotos || []).length} Struk</span>`
                 : '');
+        const uraianLen = String(p.uraian || '').trim().length;
+        const uraianRows = Math.min(4, Math.max(1, Math.ceil(uraianLen / 36)));
         return `
         <tr class="${isSel ? cfg.bgActiveRow : 'bg-white hover:bg-slate-50'}">
-            <td class="p-1.5 text-center">
-                <button type="button" onclick="${selFn}('${esc(p.id)}')" class="w-full py-1 px-2 rounded font-bold cursor-pointer ${isSel ? cfg.bgBtnActive : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">#${idx + 1}</button>
-                <span class="block text-[9px] ${cfg.textAccent} font-semibold mt-0.5">${pTot.count} ${cfg.colPenerimaUnit}</span>
+            <td class="p-1 text-center align-middle">
+                <button type="button" onclick="${selFn}('${esc(p.id)}')" class="w-full py-1 px-1.5 rounded font-bold cursor-pointer ${isSel ? cfg.bgBtnActive : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">#${idx + 1}</button>
+                <span class="block text-[9px] ${cfg.textAccent} font-semibold mt-0.5 leading-tight">${pTot.count} ${cfg.colPenerimaUnit}</span>
                 ${extraInfo}
             </td>
-            <td class="p-0"><input type="text" value="${esc(p.nomorBnu)}" oninput="${updFn}('${esc(p.id)}','nomorBnu',this.value)" class="excel-cell-input font-bold text-center"></td>
-            <td class="p-0"><input type="text" value="${esc(p.program)}" oninput="${updFn}('${esc(p.id)}','program',this.value)" class="excel-cell-input text-center"></td>
-            <td class="p-0"><input type="text" value="${esc(p.kodeRekening)}" oninput="${updFn}('${esc(p.id)}','kodeRekening',this.value)" class="excel-cell-input font-mono text-[11px] text-center"></td>
-            <td class="p-0"><input type="text" value="${esc(p.bulanTahun)}" oninput="${updFn}('${esc(p.id)}','bulanTahun',this.value)" class="excel-cell-input font-semibold"></td>
-            <td class="p-0"><input type="date" value="${esc(p.tanggal || p.tanggalLunas || '')}" onchange="${updFn}('${esc(p.id)}','tanggal',this.value)" class="excel-cell-input"></td>
-            <td class="p-0"><input type="date" value="${esc(p.tanggalLunas || p.tanggal || '')}" onchange="${updFn}('${esc(p.id)}','tanggalLunas',this.value)" class="excel-cell-input"></td>
-            <td class="p-0"><input type="text" value="${esc(p.uraian)}" oninput="${updFn}('${esc(p.id)}','uraian',this.value)" class="excel-cell-input"></td>
-            <td class="p-1.5 text-center"><button type="button" onclick="${delFn}('${esc(p.id)}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
+            <td class="p-0 align-middle"><input type="text" value="${esc(p.nomorBnu)}" oninput="${updFn}('${esc(p.id)}','nomorBnu',this.value)" class="excel-cell-input font-bold text-center !px-1"></td>
+            <td class="p-0 align-middle"><input type="text" value="${esc(p.program)}" oninput="${updFn}('${esc(p.id)}','program',this.value)" class="excel-cell-input text-center !px-1 text-[11px]"></td>
+            <td class="p-0 align-middle"><input type="text" value="${esc(p.kodeRekening)}" oninput="${updFn}('${esc(p.id)}','kodeRekening',this.value)" class="excel-cell-input font-mono text-[10.5px] text-center !px-1"></td>
+            <td class="p-0 align-middle"><input type="text" value="${esc(p.bulanTahun)}" oninput="${updFn}('${esc(p.id)}','bulanTahun',this.value)" class="excel-cell-input font-semibold text-center !px-1"></td>
+            <td class="p-0 align-middle"><input type="date" value="${esc(p.tanggal || p.tanggalLunas || '')}" onchange="${updFn}('${esc(p.id)}','tanggal',this.value)" class="excel-cell-input text-[11px] !px-1"></td>
+            <td class="p-0 align-middle"><input type="date" value="${esc(p.tanggalLunas || p.tanggal || '')}" onchange="${updFn}('${esc(p.id)}','tanggalLunas',this.value)" class="excel-cell-input text-[11px] !px-1"></td>
+            <td class="p-0 align-top"><textarea rows="${uraianRows}" oninput="autoResizeHonorWrapTextarea(this); ${updFn}('${esc(p.id)}','uraian',this.value)" class="kons-wrap-textarea text-slate-900">${esc(p.uraian || '')}</textarea></td>
+            <td class="p-1 text-center align-middle"><button type="button" onclick="${delFn}('${esc(p.id)}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
         </tr>`;
     }).join('');
     const focus = typeof getActiveBnuFocus === 'function' ? getActiveBnuFocus(cfg.mode) : null;
@@ -662,6 +665,7 @@ function renderPeriodsTableByMode(mode) {
         const fullInMonth = mk === 'all' ? rawList.length : rawList.filter(p => getHonorPeriodMonthKey(p) === mk).length;
         tbody.innerHTML += buildFocusedBnuTableFooterRow(9, filtered.length, fullInMonth, focus.noBukti, 'periode');
     }
+    syncHonorWrapTextareasInContainer(tbody);
 }
 
 function renderHonorPeriodsTable() { renderPeriodsTableByMode('guru'); }
@@ -828,10 +832,9 @@ function generate12MonthsKuota() { generate12MonthsByMode('kuota'); }
 function deletePeriodByMode(mode, id) {
     const cfg = getPayModeConfig(mode);
     const list = appState[cfg.periodKey] || [];
-    if (list.length <= 1) { toast('Minimal tersisa 1 periode.', 'error'); return; }
     appState[cfg.periodKey] = list.filter(p => p.id !== id);
     if (appState[cfg.activeIdxKey] >= appState[cfg.periodKey].length) {
-        appState[cfg.activeIdxKey] = appState[cfg.periodKey].length - 1;
+        appState[cfg.activeIdxKey] = Math.max(0, appState[cfg.periodKey].length - 1);
     }
     syncActiveByPayMode(cfg.mode);
     saveState();
@@ -845,6 +848,7 @@ function deletePeriodByMode(mode, id) {
         renderListrikStrukPhotosList();
     }
     renderHonorActivePrintSheets();
+    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
 }
 
 function deleteHonorPeriod(id) { deletePeriodByMode('guru', id); }
@@ -884,30 +888,64 @@ function renderRecipientsTableByMode(mode) {
     };
     const [updFn, delFn] = fnMap[cfg.mode] || fnMap.guru;
     const idPfx = cfg.idPfx;
+    if (recs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" class="py-6 text-center text-slate-400 italic">Belum ada data ${esc(cfg.colPenerimaUnit.toLowerCase())}. Klik <strong>+ Tambah penerima</strong> atau pilih dari daftar pegawai di atas.</td></tr>`;
+        renderRecipientsFooterByMode(cfg.mode);
+        return;
+    }
     tbody.innerHTML = recs.map((r, idx) => {
         const c = calcHonorRecipient(r);
         const satOpts = Array.from(new Set([...cfg.satuanOptions, r.satuan].filter(Boolean)))
             .map(opt => `<option value="${esc(opt)}" ${r.satuan === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('');
+        const namaRows = Math.min(6, Math.max(1, Math.ceil((String(r.nama || '').trim().length || 1) / 26)));
+        const idRows = Math.min(4, Math.max(1, Math.ceil((String(r.nuptk || '').trim().length || 1) / 14)));
+        const jabRows = Math.min(4, Math.max(1, Math.ceil((String(r.jabatan || '').trim().length || 1) / 14)));
+        const tarifFmt = fmtRp(Math.round(Number(r.tarif) || 0), false);
         return `
         <tr class="${r.aktif ? 'bg-white' : 'bg-slate-100 text-slate-400'}">
-            <td class="p-1 text-center"><input type="checkbox" ${r.aktif ? 'checked' : ''} onchange="${updFn}('${esc(r.id)}','aktif',this.checked,true)" class="w-4 h-4 ${cfg.accentClass} cursor-pointer"></td>
-            <td class="p-1 text-center font-semibold text-slate-500">${idx + 1}</td>
-            <td class="p-0"><input type="text" value="${esc(r.nama)}" oninput="${updFn}('${esc(r.id)}','nama',this.value,false)" class="excel-cell-input font-semibold"></td>
-            <td class="p-0"><input type="text" value="${esc(r.nuptk)}" oninput="${updFn}('${esc(r.id)}','nuptk',this.value,false)" class="excel-cell-input text-center"></td>
-            <td class="p-0"><input type="text" value="${esc(r.jabatan)}" oninput="${updFn}('${esc(r.id)}','jabatan',this.value,false)" class="excel-cell-input text-center"></td>
-            <td class="p-0"><input type="number" min="0" step="0.5" value="${esc(r.volume)}" oninput="${updFn}('${esc(r.id)}','volume',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-center font-bold"></td>
-            <td class="p-0">
-                <select onchange="${updFn}('${esc(r.id)}','satuan',this.value,false)" class="excel-cell-input bg-transparent text-center">${satOpts}</select>
+            <td class="p-1 text-center align-middle"><input type="checkbox" ${r.aktif ? 'checked' : ''} onchange="${updFn}('${esc(r.id)}','aktif',this.checked,true)" class="w-4 h-4 ${cfg.accentClass} cursor-pointer"></td>
+            <td class="p-1 text-center align-middle font-semibold text-slate-500">${idx + 1}</td>
+            <td class="p-0 align-middle"><textarea rows="${namaRows}" oninput="autoResizeHonorWrapTextarea(this); ${updFn}('${esc(r.id)}','nama',this.value,false)" class="kons-wrap-textarea font-semibold text-slate-900">${esc(r.nama || '')}</textarea></td>
+            <td class="p-0 align-middle"><textarea rows="${idRows}" oninput="autoResizeHonorWrapTextarea(this); ${updFn}('${esc(r.id)}','nuptk',this.value,false)" class="kons-wrap-textarea text-center text-slate-700">${esc(r.nuptk || '')}</textarea></td>
+            <td class="p-0 align-middle"><textarea rows="${jabRows}" oninput="autoResizeHonorWrapTextarea(this); ${updFn}('${esc(r.id)}','jabatan',this.value,false)" class="kons-wrap-textarea text-center text-slate-700">${esc(r.jabatan || '')}</textarea></td>
+            <td class="p-0 align-middle"><input type="number" min="0" step="0.5" value="${esc(r.volume)}" oninput="${updFn}('${esc(r.id)}','volume',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-center font-bold !px-0.5"></td>
+            <td class="p-0 align-middle">
+                <select onchange="${updFn}('${esc(r.id)}','satuan',this.value,false)" class="excel-cell-input bg-transparent text-center !px-0.5">${satOpts}</select>
             </td>
-            <td class="p-0"><input type="number" min="0" step="${cfg.mode === 'guru' ? '50000' : '10000'}" value="${esc(r.tarif)}" oninput="${updFn}('${esc(r.id)}','tarif',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-right font-semibold"></td>
-            <td class="p-0"><input type="number" min="0" max="30" step="0.5" value="${esc(r.pphPersen)}" oninput="${updFn}('${esc(r.id)}','pphPersen',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-center"></td>
-            <td id="${idPfx}-bruto-${esc(r.id)}" class="px-2 py-1 text-right font-mono">${fmtRp(c.bruto, false)}</td>
-            <td id="${idPfx}-pajak-${esc(r.id)}" class="px-2 py-1 text-right font-mono text-rose-700">${fmtRp(c.pajak, false)}</td>
-            <td id="${idPfx}-netto-${esc(r.id)}" class="px-2 py-1 text-right font-mono font-bold ${cfg.textAccent}">${fmtRp(c.netto, false)}</td>
-            <td class="p-1 text-center"><button type="button" onclick="${delFn}('${esc(r.id)}')" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
+            <td class="p-0 align-middle"><input type="text" inputmode="numeric" value="${esc(tarifFmt)}" oninput="${updFn}('${esc(r.id)}','tarif',parseHonorTarifInput(this.value),'calc')" onblur="this.value=fmtRp(parseHonorTarifInput(this.value),false)" class="excel-cell-input text-right font-semibold font-mono tabular-nums !px-1"></td>
+            <td class="p-0 align-middle"><input type="number" min="0" max="30" step="0.5" value="${esc(r.pphPersen)}" oninput="${updFn}('${esc(r.id)}','pphPersen',parseFloat(this.value)||0,'calc')" class="excel-cell-input text-center !px-0.5"></td>
+            <td id="${idPfx}-bruto-${esc(r.id)}" class="px-1 py-1 text-right font-mono tabular-nums whitespace-nowrap align-middle">${fmtRp(c.bruto, false)}</td>
+            <td id="${idPfx}-pajak-${esc(r.id)}" class="px-1 py-1 text-right font-mono tabular-nums whitespace-nowrap text-rose-700 align-middle">${fmtRp(c.pajak, false)}</td>
+            <td id="${idPfx}-netto-${esc(r.id)}" class="px-1 py-1 text-right font-mono tabular-nums whitespace-nowrap font-bold ${cfg.textAccent} align-middle">${fmtRp(c.netto, false)}</td>
+            <td class="p-1 text-center align-middle"><button type="button" onclick="${delFn}('${esc(r.id)}')" class="text-rose-600 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash"></i></button></td>
         </tr>`;
     }).join('');
     renderRecipientsFooterByMode(cfg.mode);
+    syncHonorWrapTextareasInContainer(tbody);
+}
+
+function autoResizeHonorWrapTextarea(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+        el.style.height = Math.min(200, Math.max(28, el.scrollHeight)) + 'px';
+    }
+}
+
+function syncHonorWrapTextareasInContainer(container) {
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+    const run = () => {
+        try {
+            container.querySelectorAll('textarea.kons-wrap-textarea').forEach(autoResizeHonorWrapTextarea);
+        } catch (e) {}
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    else run();
+}
+
+function parseHonorTarifInput(rawVal) {
+    const digits = String(rawVal ?? '').replace(/[^\d]/g, '');
+    return digits ? parseInt(digits, 10) : 0;
 }
 
 function renderHonorRecipientsTable() { renderRecipientsTableByMode('guru'); }
@@ -997,7 +1035,6 @@ function addListrikRecipient() { addRecipientByMode('listrik'); }
 function deleteRecByMode(mode, id) {
     const cfg = getPayModeConfig(mode);
     const list = appState[cfg.recKey] || [];
-    if (list.length <= 1) { toast(`Minimal tersisa 1 ${cfg.colPenerimaUnit.toLowerCase()}.`, 'error'); return; }
     appState[cfg.recKey] = list.filter(x => x.id !== id);
     syncStateByPayMode(cfg.mode);
     saveState();
@@ -1005,6 +1042,7 @@ function deleteRecByMode(mode, id) {
     renderRecipientsTableByMode(cfg.mode);
     updateHonorHeaderAndFormula();
     renderHonorActivePrintSheets();
+    if (typeof refreshDashboardStats === 'function') refreshDashboardStats();
 }
 
 function deleteHonorRec(id) { deleteRecByMode('guru', id); }

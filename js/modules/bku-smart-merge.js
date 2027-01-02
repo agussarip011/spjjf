@@ -191,6 +191,11 @@ async function _executeRkasImportFromBuffer(buf, fileName, ext, autoRedirected =
     const enrichInfo = enrichParts.length > 0 ? ` • ${enrichParts.join(' & ')}` : '';
     const sisaInfo = rec ? ` (${rec.counts.unspentTotal} kegiatan belum lunas: ${fmtRp(rec.totalSisaPositif)})` : '';
     toast(`${prefix}RKAS "${fileName}" tersimpan (${res.items.length} rincian • ${fmtRp(rec ? rec.totalRkas : res.detectedPagu)})${sisaInfo}${enrichInfo}.`, 'success');
+    const rkasNpsn = String(res?.detectedNpsn || '').replace(/\D+/g, '').trim();
+    const bkuNpsn = String(appState?.bkuSchoolMeta?.npsn || appState?.school?.npsn || '').replace(/\D+/g, '').trim();
+    if (rkasNpsn && bkuNpsn && rkasNpsn !== bkuNpsn && (appState?.drafts || []).length > 0) {
+        toast(`Info Multi-Sekolah: RKAS ini milik ${res.detectedSchoolName || ('NPSN ' + rkasNpsn)}, sedangkan BKU aktif masih milik ${appState?.bkuSchoolMeta?.sekolah || ('NPSN ' + bkuNpsn)}. Silakan unggah juga BKU ${res.detectedSchoolName || 'sekolah ini'} di Kotak A.`, 'info');
+    }
 }
 
 async function _executeBkuImportFromBuffer(buf, fileName, ext, autoRedirected = false) {
@@ -203,6 +208,10 @@ async function _executeBkuImportFromBuffer(buf, fileName, ext, autoRedirected = 
         wb.SheetNames.forEach(sn => {
             aoa = aoa.concat(XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' }));
         });
+        if (typeof extractSchoolMetaFromBkuMatrix === 'function') {
+            const m = extractSchoolMetaFromBkuMatrix(aoa);
+            if (m && (m.npsn || m.sekolah)) aoa._bkuSchoolMeta = m;
+        }
     }
     const { drafts, ledgerRows } = parseMatrixToBkuData(aoa);
     if (drafts.length === 0 && ledgerRows.length === 0) {
@@ -222,11 +231,14 @@ async function _executeBkuImportFromBuffer(buf, fileName, ext, autoRedirected = 
             await ensureCalendarYearsSynced(bkuYears, { timeoutMs: 3500 }).catch(() => {});
         }
     }
-    await mergeImportedDraftsByMonth(drafts, ledgerRows);
+    await mergeImportedDraftsByMonth(drafts, ledgerRows, aoa._bkuSchoolMeta || null);
     renderDualUploadStatusPills();
     if (typeof computeRkasVsBkuReconciliation === 'function') {
         const recCheck = computeRkasVsBkuReconciliation();
-        if (recCheck.hasRkasItems && recCheck.totalRkas > 0 && recCheck.totalRealisasi > recCheck.totalRkas + 1000) {
+        const npsnDiff = Boolean(recCheck.rkasSchoolNpsn && recCheck.bkuSchoolNpsn && recCheck.rkasSchoolNpsn !== recCheck.bkuSchoolNpsn);
+        if (npsnDiff) {
+            toast(`Info Multi-Sekolah: BKU aktif kini milik ${recCheck.bkuSchoolName || ('NPSN ' + recCheck.bkuSchoolNpsn)}, sedangkan Kertas Kerja RKAS masih milik ${recCheck.rkasSchoolName || ('NPSN ' + recCheck.rkasSchoolNpsn)}. Silakan unggah Kertas Kerja RKAS sekolah ini di Kotak B agar 100% klop.`, 'info');
+        } else if (recCheck.hasRkasItems && recCheck.totalRkas > 0 && recCheck.totalRealisasi > recCheck.totalRkas + 1000) {
             toast(`Perhatian: Realisasi BKU (${fmtRp(recCheck.totalRealisasi)}) melebihi Pagu RKAS tersimpan (${fmtRp(recCheck.totalRkas)}). Jika Anda berganti sekolah atau revisi anggaran, unggah juga Kertas Kerja RKAS yang sesuai di Kotak B.`, 'info');
         }
     }
@@ -795,9 +807,10 @@ function restoreManualEditsSnapshotByBnu(snap, importedMonths) {
             }
             // Wariskan NUPTK/No HP, jabatan kustom, PPh, atau nama pembina ekskul yang sudah diganti dari placeholder generik
             const oldRecs = Array.isArray(saved.recipients) ? saved.recipients : [];
+            const oldHasTaxBleed = oldRecs.some(r => /(?:TERIMA|SETOR)\s+(?:PPH|PPN|PAJAK\b)/i.test(String(r?.nama || '')));
             const oldTotal = oldRecs.reduce((s, r) => s + Math.round((Number(r.volume) || 0) * (Number(r.tarif) || 0)), 0);
             const newTotal = (per.recipients || []).reduce((s, r) => s + Math.round((Number(r.volume) || 0) * (Number(r.tarif) || 0)), 0);
-            if (oldRecs.length > 0 && oldTotal === newTotal) {
+            if (!oldHasTaxBleed && oldRecs.length > 0 && oldTotal === newTotal) {
                 per.recipients = _deepClonePlain(oldRecs);
             } else if (oldRecs.length > 0) {
                 (per.recipients || []).forEach((nr, idx) => {

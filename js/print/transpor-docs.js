@@ -628,41 +628,57 @@ function buildRekapPajakStructuredRows() {
     return { rows, tot: computePajakTotals(list), meta, cfg, namaSekolah, jenjang };
 }
 
+function resolvePajakSignDate(rows, cfg, meta) {
+    const manual = String(cfg?.tanggalTtd || '').trim();
+    if (manual) return manual;
+    const bulkIso = String(cfg?.bulkDateIso || (typeof document !== 'undefined' ? (document.getElementById('pajak-bulk-date')?.value || '') : '') || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(bulkIso)) return _formatPajakDateDisplay(bulkIso);
+    const rowDates = (rows || [])
+        .map(r => String(r?.tanggalBayar || r?.tanggalNtpn || '').trim())
+        .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s))
+        .sort();
+    if (rowDates.length > 0) return _formatPajakDateDisplay(rowDates[rowDates.length - 1]);
+    return meta?.defaultSignDate || '';
+}
+
 function buildRekapPajakDocHtml(extraClass = '') {
     const { rows, tot, meta, cfg } = buildRekapPajakStructuredRows();
     const sc = appState.school || {};
     const ks = getKepalaSekolahForPrint();
     const bend = getBendaharaForPrint();
     const kotaTtd = (cfg.kotaTtd || sc.kota || 'BANDUNG BARAT').toUpperCase();
-    const tglTtd = (cfg.tanggalTtd || '').trim() || meta.defaultSignDate;
+    const tglTtd = resolvePajakSignDate(rows, cfg, meta);
 
-    const bdr = 'border:1px solid #000; padding:3px 4px; vertical-align:middle;';
+    const bdr = 'border:1px solid #000; padding:3px 3px; vertical-align:middle; white-space:normal; overflow-wrap:break-word; word-break:normal; line-height:1.25;';
+    const bdrCode = 'border:1px solid #000; padding:3px 2.5px; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; line-height:1.2; font-family:monospace; font-size:6.2pt;';
+    const bdrDate = 'border:1px solid #000; padding:3px 2px; vertical-align:middle; white-space:nowrap; line-height:1.25; font-size:6.3pt;';
+    const bdrNum = 'border:1px solid #000; padding:3px 3px; vertical-align:middle; white-space:nowrap; font-variant-numeric:tabular-nums; line-height:1.25;';
     const hdrBg = 'background:#a6a6a6;';
     const bodyRowsHtml = rows.length > 0 ? rows.map(r => `
         <tr>
             <td style="${bdr} text-align:center;">${esc(r.no)}</td>
             <td style="${bdr} text-align:left;">${esc(r.namaSekolah)}</td>
             <td style="${bdr} text-align:center;">${esc(r.jenjang)}</td>
-            <td style="${bdr} text-align:left; font-weight:${r.bulan ? 'bold' : 'normal'}; white-space:nowrap;">${esc(r.bulan)}</td>
+            <td style="${bdr} text-align:left; font-weight:${r.bulan ? 'bold' : 'normal'};">${esc(r.bulan)}</td>
             <td style="${bdr} text-align:left;">${esc(r.uraian)}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap;">${r.nilaiBelanja > 0 ? fmtRp(r.nilaiBelanja, false) : ''}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap;">${r.pph21 > 0 ? fmtRp(r.pph21, false) : ''}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap;">${r.pph22 > 0 ? fmtRp(r.pph22, false) : ''}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap;">${r.pph23 > 0 ? fmtRp(r.pph23, false) : ''}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap;">${r.ppn > 0 ? fmtRp(r.ppn, false) : ''}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap; font-weight:bold;">${!r.isEmptyMonth ? (r.totalPajak > 0 ? fmtRp(r.totalPajak, false) : '-') : ''}</td>
-            <td style="${bdr} text-align:center; white-space:nowrap;">${esc(_formatPajakDateDisplay(r.tanggalBayar))}</td>
-            <td style="${bdr} text-align:center; white-space:nowrap;">${esc(_formatPajakDateDisplay(r.tanggalNtpn))}</td>
-            <td style="${bdr} text-align:center; font-family:monospace; font-weight:bold; font-size:6.8pt; white-space:nowrap;">${esc(r.ntpn)}</td>
-            <td style="${bdr} text-align:center; font-family:monospace; font-size:6.8pt; white-space:nowrap;">${esc(r.kodeBilling)}</td>
-            <td style="${bdr} text-align:center; white-space:nowrap; font-weight:${r.keterangan ? 'bold' : 'normal'};">${esc(r.keterangan)}</td>
+            <td style="${bdrNum} text-align:right;">${r.nilaiBelanja > 0 ? fmtRp(r.nilaiBelanja, false) : ''}</td>
+            <td style="${bdrNum} text-align:right;">${r.pph21 > 0 ? fmtRp(r.pph21, false) : ''}</td>
+            <td style="${bdrNum} text-align:right;">${r.pph22 > 0 ? fmtRp(r.pph22, false) : ''}</td>
+            <td style="${bdrNum} text-align:right;">${r.pph23 > 0 ? fmtRp(r.pph23, false) : ''}</td>
+            <td style="${bdrNum} text-align:right;">${r.ppn > 0 ? fmtRp(r.ppn, false) : ''}</td>
+            <td style="${bdrNum} text-align:right; font-weight:bold;">${!r.isEmptyMonth ? (r.totalPajak > 0 ? fmtRp(r.totalPajak, false) : '-') : ''}</td>
+            <td style="${bdrDate} text-align:center;">${esc(_formatPajakDateDisplay(r.tanggalBayar))}</td>
+            <td style="${bdrDate} text-align:center;">${esc(_formatPajakDateDisplay(r.tanggalNtpn))}</td>
+            <td style="${bdrCode} text-align:center; font-weight:bold;">${esc(r.ntpn)}</td>
+            <td style="${bdrCode} text-align:center;">${esc(r.kodeBilling)}</td>
+            <td style="${bdr} text-align:center; font-weight:${r.keterangan ? 'bold' : 'normal'};">${esc(r.keterangan)}</td>
         </tr>`).join('') : `
         <tr>
             <td colspan="16" style="${bdr} text-align:center; color:#64748b; font-style:italic; padding:10px;">Belum ada data pajak pada periode ini.</td>
         </tr>`;
 
     const colNumHtml = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-        .map(n => `<th style="${bdr} ${hdrBg} text-align:center; font-size:6.9pt; font-style:italic; font-weight:bold;">${n}</th>`)
+        .map(n => `<th style="${bdr} ${hdrBg} text-align:center; font-size:6.8pt; font-style:italic; font-weight:bold;">${n}</th>`)
         .join('');
 
     const periodInfoHtml = (cfg.periodeFilter && cfg.periodeFilter !== 'all')
@@ -670,37 +686,37 @@ function buildRekapPajakDocHtml(extraClass = '') {
         : '<span>&nbsp;</span>';
 
     return `
-    <div class="doc-page is-landscape ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; color:#000; font-size:7.4pt; padding:8mm 9mm;">
-        <div style="font-weight:bold; font-size:10.8pt; text-align:left; line-height:1.3; margin-bottom:4px;">
+    <div class="doc-page is-landscape ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; color:#000; font-size:7.2pt; padding:8mm 8mm; box-sizing:border-box;">
+        <div style="font-weight:bold; font-size:10.5pt; text-align:left; line-height:1.3; margin-bottom:4px;">
             RINCIAN PAJAK SEKOLAH &nbsp;TA ${esc(meta.year)}
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:flex-end; font-size:7.8pt; margin-bottom:3px;">
-            <div>${periodInfoHtml}</div>
-            <div style="padding-right:13.5%;">Catatan : tanggal diisi dengan format tanggal</div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px; font-size:7.5pt; margin-bottom:4px;">
+            <div style="min-width:0;">${periodInfoHtml}</div>
+            <div style="text-align:right; max-width:52%; white-space:normal; overflow-wrap:break-word; line-height:1.25;">Catatan : tanggal diisi dengan format tanggal</div>
         </div>
 
-        <table style="width:100%; border-collapse:collapse; font-size:7pt;">
+        <table style="width:100%; table-layout:fixed; border-collapse:collapse; font-size:6.7pt;">
             <thead>
                 <tr style="${hdrBg} font-weight:bold;">
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:2.4%; text-align:center;">NO</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:9.6%; text-align:center;">Nama Sekolah</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:3.6%; text-align:center;">Jenjang</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:5.8%; text-align:center;">BULAN PAJAK</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:16.8%; text-align:center;">URAIAN PAJAK</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.2%; text-align:center;">NILAI BELANJA</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:2.1%; text-align:center;">NO</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:7.7%; text-align:center;">Nama Sekolah</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:4.3%; padding:3px 2px; text-align:center;">Jenjang</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.0%; text-align:center;">BULAN PAJAK</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:14.5%; text-align:center;">URAIAN PAJAK</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:5.6%; text-align:center;">NILAI BELANJA</th>
                     <th colspan="4" style="${bdr} ${hdrBg} text-align:center;">JUMLAH/JENIS SETORAN PAJAK</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:5.2%; text-align:center;">Total</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.6%; text-align:center;">TANGGAL BAYAR</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.6%; text-align:center;">TANGGAL NTPN</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:7.2%; text-align:center;">NTPN</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:7.0%; text-align:center;">NOMOR KODE BILLING</th>
-                    <th rowspan="2" style="${bdr} ${hdrBg} width:5.4%; text-align:center;">KETERANGAN</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:4.8%; text-align:center;">Total</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:8.5%; text-align:center;">TANGGAL BAYAR</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:8.5%; text-align:center;">TANGGAL NTPN</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:8.8%; text-align:center;">NTPN</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:8.1%; text-align:center;">NOMOR KODE BILLING</th>
+                    <th rowspan="2" style="${bdr} ${hdrBg} width:6.7%; padding:3px 2px; text-align:center;">KETERANGAN</th>
                 </tr>
                 <tr style="${hdrBg} font-weight:bold;">
-                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPh 21</th>
-                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPh 22</th>
-                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPh 23</th>
-                    <th style="${bdr} ${hdrBg} width:4.4%; text-align:center;">PPN</th>
+                    <th style="${bdr} ${hdrBg} width:3.5%; text-align:center;">PPh 21</th>
+                    <th style="${bdr} ${hdrBg} width:3.5%; text-align:center;">PPh 22</th>
+                    <th style="${bdr} ${hdrBg} width:3.9%; text-align:center;">PPh 23</th>
+                    <th style="${bdr} ${hdrBg} width:3.5%; text-align:center;">PPN</th>
                 </tr>
                 <tr>${colNumHtml}</tr>
             </thead>
@@ -708,11 +724,11 @@ function buildRekapPajakDocHtml(extraClass = '') {
                 ${bodyRowsHtml}
                 <tr style="font-weight:bold; background:#ffffff;">
                     <td colspan="6" style="${bdr} text-align:center;">Total</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.pph21 > 0 ? fmtRp(tot.pph21, false) : '-'}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.pph22 > 0 ? fmtRp(tot.pph22, false) : '-'}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.pph23 > 0 ? fmtRp(tot.pph23, false) : '-'}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.ppn > 0 ? fmtRp(tot.ppn, false) : '-'}</td>
-                    <td style="${bdr} text-align:right; white-space:nowrap;">${tot.totalPajak > 0 ? fmtRp(tot.totalPajak, false) : '-'}</td>
+                    <td style="${bdrNum} text-align:right;">${tot.pph21 > 0 ? fmtRp(tot.pph21, false) : '-'}</td>
+                    <td style="${bdrNum} text-align:right;">${tot.pph22 > 0 ? fmtRp(tot.pph22, false) : '-'}</td>
+                    <td style="${bdrNum} text-align:right;">${tot.pph23 > 0 ? fmtRp(tot.pph23, false) : '-'}</td>
+                    <td style="${bdrNum} text-align:right;">${tot.ppn > 0 ? fmtRp(tot.ppn, false) : '-'}</td>
+                    <td style="${bdrNum} text-align:right;">${tot.totalPajak > 0 ? fmtRp(tot.totalPajak, false) : '-'}</td>
                     <td style="${bdr}"></td>
                     <td style="${bdr}"></td>
                     <td style="${bdr}"></td>
@@ -774,7 +790,7 @@ async function exportRekapPajakToExcel() {
         const ks = getKepalaSekolahForPrint();
         const bend = getBendaharaForPrint();
         const kotaTtd = (cfg.kotaTtd || sc.kota || 'BANDUNG BARAT').toUpperCase();
-        const tglTtd = (cfg.tanggalTtd || '').trim() || meta.defaultSignDate;
+        const tglTtd = resolvePajakSignDate(rows, cfg, meta);
         const paperCode = typeof getExcelPaperCode === 'function' ? getExcelPaperCode() : 9;
         const thinBorder = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
         const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA6A6A6' } };
@@ -798,8 +814,8 @@ async function exportRekapPajakToExcel() {
             { width: 12 },  // I: PPh 23
             { width: 12 },  // J: PPN
             { width: 14 },  // K: Total
-            { width: 17 },  // L: TANGGAL BAYAR
-            { width: 17 },  // M: TANGGAL NTPN
+            { width: 19 },  // L: TANGGAL BAYAR
+            { width: 19 },  // M: TANGGAL NTPN
             { width: 20 },  // N: NTPN
             { width: 20 },  // O: NOMOR KODE BILLING
             { width: 16 }   // P: KETERANGAN
@@ -819,11 +835,12 @@ async function exportRekapPajakToExcel() {
             perCell.font = { name: 'Arial', size: 9.5, bold: true, italic: true };
             perCell.alignment = { horizontal: 'left', vertical: 'middle' };
         }
+        ws.mergeCells(2, 12, 2, 16);
         const noteCell = ws.getCell(2, 12);
         noteCell.value = 'Catatan : tanggal diisi dengan format tanggal';
         noteCell.font = { name: 'Arial', size: 9.5 };
-        noteCell.alignment = { horizontal: 'left', vertical: 'middle' };
-        ws.getRow(2).height = 17;
+        noteCell.alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
+        ws.getRow(2).height = 18;
 
         // Rows 3-5: Header 16 Kolom persis templat SD_SMP
         const h1 = 3, h2 = 4, h3 = 5;
@@ -910,12 +927,12 @@ async function exportRekapPajakToExcel() {
                     cell.alignment = { horizontal: 'right', vertical: 'middle' };
                 } else if (col === 12 || col === 13) {
                     cell.numFmt = DATE_FMT;
-                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
                 } else if (col === 14 || col === 15) {
                     cell.numFmt = '@';
-                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 } else if ([1, 3, 16].includes(col)) {
-                    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 } else {
                     cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
                 }

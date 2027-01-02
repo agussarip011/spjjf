@@ -18,14 +18,14 @@
                 </button>
             </div>
             <div class="honor-mode-dropdown-wrap relative inline-block">
-                <button type="button" id="btn-honor-mode-dropdown" aria-haspopup="true" aria-expanded="false" onclick="toggleHonorModeDropdown(event)" class="min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold cursor-pointer inline-flex items-center gap-2 border border-slate-200 shadow-2xs transition">
+                <button type="button" id="btn-honor-mode-dropdown" aria-haspopup="true" aria-expanded="false" onclick="toggleHonorModeDropdown(event)" class="h-9 px-3 rounded-[10px] bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold cursor-pointer inline-flex items-center gap-2 border border-slate-200 shadow-2xs transition">
                     <i id="honor-mode-trigger-icon" class="fa-solid fa-chalkboard-user text-[#0d5da6]" aria-hidden="true"></i>
                     <span id="honor-mode-trigger-label">Honor Guru &amp; Tendik Honorer (0 Org)</span>
                     <i id="honor-mode-trigger-caret" class="fa-solid fa-chevron-down text-[10px] text-slate-400 ml-0.5" aria-hidden="true"></i>
                 </button>
                 <div id="dd-honor-mode" class="honor-mode-dropdown-menu hidden absolute left-0 mt-1.5 w-72 bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs">
-                    <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
-                        Pilih Jenis Pembayaran
+                    <div class="px-3 py-1.5 text-[11px] font-semibold tracking-[0.01em] text-slate-500 border-b border-slate-100 mb-1">
+                        Pilih jenis pembayaran
                     </div>
                     <button type="button" id="btn-honor-mode-guru" onclick="switchHonorMode('guru')" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer bg-[#eff6ff] text-[#0d5da6] font-semibold">
                         <span class="inline-flex items-center gap-2">
@@ -68,22 +68,22 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <select id="honor-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs outline-none">
+            <select id="honor-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="h-9 px-3 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs outline-none">
                 <option value="F4">Kertas F4 / Folio</option>
                 <option value="A4">Kertas A4</option>
                 <option value="Legal">Kertas Legal</option>
                 <option value="Letter">Kertas Letter</option>
             </select>
-            <button type="button" onclick="printCurrentHonorSheet()" class="min-h-[38px] px-4 py-2 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-2xs transition">
+            <button type="button" onclick="printCurrentHonorSheet()" class="h-9 px-4 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs sm:text-[13px] font-semibold cursor-pointer inline-flex items-center shadow-2xs transition">
                 <span>Cetak lembar ini</span>
             </button>
-            <button type="button" onclick="openHonorBatchModal()" class="min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs transition">
+            <button type="button" onclick="openHonorBatchModal()" class="h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer inline-flex items-center border border-slate-200 shadow-2xs transition">
                 <span>Cetak banyak</span>
             </button>
-            <button type="button" onclick="exportHonorToExcel()" class="min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs transition" title="Ekspor Excel Honor, Upah Tukang &amp; Ekskul">
+            <button type="button" onclick="exportHonorToExcel()" class="h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer inline-flex items-center border border-slate-200 shadow-2xs transition" title="Ekspor Excel Honor, Upah Tukang &amp; Ekskul">
                 <span>Excel (.xlsx)</span>
             </button>
-            <button type="button" id="btn-honor-open-kuota-pbj" onclick="openActiveKuotaPbjDoc()" class="hidden min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-[#0d5da6] text-xs sm:text-[13px] font-semibold cursor-pointer border border-slate-200 shadow-2xs transition" title="Buka dokumen Workplan / 7 Sheet PBJ untuk BNU Pulsa &amp; Kuota yang aktif">
+            <button type="button" id="btn-honor-open-kuota-pbj" onclick="openActiveKuotaPbjDoc()" class="hidden h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 text-[#0d5da6] text-xs sm:text-[13px] font-semibold cursor-pointer inline-flex items-center border border-slate-200 shadow-2xs transition" title="Buka dokumen Workplan / 7 Sheet PBJ untuk BNU Pulsa &amp; Kuota yang aktif">
                 <span id="lbl-honor-open-kuota-pbj">Buka Workplan / PBJ</span>
             </button>
         </div>
@@ -129,7 +129,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-2 w-14">Pilih</th>
@@ -163,7 +163,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto spj-table-contain">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-1.5 w-12">Aktif</th>
@@ -204,7 +204,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-2 w-14">Pilih</th>
@@ -237,7 +237,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-1.5 w-12">Aktif</th>
@@ -278,7 +278,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-2 w-14">Pilih</th>
@@ -314,7 +314,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-1.5 w-12">Aktif</th>
@@ -358,7 +358,7 @@
                         </div>
                     </div>
                     <div class="overflow-x-auto">
-                        <table class="w-full excel-grid text-xs">
+                        <table class="w-full excel-grid honor-excel-table text-xs">
                             <thead>
                                 <tr class="excel-header text-center">
                                     <th class="py-2 px-1.5 w-10">No</th>
@@ -425,18 +425,18 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table id="kuota-periods-table" class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
-                                <th class="py-2 px-2 w-14">Pilih</th>
-                                <th class="py-2 px-2 w-24">Nomor BNU</th>
-                                <th class="py-2 px-2 w-24">Program</th>
-                                <th class="py-2 px-2 w-36">Kode Rekening</th>
-                                <th class="py-2 px-2 w-36">Bulan / Tahun</th>
-                                <th class="py-2 px-2 w-32">Tgl. Pembayaran</th>
-                                <th class="py-2 px-2 w-32">Tgl. Lunas Bayar</th>
-                                <th class="py-2 px-2 min-w-[240px]">Uraian Pembayaran / Pengisian Kuota Internet</th>
-                                <th class="py-2 px-2 w-16">Aksi</th>
+                                <th class="py-2 px-1.5 w-[74px] min-w-[74px]">Pilih</th>
+                                <th class="py-2 px-1.5 w-[84px] min-w-[78px]">No. BNU</th>
+                                <th class="py-2 px-1.5 w-[76px] min-w-[72px]">Program</th>
+                                <th class="py-2 px-1.5 w-[132px] min-w-[126px]">Kode Rekening</th>
+                                <th class="py-2 px-1.5 w-[114px] min-w-[106px]">Bulan / Tahun</th>
+                                <th class="py-2 px-1.5 w-[114px] min-w-[110px]">Tgl. Bayar</th>
+                                <th class="py-2 px-1.5 w-[114px] min-w-[110px]">Tgl. Lunas</th>
+                                <th class="py-2 px-2 min-w-[230px] text-left">Uraian Pembayaran / Pengisian Kuota Internet</th>
+                                <th class="py-2 px-1.5 w-[48px] min-w-[46px]">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="kuota-periods-tbody"></tbody>
@@ -461,22 +461,22 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table id="kuota-recipients-table" class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
-                                <th class="py-2 px-1.5 w-12">Aktif</th>
-                                <th class="py-2 px-1.5 w-10">No</th>
-                                <th class="py-2 px-2 min-w-[180px]">Nama Penerima</th>
-                                <th class="py-2 px-2 w-40">No. HP / Provider</th>
-                                <th class="py-2 px-2 w-40">Jabatan</th>
-                                <th class="py-2 px-1.5 w-14">Vol</th>
-                                <th class="py-2 px-1.5 w-24">Satuan</th>
-                                <th class="py-2 px-2 w-28">Nominal (Rp)</th>
-                                <th class="py-2 px-1.5 w-16">PPh%</th>
-                                <th class="py-2 px-2 w-24">Bruto (Rp)</th>
-                                <th class="py-2 px-2 w-24">Pot. Pajak</th>
-                                <th class="py-2 px-2 w-28">Diterima (Rp)</th>
-                                <th class="py-2 px-1.5 w-12">Aksi</th>
+                                <th class="py-2 px-0.5 w-[36px] min-w-[36px]">Aktif</th>
+                                <th class="py-2 px-0.5 w-[28px] min-w-[28px]">No</th>
+                                <th class="py-2 px-2 min-w-[175px] text-left">Nama Penerima</th>
+                                <th class="py-2 px-1 w-[114px] min-w-[106px]">No. HP / Provider</th>
+                                <th class="py-2 px-1 w-[108px] min-w-[100px]">Jabatan</th>
+                                <th class="py-2 px-0.5 w-[36px] min-w-[34px]">Vol</th>
+                                <th class="py-2 px-0.5 w-[66px] min-w-[62px]">Satuan</th>
+                                <th class="py-2 px-1 w-[82px] min-w-[78px]">Nominal (Rp)</th>
+                                <th class="py-2 px-0.5 w-[38px] min-w-[36px]">PPh%</th>
+                                <th class="py-2 px-1 w-[74px] min-w-[70px]">Bruto (Rp)</th>
+                                <th class="py-2 px-1 w-[56px] min-w-[52px]">Pot. Pajak</th>
+                                <th class="py-2 px-1 w-[76px] min-w-[72px]">Diterima (Rp)</th>
+                                <th class="py-2 px-0.5 w-[36px] min-w-[34px]">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="kuota-recipients-tbody"></tbody>
@@ -553,7 +553,7 @@
                     <button type="button" onclick="addListrikPeriod()" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer bg-[#0d5da6] hover:bg-[#0b4f90] text-white">+ Tambah periode</button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-2 w-16">Pilih</th>
@@ -585,7 +585,7 @@
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full excel-grid text-xs">
+                    <table class="w-full excel-grid honor-excel-table text-xs">
                         <thead>
                             <tr class="excel-header text-center">
                                 <th class="py-2 px-1.5 w-12">Aktif</th>

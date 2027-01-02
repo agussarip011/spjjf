@@ -23,36 +23,162 @@ function classifyBkuItem(rekening, uraian, program = '') {
     if (typeof smartClassifyArkas2027 === 'function') {
         return smartClassifyArkas2027(rekening, uraian, program);
     }
+    // Fallback minimalis Rekening-First (identik dengan taksonomi Permendagri 90 di arkas-rekening-dict.js)
     const rek = String(rekening || '').replace(/\s+/g, ''); const u = String(uraian || '').toLowerCase();
-    let kategori = 'spj'; let jenis = 'Belanja Barang';
-    const isGoodsOrAssetRek = /^(5\.1\.02\.01\.|5\.2\.)/.test(rek);
-    const hasEkskulKw = /\b(ekskul|ekstra\s*kurikuler|extra\s*kurikuler|ekstra\s*kulikuler|extra\s*kulikuler|ekstrakurikuler|extrakulikurer|ekstrakulikuler)\b/i.test(u);
-    const hasPembinaKw = /\b(pembina|pelatih)\s+(ekstra|ekskul|pramuka|olahraga|seni|tari|silat|karate|futsal|drumband|paskibra|hadroh|marawis|btq|tahfidz)\b/i.test(u);
-    const hasHonorCue = /\b(honor|honorarium|jasa|insentif|imbalan|pembina|pelatih)\b/i.test(u);
-    if (/^5\.1\.02\.01\.01\.005[2-8]$/.test(rek) || /\b(konsumsi|makan|makanan|snack|kudapan|mamin|nasi\s*box|nasi\s*kotak|jamuan|catering|katering)\b/i.test(u)) {
-        kategori = 'konsumsi'; jenis = 'Belanja Barang';
-    } else if (/^5\.1\.02\.02\.01\.0016$/.test(rek) || /\b(tukang|upah|honor\s+tukang|ongkos\s+tukang|jasa\s+tukang|pekerja\s+bangunan|pekerja\s+pemeliharaan|kuli|kenek|laden|hok)\b/i.test(u)) {
-        kategori = 'tukang'; jenis = rek.startsWith('5.1.02.03.') ? 'Belanja Pemeliharaan' : 'Belanja Jasa';
-    } else if (/^5\.1\.02\.02\.01\.0029$/.test(rek) || /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(u) || ((hasPembinaKw || (hasEkskulKw && (!isGoodsOrAssetRek || hasHonorCue))) && !/\bpendaftaran\b/i.test(u))) {
-        kategori = 'ekskul'; jenis = 'Honor Pembina Ekskul';
-    } else if (/^5\.1\.02\.02\.01\.0061$/.test(rek) || (!isGoodsOrAssetRek && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(u))) {
-        kategori = 'listrik'; jenis = 'Belanja Jasa';
-    } else if (/\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa)|kuota\s*internet|pulsa\s*internet)\b/i.test(u)) {
-        kategori = 'kuota'; jenis = 'Belanja Jasa';
-    } else if (/^5\.1\.02\.02\.01\.0013$/.test(rek) || /\bhonor(arium)?\b/i.test(u)) {
-        kategori = 'honor'; jenis = 'Belanja Jasa';
-    } else if (/^5\.1\.02\.04\./.test(rek) || /\b(transpor|transport|transportasi|perjalanan\s+dinas|sppd)\b/i.test(u)) {
-        kategori = 'transpor'; jenis = 'Perjalanan Dinas';
-    } else if (rek.startsWith('5.2.')) {
-        jenis = 'Belanja Modal'; } else if (rek.startsWith('5.1.02.03.')) {
-        jenis = 'Belanja Pemeliharaan'; } else if (rek.startsWith('5.1.02.02.')) {
-        jenis = 'Belanja Jasa'; }
-    return { kategori, jenis }; }
+    if (/^5\.1\.02\.01\.01\.005[2-8]$/.test(rek)) return { kategori: 'konsumsi', jenis: 'Belanja Barang' };
+    if (/^5\.1\.02\.04\./.test(rek)) return { kategori: 'transpor', jenis: 'Perjalanan Dinas' };
+    if (rek.startsWith('5.2.')) return { kategori: 'spj', jenis: 'Belanja Modal' };
+    if (rek.startsWith('5.1.02.01.')) return { kategori: 'spj', jenis: 'Belanja Barang' };
+    if (rek.startsWith('5.1.02.03.')) return { kategori: 'spj', jenis: 'Belanja Pemeliharaan' };
+    if (rek.startsWith('5.1.02.02.') && !rek.startsWith('5.1.02.02.01.')) return { kategori: 'spj', jenis: 'Belanja Jasa' };
+    if (rek === '5.1.02.02.01.0016') return { kategori: 'tukang', jenis: 'Belanja Jasa' };
+    if (rek === '5.1.02.02.01.0061') return { kategori: 'listrik', jenis: 'Belanja Jasa' };
+    if (rek === '5.1.02.02.01.0063') {
+        return /\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa))\b/i.test(u)
+            ? { kategori: 'kuota', jenis: 'Belanja Jasa' }
+            : { kategori: 'spj', jenis: 'Belanja Jasa' };
+    }
+    if (/^5\.1\.02\.02\.01\.00(25|28|29)$/.test(rek)) return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul' };
+    if (/^5\.1\.02\.02\.01\.00(03|04|06|07|08|09|11|13|14|15|26|27|30|31|71)$/.test(rek)) return { kategori: 'honor', jenis: 'Belanja Jasa' };
+    if (/^5\.1\.02\.02\.01\./.test(rek)) return { kategori: 'spj', jenis: 'Belanja Jasa' };
+    return { kategori: 'spj', jenis: 'Belanja Barang' };
+}
+let lastParsedBkuSchoolMeta = null;
+
+function _extractSchoolMetaFromTextLine(text, meta) {
+    if (!text || !meta) return;
+    const npsnM = text.match(/NPSN\s*[:\-]\s*(\d{8})/i);
+    if (npsnM && !meta.npsn) meta.npsn = npsnM[1].trim();
+    const sekM = text.match(/Nama\s+Sekolah\s*[:\-]\s*(.+?)(?=$|\s+NPSN\b|\s+BKU\b|\s+Halaman\b|\s+Desa\b|\s+Kecamatan\b)/i);
+    if (sekM && !/NPSN/i.test(sekM[1]) && !meta.sekolah) meta.sekolah = sekM[1].trim();
+    const sdM = text.match(/Sumber\s+Dana\s*[:\-]\s*(.+?)(?=$|\s+Halaman\b)/i);
+    if (sdM && !meta.sumberDana) meta.sumberDana = sdM[1].trim();
+    const kecM = text.match(/(?:Desa\/)?Kecamatan\s*[:\-]\s*(.+?)(?=$|\s+Kabupaten\b|\s+Kota\b|\s+Provinsi\b|\s+Sumber\b)/i);
+    if (kecM && !meta.kecamatan) {
+        const rawKec = kecM[1].trim();
+        const parts = rawKec.split('/').map(s => s.trim()).filter(Boolean);
+        meta.kecamatan = (parts.length > 1 ? parts[parts.length - 1] : rawKec).replace(/^Kec\.?\s*/i, '').trim();
+    }
+    const kabM = text.match(/Kabupaten(?:\/Kota)?\s*[:\-]\s*(.+?)(?=$|\s+Provinsi\b|\s+Sumber\b)/i);
+    if (kabM && !meta.kota) {
+        meta.kota = kabM[1].trim().replace(/^(?:Kab\.?|Kabupaten|Kota)\s+/i, '').trim();
+    }
+    const yrM = text.match(/TAHUN\s+ANGGARAN\s*[:\-]?\s*(20\d{2})/i) || text.match(/\bBKU\s+[A-Za-z]+\s+(20\d{2})\b/i);
+    if (yrM && !meta.tahun) meta.tahun = yrM[1];
+}
+
+function extractSchoolMetaFromBkuMatrix(aoa) {
+    const meta = { npsn: '', sekolah: '', sumberDana: '', kecamatan: '', kota: '', tahun: '' };
+    if (!Array.isArray(aoa)) return meta;
+    const limit = Math.min(aoa.length, 25);
+    for (let i = 0; i < limit; i++) {
+        const row = aoa[i];
+        if (!Array.isArray(row)) continue;
+        const line = row.map(c => String(c ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
+        if (line) _extractSchoolMetaFromTextLine(line, meta);
+    }
+    return meta;
+}
+
+async function _extractPdfHorizontalRowBorders(page, pageW, tableTopY, tableBottomY) {
+    try {
+        if (!page || typeof page.getOperatorList !== 'function' || typeof pdfjsLib === 'undefined' || !pdfjsLib.OPS) return [];
+        const OPS = pdfjsLib.OPS;
+        const opList = await page.getOperatorList();
+        const fns = opList?.fnArray || [];
+        const args = opList?.argsArray || [];
+        const minLineW = Math.max(120, pageW * 0.42);
+        const yCandidates = [];
+        const stack = [];
+        let ctm = [1, 0, 0, 1, 0, 0];
+        let curX = 0, curY = 0;
+        const mulMat = (m1, m2) => [
+            m1[0] * m2[0] + m1[2] * m2[1],
+            m1[1] * m2[0] + m1[3] * m2[1],
+            m1[0] * m2[2] + m1[2] * m2[3],
+            m1[1] * m2[2] + m1[3] * m2[3],
+            m1[0] * m2[4] + m1[2] * m2[5] + m1[4],
+            m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+        ];
+        const xf = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+        const pushHoriz = (x1, y1, x2, y2) => {
+            const p1 = xf(ctm, x1, y1);
+            const p2 = xf(ctm, x2, y2);
+            if (Math.abs(p2[0] - p1[0]) >= minLineW && Math.abs(p2[1] - p1[1]) <= 1.8) {
+                yCandidates.push((p1[1] + p2[1]) / 2);
+            }
+        };
+        const pushRect = (x, y, w, h) => {
+            const p1 = xf(ctm, x, y);
+            const p2 = xf(ctm, x + w, y + h);
+            const dx = Math.abs(p2[0] - p1[0]);
+            const dy = Math.abs(p2[1] - p1[1]);
+            if (dx >= minLineW) {
+                if (dy <= 3.0) {
+                    yCandidates.push((p1[1] + p2[1]) / 2);
+                } else {
+                    yCandidates.push(p1[1], p2[1]);
+                }
+            }
+        };
+        for (let i = 0; i < fns.length; i++) {
+            const fn = fns[i];
+            const a = args[i];
+            if (fn === OPS.save) {
+                stack.push(ctm.slice());
+            } else if (fn === OPS.restore) {
+                if (stack.length > 0) ctm = stack.pop();
+            } else if (fn === OPS.transform && Array.isArray(a) && a.length >= 6) {
+                ctm = mulMat(ctm, a);
+            } else if (fn === OPS.moveTo && Array.isArray(a) && a.length >= 2) {
+                curX = a[0]; curY = a[1];
+            } else if (fn === OPS.lineTo && Array.isArray(a) && a.length >= 2) {
+                pushHoriz(curX, curY, a[0], a[1]);
+                curX = a[0]; curY = a[1];
+            } else if (fn === OPS.rectangle && Array.isArray(a) && a.length >= 4) {
+                pushRect(a[0], a[1], a[2], a[3]);
+            } else if (fn === OPS.constructPath && Array.isArray(a) && Array.isArray(a[0]) && Array.isArray(a[1])) {
+                const subOps = a[0];
+                const coords = a[1];
+                let ci = 0;
+                for (let si = 0; si < subOps.length; si++) {
+                    const so = subOps[si];
+                    if (so === OPS.moveTo) {
+                        curX = coords[ci++]; curY = coords[ci++];
+                    } else if (so === OPS.lineTo) {
+                        const nx = coords[ci++], ny = coords[ci++];
+                        pushHoriz(curX, curY, nx, ny);
+                        curX = nx; curY = ny;
+                    } else if (so === OPS.curveTo) {
+                        ci += 4; curX = coords[ci++]; curY = coords[ci++];
+                    } else if (so === OPS.curveTo2 || so === OPS.curveTo3) {
+                        ci += 2; curX = coords[ci++]; curY = coords[ci++];
+                    } else if (so === OPS.rectangle) {
+                        const rx = coords[ci++], ry = coords[ci++], rw = coords[ci++], rh = coords[ci++];
+                        pushRect(rx, ry, rw, rh);
+                    }
+                }
+            }
+        }
+        const filtered = yCandidates
+            .filter(y => Number.isFinite(y) && y <= tableTopY + 14 && y >= tableBottomY - 10)
+            .sort((a, b) => b - a);
+        const dedup = [];
+        filtered.forEach(y => {
+            if (dedup.length === 0 || Math.abs(dedup[dedup.length - 1] - y) > 2.5) dedup.push(y);
+        });
+        return dedup;
+    } catch (e) {
+        return [];
+    }
+}
+
 async function extractRowsFromArkasPdf(arrayBuffer) {
     if (typeof pdfjsLib === 'undefined') throw new Error('Library PDF.js belum termuat (periksa koneksi internet atau jalankan Siapkan_Mode_Offline.bat).');
     pdfjsLib.GlobalWorkerOptions.workerSrc = window.__OFFLINE_VENDOR_READY ? 'vendor/pdf.worker.min.js' : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     const structuredRows = [['Tanggal', 'Kode Kegiatan', 'Kode Rekening', 'No. Bukti', 'Uraian', 'Penerimaan', 'Pengeluaran', 'Saldo']];
+    const detectedSchoolMeta = { npsn: '', sekolah: '', sumberDana: '', kecamatan: '', kota: '', tahun: '' };
     let pageW = 842; let cachedRekBounds = null;
     let cachedAmountMinX = null; let cachedAnchorMaxX = 140;
     let cachedHdrX = null;
@@ -67,18 +193,14 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
                 y: it.transform[5],
                 w: it.width || 0
             })); if (items.length === 0) continue;
-        // Ekstrak metadata sekolah & batas atas/bawah tabel dari baris teks
+        // Ekstrak metadata sekolah & batas atas/bawah tabel dari baris teks (tanpa menimpa appState sebelum guard multi-sekolah)
         const rawLines = []; const sortedForLines = [...items].sort((a, b) => Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x);
         sortedForLines.forEach(it => {
             const last = rawLines[rawLines.length - 1]; if (last && Math.abs(last.y - it.y) <= 4) last.items.push(it);
             else rawLines.push({ y: it.y, items: [it] }); }); let tableTopY = vp.height + 50;
         let tableBottomY = -10; rawLines.forEach(ln => {
             ln.items.sort((a, b) => a.x - b.x); const text = ln.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
-            // Baca metadata header BKU halaman 1
-            const npsnM = text.match(/NPSN\s*:\s*(\d+)/i); if (npsnM) appState.school.npsn = npsnM[1].trim();
-            const sekM = text.match(/Nama\s+Sekolah\s*:\s*(.+?)(?=$|\s+NPSN\b|\s+BKU\b|\s+Halaman\b)/i);
-            if (sekM && !/NPSN/i.test(sekM[1])) appState.school.sekolah = sekM[1].trim();
-            const sdM = text.match(/Sumber\s+Dana\s*:\s*(.+)$/i); if (sdM) appState.school.sumberDana = sdM[1].trim();
+            _extractSchoolMetaFromTextLine(text, detectedSchoolMeta);
             const isColNums = /^1\s+2\s+3\s+4\s+5\s+6\s+7\s+8$/.test(text);
             const isTableHdr = /TANGGAL/i.test(text) && /URAIAN/i.test(text) && (/PENGELUARAN/i.test(text) || /KREDIT/i.test(text));
             if (isTableHdr) {
@@ -137,10 +259,44 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
             idx,
             y: anc.y,
             dateStr: anc.str,
+            bTop: null,
+            bBot: null,
             items: []
         }));
-        // Kelompokkan item Uraian terlebih dahulu secara vertikal bila jarak antar baris uraian rapat (<= 11.5pt)
-        // supaya multi-line Uraian 2-3 baris selalu ditetapkan utuh ke anchor Y terdekatnya!
+        // Deteksi batas garis horizontal tabel (vector borders) agar sel multi-baris tinggi tidak pernah bocor ke baris tetangga
+        const hBorders = await _extractPdfHorizontalRowBorders(page, pageW, tableTopY, tableBottomY);
+        let useVectorBands = false;
+        if (hBorders.length >= rows.length + 1) {
+            let allBracketed = true;
+            for (let ri = 0; ri < rows.length; ri++) {
+                const ay = rows[ri].y;
+                let topB = null;
+                let botB = null;
+                for (let bi = 0; bi < hBorders.length; bi++) {
+                    const by = hBorders[bi];
+                    if (by >= ay - 1.5) topB = by;
+                    else if (by <= ay + 1.5) { botB = by; break; }
+                }
+                if (topB === null || botB === null || (topB - botB) < 7 || (topB - botB) > 280) {
+                    allBracketed = false;
+                    break;
+                }
+                rows[ri].bTop = topB;
+                rows[ri].bBot = botB;
+            }
+            if (allBracketed) {
+                let strictlyDisjoint = true;
+                for (let ri = 0; ri + 1 < rows.length; ri++) {
+                    if (rows[ri].bBot < rows[ri + 1].bTop - 2.5) {
+                        strictlyDisjoint = false;
+                        break;
+                    }
+                }
+                useVectorBands = strictlyDisjoint;
+            }
+        }
+        // Kelompokkan item Uraian terlebih dahulu secara vertikal bila jarak antar baris uraian rapat
+        // supaya multi-line Uraian 2-3 baris selalu ditetapkan utuh ke baris tabelnya!
         const rekBounds = cachedRekBounds || { min: pageW * 0.14, max: pageW * 0.28 }; const uraianItems = [];
         const otherItems = []; tableItems.forEach(it => {
             if (isPureDateStr(it.str) && it.x <= minDateX + 45) return; // anchor sendiri
@@ -153,31 +309,69 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
                 !/^(BNU|BPU|BBU|BKK|BKM|KKP|STS|BPN)[-\s]?\d+[A-Z0-9\/-]*$/i.test(it.str.replace(/\s+/g, '')) &&
                 !isNtpnToken(it.str, it.x) &&
                 !/^\d{2}\.\d{2}(\.\d{2})?\.?$/.test(it.str.replace(/\s+/g, '')); if (isLikelyUraian) uraianItems.push(it);
-            else otherItems.push(it); }); const findBestAnchor = (targetY) => {
+            else otherItems.push(it); });
+        const findBandRowIdx = (targetY) => {
+            for (let ri = 0; ri < rows.length; ri++) {
+                if (targetY <= rows[ri].bTop + 1.5 && targetY >= rows[ri].bBot - 1.5) return ri;
+            }
+            return -1;
+        };
+        const findBestAnchor = (targetY) => {
             let bestIdx = -1; let bestDist = Infinity;
             rows.forEach((rw, idx) => {
                 const dist = Math.abs(targetY - rw.y); if (dist < bestDist) { bestDist = dist; bestIdx = idx; } });
             return bestDist <= 38 ? bestIdx : -1; };
-        // Assign item kolom kiri, rekening, no bukti, dan nominal ke anchor terdekat
-        otherItems.forEach(it => {
-            const idx = findBestAnchor(it.y); if (idx >= 0) rows[idx].items.push({ ...it, roleHint: 'meta' }); });
-        // Gabungkan line-line Uraian menjadi blok multi-baris berdasarkan jeda vertikal antar baris tabel vs antar baris wrap
-        const uLines = []; [...uraianItems].sort((a, b) => Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x).forEach(it => {
-            const last = uLines[uLines.length - 1]; if (last && Math.abs(last.y - it.y) <= 3.5) last.items.push(it);
-            else uLines.push({ y: it.y, items: [it] }); }); const uBlocks = [];
-        uLines.forEach(ln => {
-            const lastBlk = uBlocks[uBlocks.length - 1];
-            // Jarak baris wrap di dalam sel yang sama umumnya 7.5 - 11.5pt, sedangkan pindah sel > 13.5pt
-            if (lastBlk && (lastBlk.lastY - ln.y) <= 12.2) {
-                // Pastikan tidak melompati dua anchor yang sangat berbeda jika sel 1-baris sangat mepet
-                const blkAnchorIdx = findBestAnchor(lastBlk.centerY); const lnAnchorIdx = findBestAnchor(ln.y);
-                if (blkAnchorIdx === lnAnchorIdx || (lastBlk.lastY - ln.y) <= 11.2) {
+        if (useVectorBands) {
+            otherItems.forEach(it => {
+                const idx = findBandRowIdx(it.y);
+                if (idx >= 0) rows[idx].items.push({ ...it, roleHint: 'meta' });
+            });
+            uraianItems.forEach(it => {
+                const idx = findBandRowIdx(it.y);
+                if (idx >= 0) rows[idx].items.push({ ...it, roleHint: 'uraian' });
+            });
+        } else {
+            // Fallback untuk PDF tanpa garis batas vektor: pagar titik tengah antar-anchor + pelindung anti-bocor baris pajak ke baris BNU
+            otherItems.forEach(it => {
+                const idx = findBestAnchor(it.y); if (idx >= 0) rows[idx].items.push({ ...it, roleHint: 'meta' }); });
+            const rowHasExpBukti = rows.map(rw => rw.items.some(it => /^(BNU|BPU|KKP|BKK)[-\s]?\d+/i.test(String(it.str || '').replace(/\s+/g, ''))));
+            const findBoundedAnchor = (targetY, lineText = '') => {
+                let idx = -1;
+                for (let ri = 0; ri < rows.length; ri++) {
+                    const topLim = ri === 0 ? Math.min(tableTopY, rows[ri].y + 42) : ((rows[ri - 1].y + rows[ri].y) / 2);
+                    const botLim = ri === rows.length - 1 ? Math.max(tableBottomY, rows[ri].y - 42) : ((rows[ri].y + rows[ri + 1].y) / 2);
+                    if (targetY <= topLim && targetY >= botLim) { idx = ri; break; }
+                }
+                if (idx < 0) idx = findBestAnchor(targetY);
+                if (idx < 0) return -1;
+                // Jika baris uraian dimulai dengan "Terima/Setor PPh/PPN/Pajak" namun jatuh ke baris BNU belanja, alihkan ke tetangga pajak terdekat!
+                if (/^(?:terima|setor|pungut|potong)\s+(?:pph|ppn|pajak\b)/i.test(lineText.trim()) && rowHasExpBukti[idx]) {
+                    const upOk = idx > 0 && !rowHasExpBukti[idx - 1];
+                    const dnOk = idx + 1 < rows.length && !rowHasExpBukti[idx + 1];
+                    if (upOk && (!dnOk || Math.abs(targetY - rows[idx - 1].y) <= Math.abs(targetY - rows[idx + 1].y))) return idx - 1;
+                    if (dnOk) return idx + 1;
+                }
+                return idx;
+            };
+            const uLines = []; [...uraianItems].sort((a, b) => Math.abs(b.y - a.y) > 3 ? b.y - a.y : a.x - b.x).forEach(it => {
+                const last = uLines[uLines.length - 1]; if (last && Math.abs(last.y - it.y) <= 3.5) last.items.push(it);
+                else uLines.push({ y: it.y, items: [it] }); });
+            const uBlocks = [];
+            uLines.forEach(ln => {
+                const lnText = ln.items.map(i => i.str).join(' ').trim();
+                const lnAnchorIdx = findBoundedAnchor(ln.y, lnText);
+                const lastBlk = uBlocks[uBlocks.length - 1];
+                if (lastBlk && (lastBlk.lastY - ln.y) <= 12.2 && lastBlk.anchorIdx === lnAnchorIdx) {
                     lastBlk.lines.push(ln); lastBlk.lastY = ln.y;
-                    lastBlk.centerY = lastBlk.lines.reduce((s, l) => s + l.y, 0) / lastBlk.lines.length; return; } }
-            uBlocks.push({ lines: [ln], lastY: ln.y, centerY: ln.y }); }); uBlocks.forEach(blk => {
-            const idx = findBestAnchor(blk.centerY); if (idx >= 0) {
-                blk.lines.forEach(ln => {
-                    ln.items.forEach(it => rows[idx].items.push({ ...it, roleHint: 'uraian' })); }); } });
+                    lastBlk.centerY = lastBlk.lines.reduce((s, l) => s + l.y, 0) / lastBlk.lines.length; return;
+                }
+                uBlocks.push({ lines: [ln], lastY: ln.y, centerY: ln.y, anchorIdx: lnAnchorIdx }); });
+            uBlocks.forEach(blk => {
+                const idx = blk.anchorIdx >= 0 ? blk.anchorIdx : findBestAnchor(blk.centerY);
+                if (idx >= 0) {
+                    blk.lines.forEach(ln => {
+                        ln.items.forEach(it => rows[idx].items.push({ ...it, roleHint: 'uraian' })); }); } });
+        }
         // Susun hasil terstruktur tiap baris anchor
         rows.forEach(rw => {
             let program = ''; let noBukti = '';
@@ -188,8 +382,8 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
                     urItems.push(it); return; }
                 if (/^\d{2}\.\d{2}(\.\d{2})?\.?$/.test(compact)) {
                     if (!program) program = compact; return; }
-                // Tangkap Kode Rekening utuh maupun terpecah 2 baris pada kolom PDF sempit (mis. "5.1.02.01.01." + "0055" / "0052" / "01.0053")
-                if (/^5\.[12]\.\d{2}(?:\.\d{2}){0,2}(?:\.\d{2,4})?\.?$/.test(compact) || (/^(?:\.?\d{2,4}|\d{2}\.\d{2,4})$/.test(compact) && it.x >= rekBounds.min && it.x <= rekBounds.max)) {
+                // Tangkap Kode Rekening utuh maupun terpecah 2-3 segmen pada kolom PDF sempit (mis. "5.1.02." + "01.01.0030" / "5.1.02.01." + "01.0055")
+                if (/^5\.[12](?:\.\d{2}){0,3}(?:\.\d{2,4})?\.?$/.test(compact) || (/^(?:\.?\d{2,4}|\.?\d{2}\.\d{2,4}|\.?\d{2}\.\d{2}\.\d{2,4})$/.test(compact) && it.x >= rekBounds.min && it.x <= rekBounds.max)) {
                     rekParts.push(it); return; }
                 if (/^(BNU|BPU|BBU|BKK|BKM|KKP|STS|BPN)[-\s]?\d+[A-Z0-9\/-]*$/i.test(s)) {
                     if (!noBukti) noBukti = compact.toUpperCase(); return; }
@@ -216,6 +410,12 @@ async function extractRowsFromArkasPdf(arrayBuffer) {
             if (uraian) {
                 structuredRows.push([normDateIso(rw.dateStr), program, rekening, noBukti, uraian, pen, peng, saldo]); }
         }); }
+    if (detectedSchoolMeta.npsn || detectedSchoolMeta.sekolah) {
+        lastParsedBkuSchoolMeta = detectedSchoolMeta;
+        structuredRows._bkuSchoolMeta = detectedSchoolMeta;
+    } else {
+        lastParsedBkuSchoolMeta = null;
+    }
     return structuredRows; }
 function parsePastedBkuToMatrix(rawText) {
     const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean); const matrix = [];
@@ -247,20 +447,293 @@ function parsePastedBkuToMatrix(rawText) {
             matrix.push([tgl, program, rekening, noBukti, uraian, pen, peng, saldo]); } }); return matrix; }
 let bkuActiveLedgerTab = 'belanja'; let bkuSmartGrouping = true;
 const bkuExpandedGroups = new Set(); let lastParsedBkuLedgerRows = [];
+
 function classifyBkuRowType(uraian, noBukti, pen, peng) {
-    const u = String(uraian || '').trim(); const nb = String(noBukti || '').trim();
+    const u = String(uraian || '').trim(); const nb = String(noBukti || '').trim().toUpperCase();
+    const penNum = Number(pen) || 0; const pengNum = Number(peng) || 0;
+    const hasRealExpenditureBukti = /^(BNU|BPU|KKP|BKK)[-\s]?\d+/i.test(nb);
+    const hasBbuBukti = /^BBU[-\s]?\d+/i.test(nb);
     if (/^saldo\s+(bank|tunai|awal|kas|buku)/i.test(u)) return 'saldo_awal';
-    if (/^(terima|penerimaan)\s+dana\b/i.test(u) || /^BBU/i.test(nb)) return 'terima_dana';
+    if (/^(terima|penerimaan)\s+dana\b/i.test(u) || hasBbuBukti) return 'terima_dana';
     if (/^(tarik\s+tunai|setor\s+tunai|pergeseran\s+uang)/i.test(u)) return 'mutasi_kas';
     if (/^pajak\s+bunga/i.test(u)) return 'pajak';
     if (/^(bunga\s+bank|biaya\s+admin)/i.test(u)) return 'bunga_bank';
-    if (/^(terima|setor|pungut|potong)\s+(pph|ppn|pajak\b)/i.test(u)) return 'pajak'; if ((Number(peng) || 0) > 0) return 'belanja';
-    if ((Number(pen) || 0) > 0) return 'terima_dana'; return 'lainnya'; }
+    // Baris pengeluaran dengan nomor bukti resmi BNU/BPU/KKP/BKK adalah belanja nyata (anti salah klasifikasi bila teks pajak atas bocor)
+    if (hasRealExpenditureBukti && pengNum > 0 && penNum === 0) return 'belanja';
+    if (/^(terima|setor|pungut|potong)\s+(pph|ppn|pajak\b)/i.test(u)) return 'pajak';
+    // Tangkap baris pajak walau ada sisa potongan kata dari baris atas PDF (mis. "100 mbps Terima PPN ...")
+    if (!hasRealExpenditureBukti && /(?:^|\s)(terima|setor|pungut|potong)\s+(pph|ppn|pajak\b)/i.test(u) && (penNum > 0 || pengNum > 0)) return 'pajak';
+    // ARKAS v4 SIPLah sering mencetak baris pajak tanpa kata "PPN"/"PPh" (mis. "Terima/Setor Pengadaan ... (Transaksi SIPLah)")
+    if (!hasRealExpenditureBukti && /^(terima|setor|pungut|potong)\s+.+\(transaksi\s+siplah\)/i.test(u) && (penNum > 0 || pengNum > 0)) return 'pajak';
+    if (pengNum > 0) return 'belanja';
+    if (penNum > 0) return 'terima_dana';
+    return 'lainnya';
+}
+
+function _stripLeakedTaxPrefixFromBelanjaUraian(uraian, prevTaxUraian = '') {
+    const raw = String(uraian || '').trim();
+    if (!/^(?:setor|terima|pungut|potong)\s+(?:pph|ppn|pajak\b)/i.test(raw)) return raw;
+    // 1. Jika baris pajak tepat di atasnya memuat frasa pajak yang identik di akhir uraian, potong secara eksak
+    const prev = String(prevTaxUraian || '').trim();
+    if (prev) {
+        const clauses = prev.match(/(?:Setor|Terima|Pungut|Potong)\s+(?:PPh|PPN|Pajak)\b.*?(?=(?:\s+(?:Setor|Terima|Pungut|Potong)\s+(?:PPh|PPN|Pajak)\b)|$)/gi) || [];
+        for (let i = clauses.length - 1; i >= 0; i--) {
+            const cl = clauses[i].trim();
+            if (cl.length >= 12 && raw.toLowerCase().startsWith(cl.toLowerCase())) {
+                const rest = raw.slice(cl.length).trim();
+                if (rest.length >= 4) return rest;
+            }
+        }
+    }
+    // 2. Fallback generik: potong awalan pajak hingga kata pembuka uraian belanja ARKAS
+    const stripped = raw.replace(
+        /^(?:setor|terima|pungut|potong)\s+(?:pph(?:\s*pasal)?\s*\d+(?:\s*\d+(?:[.,]\d+)?%)?|ppn(?:\s*\d+(?:[.,]\d+)?%)?|pajak\b)[^]*?\s+(?=(?:beban|belanja|pengadaan|konsumsi|honor(?:arium)?|upah|pembayaran|biaya|iuran|tagihan|pemeliharaan|perbaikan|pembelian|perjalanan|transpor|materai|meterai|kertas|buku|alat|perlengkapan|peralatan|jasa|sewa|langganan|paket|cetak|fotokopi|sound|laptop|printer)\b)/i,
+        ''
+    ).trim();
+    return (stripped && stripped.length >= 4 && stripped !== raw) ? stripped : raw;
+}
+
+function _stripLeakedTaxSuffixFromBelanjaUraian(uraian) {
+    const raw = String(uraian || '').trim();
+    const m = raw.match(/^(.+?)\s+(?:Terima|Setor|Pungut|Potong)\s+(?:PPh(?:\s*Pasal)?\s*\d+|PPN|Pajak\b).+$/i);
+    if (m && m[1].trim().length >= 2) return m[1].trim();
+    return raw;
+}
+
+function _stripLeakedPrefixFromPajakUraian(uraian) {
+    const raw = String(uraian || '').trim();
+    if (/^pajak\s+bunga\b/i.test(raw)) {
+        const mB = raw.match(/^(Pajak\s+Bunga)\s+(?:Terima|Setor|Pungut|Potong)\s+(?:PPh|PPN|Pajak\b).+$/i);
+        return mB ? mB[1] : raw;
+    }
+    if (/^(?:terima|setor|pungut|potong)\s+/i.test(raw)) return raw;
+    const m = raw.match(/^.{1,48}?\s+((?:Terima|Setor|Pungut|Potong)\s+(?:PPh|PPN|Pajak\b).+)$/i);
+    return (m && m[1]) ? m[1].trim() : raw;
+}
+
+function _normTaxPairBodyText(uraian) {
+    return String(uraian || '')
+        .replace(/^(?:terima|setor|pungut|potong)\s+/i, '')
+        .replace(/^(?:pph(?:\s*pasal)?\s*\d+(?:\s*\d+(?:[.,]\d+)?%)?|ppn(?:\s*\d+(?:[.,]\d+)?%)?|pajak\b)\s*/i, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+/**
+ * Rekonsiliasi deterministik berbasis akuntansi berpasangan (double-entry) pada baris BKU:
+ * 1. Memulihkan baris belanja nyata (punya BNU/BPU & tanpa pasangan Terima) yang sempat salah masuk pajak karena teks bocor.
+ * 2. Menangkap pasangan Terima/Setor pajak (termasuk Transaksi SIPLah tanpa kata PPN/PPh) agar tidak pernah jadi belanja/dana masuk fiktif.
+ * 3. Menangkap baris Terima PPN/PPh yang terpotong teks dari baris atas agar kembali ke pajak (bukan terima_dana).
+ * 4. Membersihkan teks pajak yang bocor ke ujung baris belanja (mis. "HERMAN Terima PPh ...") & Pajak Bunga.
+ */
+function reconcileBkuLedgerRows(ledgerRows) {
+    const res = {
+        changedCount: 0,
+        changedMonths: new Set(),
+        toPajakIds: new Set(),
+        toBelanjaIndices: [],
+        cleanedIndices: []
+    };
+    if (!Array.isArray(ledgerRows) || ledgerRows.length === 0) return res;
+
+    const markChange = (row) => {
+        res.changedCount++;
+        const mk = row?.bulanKey || (typeof getMonthKeyFromIso === 'function' ? getMonthKeyFromIso(row?.tanggal) : '');
+        if (mk) res.changedMonths.add(mk);
+    };
+
+    const isExpBukti = (nb) => /^(BNU|BPU|KKP|BKK)[-\s]?\d+/i.test(String(nb || '').trim());
+    const isBbuBukti = (nb) => /^BBU[-\s]?\d+/i.test(String(nb || '').trim());
+    const normRek = (rk) => String(rk || '').replace(/\s+/g, '').trim();
+
+    // Hitung berapa baris non-"Setor ..." yang memakai BNU tertentu di bulan yang sama
+    const nonSetorBnuCount = new Map();
+    ledgerRows.forEach(r => {
+        if (!r) return;
+        const nb = String(r.noBukti || '').trim().toUpperCase();
+        const mk = r.bulanKey || '';
+        const u = String(r.uraian || '').trim();
+        if (nb && !/^setor\s+/i.test(u)) {
+            const k = `${mk}::${nb}`;
+            nonSetorBnuCount.set(k, (nonSetorBnuCount.get(k) || 0) + 1);
+        }
+    });
+
+    // Pass 1: Pasangkan transaksi Debit/Kredit pajak "Terima ..." <-> "Setor ..." (termasuk Transaksi SIPLah tanpa kata PPN/PPh)
+    const matchedOutIdx = new Set();
+    const byMonthIndices = new Map();
+    ledgerRows.forEach((r, idx) => {
+        if (!r) return;
+        const mk = r.bulanKey || (typeof getMonthKeyFromIso === 'function' ? getMonthKeyFromIso(r.tanggal) : '');
+        if (!byMonthIndices.has(mk)) byMonthIndices.set(mk, []);
+        byMonthIndices.get(mk).push(idx);
+    });
+
+    byMonthIndices.forEach((indices, mk) => {
+        indices.forEach(inIdx => {
+            const inRow = ledgerRows[inIdx];
+            const pen = Math.round(Number(inRow.penerimaan) || 0);
+            const peng = Math.round(Number(inRow.pengeluaran) || 0);
+            if (pen <= 0 || peng > 0) return;
+            if (['saldo_awal', 'mutasi_kas', 'bunga_bank'].includes(inRow.rowType)) return;
+            const inU = String(inRow.uraian || '').trim();
+            if (isBbuBukti(inRow.noBukti) || /^(terima|penerimaan)\s+dana\b/i.test(inU)) return;
+            const isTerimaTaxCue = /^(terima|pungut|potong)\s+/i.test(inU)
+                || /\(transaksi\s+siplah\)/i.test(inU)
+                || /(?:^|\s)(?:terima|pungut|potong)\s+(?:pph|ppn|pajak\b)/i.test(inU);
+            if (!isTerimaTaxCue) return;
+
+            const inRek = normRek(inRow.rekening);
+            const inBody = _normTaxPairBodyText(inU);
+
+            let bestOutIdx = -1;
+            let bestScore = -1;
+            for (let oi = 0; oi < indices.length; oi++) {
+                const outIdx = indices[oi];
+                if (outIdx === inIdx || matchedOutIdx.has(outIdx)) continue;
+                const outRow = ledgerRows[outIdx];
+                const outPen = Math.round(Number(outRow.penerimaan) || 0);
+                const outPeng = Math.round(Number(outRow.pengeluaran) || 0);
+                if (outPeng !== pen || outPen > 0) continue;
+                if (['saldo_awal', 'mutasi_kas', 'bunga_bank'].includes(outRow.rowType)) continue;
+                const outU = String(outRow.uraian || '').trim();
+                if (!/^setor\s+/i.test(outU) || /^setor\s+tunai/i.test(outU)) continue;
+                const outNb = String(outRow.noBukti || '').trim().toUpperCase();
+                // Jangan sentuh bila BNU outRow dipakai oleh baris belanja lain non-Setor (perlindungan terhadap BNU asli)
+                if (outNb && isExpBukti(outNb) && (nonSetorBnuCount.get(`${mk}::${outNb}`) || 0) > 0) continue;
+
+                const outRek = normRek(outRow.rekening);
+                if (inRek && outRek && inRek !== outRek) continue;
+                const outBody = _normTaxPairBodyText(outU);
+                const bodyExact = Boolean(inBody && outBody && (inBody === outBody || inBody.includes(outBody) || outBody.includes(inBody)));
+                const bothSiplah = /\(transaksi\s+siplah\)/i.test(inU) && /\(transaksi\s+siplah\)/i.test(outU);
+                const bothPajakWord = /(pph|ppn|pajak\b)/i.test(inU) && /(pph|ppn|pajak\b)/i.test(outU);
+                if (!bodyExact && !bothSiplah && !bothPajakWord) continue;
+
+                let score = 0;
+                if (bodyExact) score += 10;
+                if (bothSiplah) score += 5;
+                if (inRow.tanggal === outRow.tanggal) score += 4;
+                if (inRek && outRek && inRek === outRek) score += 3;
+                if (outIdx > inIdx && outIdx - inIdx <= 8) score += 2;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestOutIdx = outIdx;
+                }
+            }
+
+            if (bestOutIdx >= 0) {
+                matchedOutIdx.add(bestOutIdx);
+                const outRow = ledgerRows[bestOutIdx];
+                if (inRow.rowType !== 'pajak') {
+                    inRow.rowType = 'pajak';
+                    inRow.kategori = '';
+                    inRow.jenis = '';
+                    inRow.draftId = '';
+                    if (inRow.id) res.toPajakIds.add(inRow.id);
+                    markChange(inRow);
+                }
+                const cleanedInU = _stripLeakedPrefixFromPajakUraian(inRow.uraian);
+                if (cleanedInU !== inRow.uraian) {
+                    inRow.uraian = cleanedInU;
+                    res.cleanedIndices.push(inIdx);
+                    markChange(inRow);
+                }
+                const outHadDraft = Boolean(outRow.draftId) || outRow.rowType === 'belanja';
+                if (outRow.rowType !== 'pajak' || outHadDraft) {
+                    if (outRow.draftId) res.toPajakIds.add(outRow.draftId);
+                    if (outRow.id) res.toPajakIds.add(outRow.id);
+                    outRow.rowType = 'pajak';
+                    outRow.kategori = '';
+                    outRow.jenis = '';
+                    outRow.draftId = '';
+                    // Bersihkan nomor BNU sintetis peninggalan bug parser lama pada baris Setor pajak tanpa BNU
+                    if (!String(inRow.noBukti || '').trim() && isExpBukti(outRow.noBukti)) {
+                        const nbKey = `${mk}::${String(outRow.noBukti || '').trim().toUpperCase()}`;
+                        if ((nonSetorBnuCount.get(nbKey) || 0) === 0) {
+                            outRow.noBukti = '';
+                        }
+                    }
+                    markChange(outRow);
+                }
+            }
+        });
+    });
+
+    // Pass 2: Pulihkan baris belanja nyata (punya BNU/BPU & pengeluaran > 0) yang sempat masuk pajak karena teks baris atas bocor
+    byMonthIndices.forEach((indices) => {
+        indices.forEach(idx => {
+            if (matchedOutIdx.has(idx)) return;
+            const row = ledgerRows[idx];
+            const pen = Math.round(Number(row.penerimaan) || 0);
+            const peng = Math.round(Number(row.pengeluaran) || 0);
+            if (row.rowType !== 'pajak' || peng <= 0 || pen > 0) return;
+            if (!isExpBukti(row.noBukti)) return;
+            if (/\(transaksi\s+siplah\)/i.test(String(row.uraian || ''))) return;
+
+            const prevRow = idx > 0 ? ledgerRows[idx - 1] : null;
+            row.rowType = 'belanja';
+            const cleanedU = _stripLeakedTaxPrefixFromBelanjaUraian(row.uraian, prevRow?.rowType === 'pajak' ? prevRow.uraian : '');
+            row.uraian = cleanedU;
+            const cl = classifyBkuItem(row.rekening, row.uraian, row.program);
+            row.kategori = cl.kategori;
+            row.jenis = cl.jenis;
+            res.toBelanjaIndices.push(idx);
+            markChange(row);
+        });
+    });
+
+    // Pass 3: Tangkap baris terima_dana non-BBU yang sebenarnya pajak (mis. "100 mbps Terima PPN ...") & bersihkan kebocoran teks
+    ledgerRows.forEach((row, idx) => {
+        if (!row) return;
+        const pen = Math.round(Number(row.penerimaan) || 0);
+        const peng = Math.round(Number(row.pengeluaran) || 0);
+        const u = String(row.uraian || '').trim();
+        if (row.rowType === 'terima_dana' && pen > 0 && peng === 0 && !isBbuBukti(row.noBukti) && !/^(terima|penerimaan)\s+dana\b/i.test(u)) {
+            if (/(?:^|\s)(?:terima|pungut|potong)\s+(?:pph|ppn|pajak\b)/i.test(u) || /^(?:terima|pungut|potong)\s+.+\(transaksi\s+siplah\)/i.test(u)) {
+                row.rowType = 'pajak';
+                row.uraian = _stripLeakedPrefixFromPajakUraian(u);
+                if (row.id) res.toPajakIds.add(row.id);
+                markChange(row);
+                return;
+            }
+        }
+        if (row.rowType === 'pajak') {
+            const cleanP = _stripLeakedPrefixFromPajakUraian(u);
+            if (cleanP !== u) {
+                row.uraian = cleanP;
+                res.cleanedIndices.push(idx);
+                markChange(row);
+            }
+        } else if (row.rowType === 'belanja') {
+            let cleanB = _stripLeakedTaxSuffixFromBelanjaUraian(u);
+            if (/^(?:setor|terima|pungut|potong)\s+(?:pph|ppn|pajak\b)/i.test(cleanB)) {
+                const prevRow = idx > 0 ? ledgerRows[idx - 1] : null;
+                cleanB = _stripLeakedTaxPrefixFromBelanjaUraian(cleanB, prevRow?.rowType === 'pajak' ? prevRow.uraian : '');
+            }
+            if (cleanB !== u) {
+                row.uraian = cleanB;
+                res.cleanedIndices.push(idx);
+                markChange(row);
+            }
+        }
+    });
+
+    return res;
+}
+
 function parseMatrixToBkuData(aoa) {
     const drafts = []; const ledgerRows = [];
     if (typeof detectArkasDocumentKindFromMatrix === 'function' && detectArkasDocumentKindFromMatrix(aoa) === 'rkas') {
         lastParsedBkuLedgerRows = [];
         return { drafts, ledgerRows };
+    }
+    if (aoa && aoa._bkuSchoolMeta && (aoa._bkuSchoolMeta.npsn || aoa._bkuSchoolMeta.sekolah)) {
+        lastParsedBkuSchoolMeta = aoa._bkuSchoolMeta;
+    } else if (!lastParsedBkuSchoolMeta) {
+        const matMeta = extractSchoolMetaFromBkuMatrix(aoa);
+        if (matMeta.npsn || matMeta.sekolah) lastParsedBkuSchoolMeta = matMeta;
     }
     let colMap = null; let lastDate = new Date().toISOString().slice(0, 10);
     let sawExplicitDateOrBukti = false;
@@ -324,34 +797,12 @@ function parseMatrixToBkuData(aoa) {
                 .replace(/\s+/g, ' ').trim(); }
         if (!uraian) continue; const rowType = classifyBkuRowType(uraian, noBukti, penerimaan, pengeluaran);
         if (rowType === 'lainnya' && penerimaan === 0 && pengeluaran === 0 && !/^saldo\b/i.test(uraian)) continue;
-        const bulanKey = getMonthKeyFromIso(tanggal); let kategori = '';
-        let jenis = ''; let draftId = '';
-        if (rowType === 'belanja' && pengeluaran > 0 && (noBukti || rekening)) {
-            const cl = classifyBkuItem(rekening, uraian, program); kategori = cl.kategori;
-            jenis = cl.jenis; draftId = `dr-${batchTs}-${r}-${drafts.length + 1}`;
-            const finalBukti = noBukti || ('BNU' + (80 + drafts.length + 1)); noBukti = finalBukti;
-            drafts.push({
-                id: draftId,
-                tanggal,
-                bulanKey,
-                program: program || '03.03.06.',
-                rekening: rekening || '5.1.02.01.01.0001',
-                noBukti: finalBukti,
-                uraian,
-                kategori,
-                jenis,
-                jumlah: pengeluaran
-            }); }
+        const bulanKey = getMonthKeyFromIso(tanggal);
         const prevSaldo = ledgerRows.length > 0 ? (Number(ledgerRows[ledgerRows.length - 1].saldo) || 0) : 0;
         const finalSaldo = hasExplicitSaldo ? saldo : (prevSaldo + penerimaan - pengeluaran);
-        if (rowType === 'pajak' && typeof extractTaxIdentifiersFromText === 'function') {
-            const taxCodes = extractTaxIdentifiersFromText(uraian, noBukti);
-            if (!ntpn && taxCodes.ntpn) ntpn = taxCodes.ntpn;
-            if (!kodeBilling && taxCodes.kodeBilling) kodeBilling = taxCodes.kodeBilling;
-        }
         ledgerRows.push({
             id: `led-${batchTs}-${ledgerRows.length + 1}`,
-            draftId,
+            draftId: '',
             no: ledgerRows.length + 1,
             tanggal,
             bulanKey,
@@ -363,8 +814,8 @@ function parseMatrixToBkuData(aoa) {
             pengeluaran,
             saldo: finalSaldo,
             rowType,
-            kategori,
-            jenis,
+            kategori: '',
+            jenis: '',
             ntpn,
             kodeBilling
         }); }
@@ -372,15 +823,65 @@ function parseMatrixToBkuData(aoa) {
         lastParsedBkuLedgerRows = [];
         return { drafts: [], ledgerRows: [] };
     }
+    // Jalankan rekonsiliasi double-entry pajak & pembersihan kebocoran teks SEBELUM membentuk array drafts
+    reconcileBkuLedgerRows(ledgerRows);
+    ledgerRows.forEach((lr, idx) => {
+        if (lr.rowType === 'pajak' && typeof extractTaxIdentifiersFromText === 'function') {
+            const taxCodes = extractTaxIdentifiersFromText(lr.uraian, lr.noBukti);
+            if (!lr.ntpn && taxCodes.ntpn) lr.ntpn = taxCodes.ntpn;
+            if (!lr.kodeBilling && taxCodes.kodeBilling) lr.kodeBilling = taxCodes.kodeBilling;
+        }
+        if (lr.rowType === 'belanja' && lr.pengeluaran > 0 && (lr.noBukti || lr.rekening)) {
+            const cl = classifyBkuItem(lr.rekening, lr.uraian, lr.program);
+            lr.kategori = cl.kategori;
+            lr.jenis = cl.jenis;
+            const draftId = `dr-${batchTs}-${idx}-${drafts.length + 1}`;
+            const finalBukti = lr.noBukti || ('BNU' + (80 + drafts.length + 1));
+            lr.noBukti = finalBukti;
+            lr.draftId = draftId;
+            drafts.push({
+                id: draftId,
+                tanggal: lr.tanggal,
+                bulanKey: lr.bulanKey,
+                program: lr.program || '03.03.06.',
+                rekening: lr.rekening || '5.1.02.01.01.0001',
+                noBukti: finalBukti,
+                uraian: lr.uraian,
+                kategori: lr.kategori,
+                jenis: lr.jenis,
+                jumlah: lr.pengeluaran
+            });
+        }
+    });
     lastParsedBkuLedgerRows = ledgerRows; return { drafts, ledgerRows }; }
 function parseMatrixToDrafts(aoa) {
     return parseMatrixToBkuData(aoa).drafts; }
-function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
+
+function _normSchoolCompareName(name) {
+    return String(name || '').toUpperCase().replace(/\bSDN\b/g, 'SD NEGERI').replace(/[^A-Z0-9]+/g, ' ').trim();
+}
+
+function mergeImportedDraftsByMonth(extracted, customLedgerRows = null, incomingSchoolMetaArg = null) {
     const hasDrafts = Array.isArray(extracted) && extracted.length > 0;
     const ledgerSource = Array.isArray(customLedgerRows) && customLedgerRows.length > 0
         ? customLedgerRows
         : (Array.isArray(lastParsedBkuLedgerRows) && lastParsedBkuLedgerRows.length > 0 ? lastParsedBkuLedgerRows : []);
-    lastParsedBkuLedgerRows = []; if (!hasDrafts && ledgerSource.length === 0) return;
+    const incomingMeta = incomingSchoolMetaArg || lastParsedBkuSchoolMeta || null;
+    lastParsedBkuLedgerRows = [];
+    lastParsedBkuSchoolMeta = null;
+    if (!hasDrafts && ledgerSource.length === 0) return;
+
+    // Deteksi Ganti Sekolah (Multi-Sekolah Guard) agar bulan lama, foto, NTPN, & ceklis sekolah A tidak pernah bercampur ke sekolah B
+    const prevNpsn = String(appState.bkuSchoolMeta?.npsn || appState.school?.npsn || '').replace(/\D+/g, '').trim();
+    const prevSekolah = String(appState.bkuSchoolMeta?.sekolah || appState.school?.sekolah || '').trim();
+    const incNpsn = String(incomingMeta?.npsn || '').replace(/\D+/g, '').trim();
+    const incSekolah = String(incomingMeta?.sekolah || '').trim();
+    const hasPrevData = (Array.isArray(appState.drafts) && appState.drafts.length > 0) || (Array.isArray(appState.bkuLedger) && appState.bkuLedger.length > 0);
+    const isDifferentSchool = hasPrevData && (
+        (Boolean(incNpsn) && Boolean(prevNpsn) && incNpsn !== prevNpsn) ||
+        (!incNpsn && Boolean(incSekolah) && Boolean(prevSekolah) && _normSchoolCompareName(incSekolah) !== _normSchoolCompareName(prevSekolah))
+    );
+
     const norm = (extracted || []).map(d => ({ ...d, bulanKey: getDraftMonthKey(d) })); const normLedger = ledgerSource.length > 0
         ? ledgerSource.map((r, i) => ({ ...r, bulanKey: r?.bulanKey || getMonthKeyFromIso(r?.tanggal), no: r?.no || (i + 1) }))
         : norm.map((d, i) => ({
@@ -403,6 +904,10 @@ function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
         ...norm.map(d => getDraftMonthKey(d)),
         ...normLedger.map(r => r.bulanKey)
     ])).filter(Boolean).sort();
+    // Amankan snapshot titik pulih otomatis SEBELUM perubahan (khususnya sebelum ganti sekolah!)
+    if (typeof createAutoDiskSnapshot === 'function') {
+        createAutoDiskSnapshot(isDifferentSchool ? `Sebelum Ganti Sekolah (${prevSekolah || prevNpsn || 'Lama'} -> ${incSekolah || incNpsn})` : 'Sebelum Impor / Re-Impor BKU').catch(() => {});
+    }
     // Jika BKU yang diunggah berasal dari Tahun Anggaran berbeda (misal 2027/2028), amankan tahun aktif & pindah otomatis ke kantong tahun tersebut
     const impYears = Array.from(new Set(importedMonths.map(m => String(m || '').slice(0, 4)).filter(y => /^20\d{2}$/.test(y))));
     if (impYears.length === 1 && impYears[0] !== String(appState.school?.tahun || '2026') && typeof switchFiscalYearWorkspace === 'function') {
@@ -411,36 +916,85 @@ function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
     if (impYears.length > 0 && typeof ensureCalendarYearsSynced === 'function') {
         ensureCalendarYearsSynced(impYears.map(Number), { background: true }).catch(() => {});
     }
+    // Terapkan metadata sekolah dari BKU setelah pengecekan beda sekolah selesai
+    if (incomingMeta) {
+        if (isDifferentSchool) {
+            // Tandai RKAS lama dengan identitas sekolah sebelumnya jika belum memiliki schoolNpsn agar peringatan tidak sepasang akurat
+            if (appState.rkasRincian && !appState.rkasRincian.schoolNpsn && (prevNpsn || prevSekolah)) {
+                appState.rkasRincian.schoolNpsn = prevNpsn;
+                appState.rkasRincian.schoolName = prevSekolah;
+            }
+            if (appState.rkas12 && !appState.rkas12.schoolNpsn && (prevNpsn || prevSekolah)) {
+                appState.rkas12.schoolNpsn = prevNpsn;
+                appState.rkas12.schoolName = prevSekolah;
+            }
+        }
+        if (incNpsn) appState.school.npsn = incNpsn;
+        if (incSekolah) appState.school.sekolah = incSekolah;
+        if (incomingMeta.sumberDana) appState.school.sumberDana = incomingMeta.sumberDana;
+        if (isDifferentSchool && incomingMeta.kecamatan) appState.school.kecamatan = incomingMeta.kecamatan;
+        if (isDifferentSchool && incomingMeta.kota) appState.school.kota = incomingMeta.kota;
+    }
+    appState.bkuSchoolMeta = {
+        npsn: incNpsn || String(appState.school?.npsn || '').trim(),
+        sekolah: incSekolah || String(appState.school?.sekolah || '').trim(),
+        tahun: impYears[0] || String(appState.school?.tahun || '2026').trim()
+    };
+
     runBkuDistributorPreSyncs();
-    const keptDrafts = (appState.drafts || []).filter(d => !importedMonths.includes(getDraftMonthKey(d)));
-    appState.drafts = keptDrafts.concat(norm);
-    const keptLedger = (appState.bkuLedger || []).filter(r => !importedMonths.includes(r?.bulanKey || getMonthKeyFromIso(r?.tanggal)));
-    appState.bkuLedger = keptLedger.concat(normLedger).sort((a, b) => {
-        const ma = a.bulanKey || ''; const mb = b.bulanKey || '';
-        if (ma !== mb) return ma.localeCompare(mb); return (Number(a.no) || 0) - (Number(b.no) || 0);
-    }).map((r, idx) => ({ ...r, no: idx + 1 }));
+    // Rekam editan manual per BNU HANYA bila masih sekolah yang sama (JANGAN wariskan foto/NTPN/resume Sekolah A ke Sekolah B!)
+    const manualSnapshot = (!isDifferentSchool && typeof captureManualEditsSnapshotByBnu === 'function')
+        ? captureManualEditsSnapshotByBnu(importedMonths)
+        : null;
+
+    if (isDifferentSchool) {
+        // Bersihkan total data transaksi/modul sekolah sebelumnya agar tidak ada bulan tersisa/tercampur lintas sekolah
+        appState.drafts = norm.slice();
+        appState.bkuLedger = normLedger.slice().sort((a, b) => {
+            const ma = a.bulanKey || ''; const mb = b.bulanKey || '';
+            if (ma !== mb) return ma.localeCompare(mb); return (Number(a.no) || 0) - (Number(b.no) || 0);
+        }).map((r, idx) => ({ ...r, no: idx + 1 }));
+        appState.transactions = [];
+        appState.meetings = [];
+        appState.transporItems = [];
+        appState.pajakItems = [];
+        appState.maintenancePackages = [];
+        appState.completedBnuKeys = {};
+        appState.schoolSiplahPrefs = {};
+        ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods', 'listrikPeriods'].forEach(pk => {
+            appState[pk] = [];
+        });
+        appState.activeTxIndex = 0;
+        appState.activeMeetingIndex = 0;
+        appState.activeHonorPeriodIndex = 0;
+        appState.activeTukangPeriodIndex = 0;
+        appState.activeEkskulPeriodIndex = 0;
+        appState.activeKuotaPeriodIndex = 0;
+        appState.activeListrikPeriodIndex = 0;
+        appState.activeTransporIndex = 0;
+    } else {
+        const keptDrafts = (appState.drafts || []).filter(d => !importedMonths.includes(getDraftMonthKey(d)));
+        appState.drafts = keptDrafts.concat(norm);
+        const keptLedger = (appState.bkuLedger || []).filter(r => !importedMonths.includes(r?.bulanKey || getMonthKeyFromIso(r?.tanggal)));
+        appState.bkuLedger = keptLedger.concat(normLedger).sort((a, b) => {
+            const ma = a.bulanKey || ''; const mb = b.bulanKey || '';
+            if (ma !== mb) return ma.localeCompare(mb); return (Number(a.no) || 0) - (Number(b.no) || 0);
+        }).map((r, idx) => ({ ...r, no: idx + 1 }));
+        const impSet = new Set(importedMonths);
+        appState.transactions = (appState.transactions || []).filter(t => !impSet.has(getTxMonthKey(t)));
+        appState.meetings = (appState.meetings || []).filter(m => !impSet.has(getMeetingMonthKey(m)));
+        appState.transporItems = (appState.transporItems || []).filter(tr => !impSet.has(getTransporMonthKey(tr)));
+        ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods', 'listrikPeriods'].forEach(pk => {
+            appState[pk] = (appState[pk] || []).filter(p => !impSet.has(getHonorPeriodMonthKey(p)));
+        });
+    }
     // Deteksi otomatis 4-lapis SIPLah vs Non-SIPLah (BPU / Pajak BKU / Preferensi Sekolah / Rekening TF Langsung)
     if (typeof applyAutoSiplahDetectionToCollection === 'function') {
         applyAutoSiplahDetectionToCollection(appState.drafts, appState.bkuLedger, appState.pajakItems, appState.schoolSiplahPrefs, importedMonths);
     }
-    // Amankan snapshot titik pulih otomatis & rekam editan manual (foto, vendor, resume AI, nomor surat, visum) per BNU sebelum pembaruan
-    if (typeof createAutoDiskSnapshot === 'function') {
-        createAutoDiskSnapshot('Sebelum Impor / Re-Impor BKU').catch(() => {});
-    }
-    const manualSnapshot = typeof captureManualEditsSnapshotByBnu === 'function'
-        ? captureManualEditsSnapshotByBnu(importedMonths)
-        : null;
-    // Bersihkan item modul pada bulan yang diimpor agar distribusi ulang 100% bersih tanpa duplikat/data lama
-    const impSet = new Set(importedMonths);
-    appState.transactions = (appState.transactions || []).filter(t => !impSet.has(getTxMonthKey(t)));
-    appState.meetings = (appState.meetings || []).filter(m => !impSet.has(getMeetingMonthKey(m)));
-    appState.transporItems = (appState.transporItems || []).filter(tr => !impSet.has(getTransporMonthKey(tr)));
-    ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods', 'listrikPeriods'].forEach(pk => {
-        appState[pk] = (appState[pk] || []).filter(p => !impSet.has(getHonorPeriodMonthKey(p)));
-    });
     appState.activeMonth = importedMonths.length > 1 ? 'all' : (importedMonths[0] || appState.activeMonth || 'all');
     const distRes = autoDistributeAllDrafts(true, importedMonths);
-    if (typeof autoSyncPajakFromBku === 'function') autoSyncPajakFromBku(true, false);
+    if (typeof autoSyncPajakFromBku === 'function') autoSyncPajakFromBku(true, isDifferentSchool);
     const restoredStats = (manualSnapshot && typeof restoreManualEditsSnapshotByBnu === 'function')
         ? restoreManualEditsSnapshotByBnu(manualSnapshot, importedMonths)
         : null;
@@ -453,10 +1007,207 @@ function mergeImportedDraftsByMonth(extracted, customLedgerRows = null) {
         ? `${formatMonthKeyLabel(importedMonths[0])} s.d. ${formatMonthKeyLabel(importedMonths[importedMonths.length - 1])} (${importedMonths.length} Bulan)`
         : importedMonths.map(formatMonthKeyLabel).join(', '); const totalMonths = getAvailableMonths().length;
     const syncedMods = distRes.results.map(r => r.shortLabel).join(', ') || 'semua modul aktif';
+    const switchPrefix = isDifferentSchool
+        ? `Ganti Sekolah (${incSekolah || incNpsn}): data sekolah lama diamankan di Snapshot & dibersihkan. `
+        : '';
     const keptNote = (restoredStats && restoredStats.photosRestored > 0)
         ? ` • ${restoredStats.photosRestored} foto & editan manual tetap aman`
         : ((restoredStats && (restoredStats.txRestored + restoredStats.mtgRestored + restoredStats.trRestored) > 0) ? ' • Editan manual sebelumnya tetap aman' : '');
-    toast(`${normLedger.length} transaksi BKU (${norm.length} belanja • ${fmtRp(total)}) periode ${monthLabels} tersimpan & disinkronkan ke ${syncedMods}${keptNote}! (${totalMonths} bulan aktif)`, 'success');
+    toast(`${switchPrefix}${normLedger.length} transaksi BKU (${norm.length} belanja • ${fmtRp(total)}) periode ${monthLabels} tersimpan & disinkronkan ke ${syncedMods}${keptNote}! (${totalMonths} bulan aktif)`, 'success');
+}
+
+/**
+ * Auto-heal idempoten untuk database yang sudah tersimpan dari versi parser lama:
+ * Memperbaiki salah klasifikasi pajak SIPLah tanpa kata PPN/PPh, memulihkan belanja BNU yang sempat
+ * tertimpa teks pajak bocor, membersihkan sisa teks pajak pada uraian/honor, dan membetulkan alat makan (0030) dari konsumsi -> SPJ.
+ */
+function reconcileBkuLedgerAndDraftsIntegrity() {
+    if (typeof appState !== 'object' || !appState || !Array.isArray(appState.bkuLedger) || appState.bkuLedger.length === 0) {
+        return { healed: false, changedCount: 0, affectedMonths: [] };
+    }
+    const recRes = reconcileBkuLedgerRows(appState.bkuLedger);
+    const affectedMonths = new Set(recRes.changedMonths);
+    let structuralChanges = recRes.changedCount;
+
+    // 1. Hapus draft yang sekarang sudah diklasifikasikan sebagai pajak (mis. Setor Transaksi SIPLah BNU408/409/410)
+    const pajakDraftIds = recRes.toPajakIds;
+    const prevDrafts = Array.isArray(appState.drafts) ? appState.drafts : [];
+    const ledgerByDraftId = new Map();
+    appState.bkuLedger.forEach(r => { if (r && r.draftId) ledgerByDraftId.set(r.draftId, r); });
+
+    const keptDrafts = [];
+    const seenDraftIds = new Set();
+    prevDrafts.forEach(d => {
+        if (!d) return;
+        const mk = getDraftMonthKey(d);
+        if (pajakDraftIds.has(d.id)) {
+            structuralChanges++;
+            if (mk) affectedMonths.add(mk);
+            return;
+        }
+        // Cek juga kecocokan berdasarkan baris ledger yang baru berubah jadi pajak
+        const uTrim = String(d.uraian || '').trim();
+        if (/^setor\s+.+\(transaksi\s+siplah\)/i.test(uTrim)) {
+            const hasPajakLed = appState.bkuLedger.some(r =>
+                r && r.rowType === 'pajak' &&
+                (r.bulanKey || getMonthKeyFromIso(r.tanggal)) === mk &&
+                Math.round(Number(r.pengeluaran) || 0) === Math.round(Number(d.jumlah) || 0) &&
+                String(r.uraian || '').trim() === uTrim
+            );
+            if (hasPajakLed) {
+                structuralChanges++;
+                if (mk) affectedMonths.add(mk);
+                return;
+            }
+        }
+        // Perbarui uraian draft bila ledger-nya baru dibersihkan (mis. "HERMAN Terima PPh ..." -> "HERMAN")
+        const linkedLed = ledgerByDraftId.get(d.id);
+        if (linkedLed && linkedLed.rowType === 'belanja' && linkedLed.uraian && linkedLed.uraian !== d.uraian) {
+            d.uraian = linkedLed.uraian;
+            structuralChanges++;
+            if (mk) affectedMonths.add(mk);
+        }
+        // Penegakan penuh Rekening-First Permendagri 90 pada database lama (sembuhkan SEMUA barang/modal/pemeliharaan/sewa/jasa yang pernah dibajak kata kunci!)
+        if (typeof resolveCanonicalCategoryByRekening === 'function') {
+            const canonicalKat = resolveCanonicalCategoryByRekening(d.rekening, d.uraian, d.kategori, d.program);
+            if (canonicalKat && canonicalKat !== d.kategori) {
+                d.kategori = canonicalKat;
+                if (typeof getJenisForKategori === 'function') d.jenis = getJenisForKategori(canonicalKat, d.rekening);
+                if (linkedLed) {
+                    linkedLed.kategori = canonicalKat;
+                    if (typeof getJenisForKategori === 'function') linkedLed.jenis = getJenisForKategori(canonicalKat, d.rekening);
+                }
+                structuralChanges++;
+                if (mk) affectedMonths.add(mk);
+            }
+        }
+        keptDrafts.push(d);
+        seenDraftIds.add(d.id);
+    });
+
+    // 2. Pastikan setiap baris ledger rowType === 'belanja' (termasuk yang baru dipulihkan dari pajak) hadir di appState.drafts
+    const batchTs = Date.now();
+    appState.bkuLedger.forEach((lr, idx) => {
+        if (!lr || lr.rowType !== 'belanja') return;
+        const peng = Math.round(Number(lr.pengeluaran) || 0);
+        if (peng <= 0 || (!lr.noBukti && !lr.rekening)) return;
+        const mk = lr.bulanKey || getMonthKeyFromIso(lr.tanggal);
+        if (lr.draftId && seenDraftIds.has(lr.draftId)) return;
+        // Cocokkan dengan draft existing yang belum tertaut agar tidak duplikat
+        const existingMatch = keptDrafts.find(d =>
+            !d._healLinked &&
+            getDraftMonthKey(d) === mk &&
+            String(d.noBukti || '').trim().toUpperCase() === String(lr.noBukti || '').trim().toUpperCase() &&
+            Math.round(Number(d.jumlah) || 0) === peng &&
+            String(d.rekening || '').replace(/\s+/g, '') === String(lr.rekening || '').replace(/\s+/g, '') &&
+            String(d.uraian || '').trim().toLowerCase() === String(lr.uraian || '').trim().toLowerCase()
+        );
+        if (existingMatch) {
+            existingMatch._healLinked = true;
+            lr.draftId = existingMatch.id;
+            return;
+        }
+        const cl = classifyBkuItem(lr.rekening, lr.uraian, lr.program);
+        lr.kategori = cl.kategori;
+        lr.jenis = cl.jenis;
+        const newDraftId = `dr-heal-${batchTs}-${idx}`;
+        lr.draftId = newDraftId;
+        keptDrafts.push({
+            id: newDraftId,
+            tanggal: lr.tanggal,
+            bulanKey: mk,
+            program: lr.program || '03.03.06.',
+            rekening: lr.rekening || '5.1.02.01.01.0001',
+            noBukti: lr.noBukti,
+            uraian: lr.uraian,
+            kategori: lr.kategori,
+            jenis: lr.jenis,
+            jumlah: peng
+        });
+        seenDraftIds.add(newDraftId);
+        structuralChanges++;
+        if (mk) affectedMonths.add(mk);
+    });
+    keptDrafts.forEach(d => { if (d && '_healLinked' in d) delete d._healLinked; });
+
+    // Cek juga apakah ada item pajak lama yang berlabel "(Transaksi SIPLah)" atau berasal dari baris belanja yang baru dipulihkan
+    const hasStaleSiplahPajak = (appState.pajakItems || []).some(p => {
+        if (!p || p.isManual) return false;
+        const mk = String(p.bulanKey || '').trim();
+        const bnu = String(p.noBukti || '').trim().toUpperCase();
+        // Cek apakah bnu tersebut punya baris pajak SIPLah (PPN Listrik/Internet/dll) di bkuLedger tanpa pajak non-SIPLah
+        return appState.bkuLedger.some(r =>
+            r && r.rowType === 'pajak' &&
+            (r.bulanKey || '') === mk &&
+            /\(transaksi\s+siplah\)/i.test(String(r.uraian || '')) &&
+            Math.round(Number(r.pengeluaran || r.penerimaan) || 0) === Math.round(Number(p.nominalPajak) || 0)
+        );
+    });
+
+    if (structuralChanges === 0 && !hasStaleSiplahPajak) {
+        return { healed: false, changedCount: 0, affectedMonths: [] };
+    }
+
+    appState.drafts = keptDrafts;
+    const monthsArr = Array.from(affectedMonths).filter(Boolean).sort();
+    if (monthsArr.length > 0) {
+        const manualSnap = typeof captureManualEditsSnapshotByBnu === 'function'
+            ? captureManualEditsSnapshotByBnu(monthsArr)
+            : null;
+        // Bersihkan penerima honor kotor ("... TERIMA PPH ...") dari snapshot agar tidak menimpa hasil bersih
+        if (manualSnap && manualSnap.periodsByKey) {
+            Object.values(manualSnap.periodsByKey).forEach(perSnap => {
+                if (perSnap && Array.isArray(perSnap.recipients) && perSnap.recipients.some(r => /(?:TERIMA|SETOR)\s+(?:PPH|PPN|PAJAK\b)/i.test(String(r?.nama || '')))) {
+                    perSnap.recipients = perSnap.recipients
+                        .map(r => ({ ...r, nama: _stripLeakedTaxSuffixFromBelanjaUraian(r?.nama || '') }))
+                        .filter(Boolean);
+                }
+            });
+        }
+        const affSet = new Set(monthsArr);
+        if (typeof applyAutoSiplahDetectionToCollection === 'function') {
+            applyAutoSiplahDetectionToCollection(appState.drafts, appState.bkuLedger, appState.pajakItems, appState.schoolSiplahPrefs, monthsArr);
+        }
+        appState.transactions = (appState.transactions || []).filter(t => !affSet.has(getTxMonthKey(t)));
+        appState.meetings = (appState.meetings || []).filter(m => !affSet.has(getMeetingMonthKey(m)));
+        appState.transporItems = (appState.transporItems || []).filter(tr => !affSet.has(getTransporMonthKey(tr)));
+        ['honorPeriods', 'tukangPeriods', 'ekskulPeriods', 'kuotaPeriods', 'listrikPeriods'].forEach(pk => {
+            appState[pk] = (appState[pk] || []).filter(p => !affSet.has(getHonorPeriodMonthKey(p)));
+        });
+        if (typeof autoDistributeAllDrafts === 'function') {
+            autoDistributeAllDrafts(true, monthsArr);
+        }
+        if (typeof autoSyncPajakFromBku === 'function') {
+            autoSyncPajakFromBku(true, false);
+        }
+        if (manualSnap && typeof restoreManualEditsSnapshotByBnu === 'function') {
+            restoreManualEditsSnapshotByBnu(manualSnap, monthsArr);
+            // Gabungkan ulang penerima honor duplikat (mis. dua baris HERMAN) bila snapshot masih terpecah 2 baris
+            monthsArr.forEach(mk => {
+                (appState.honorPeriods || []).forEach(per => {
+                    if (getHonorPeriodMonthKey(per) !== mk || !Array.isArray(per.recipients) || per.recipients.length <= 1) return;
+                    const mergedMap = new Map();
+                    per.recipients.forEach(r => {
+                        const nm = _stripLeakedTaxSuffixFromBelanjaUraian(r?.nama || '').toUpperCase();
+                        if (!nm) return;
+                        const key = `${nm}||${Math.round(Number(r.tarif) || 0)}`;
+                        if (mergedMap.has(key)) {
+                            mergedMap.get(key).volume = (Number(mergedMap.get(key).volume) || 1) + (Number(r.volume) || 1);
+                        } else {
+                            mergedMap.set(key, { ...r, nama: nm });
+                        }
+                    });
+                    per.recipients = Array.from(mergedMap.values());
+                });
+            });
+            if (typeof syncActivePeriodRecipientsToState === 'function') syncActivePeriodRecipientsToState();
+        }
+    } else if (hasStaleSiplahPajak && typeof autoSyncPajakFromBku === 'function') {
+        autoSyncPajakFromBku(true, false);
+    }
+
+    if (typeof saveCurrentToFiscalWorkspace === 'function') saveCurrentToFiscalWorkspace();
+    return { healed: true, changedCount: structuralChanges || 1, affectedMonths: monthsArr };
 }
 function setSelectedBkuFile(file) {
     if (!file) return; selectedBkuFile = file;

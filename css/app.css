@@ -625,12 +625,11 @@
     }
 
     .sidebar-group-label {
-        font-size: 0.64rem;
-        font-weight: 700;
-        letter-spacing: 0.07em;
-        text-transform: uppercase;
-        color: rgba(224, 242, 254, 0.65);
-        padding: 0.65rem 0.75rem 0.25rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        color: rgba(224, 242, 254, 0.72);
+        padding: 0.75rem 0.75rem 0.25rem;
     }
 
     .sidebar-nav-item {
@@ -904,16 +903,15 @@
                 border-bottom: 1px solid #e2e8f0;
             }
 
-            /* Strip Tab Dock Elegan Adaptif Tema dengan Border Halus & Active Pill */
+            /* Strip Tab Dock Bersih Adaptif Tema (Permukaan Solid & Hairline, Tanpa Glow) */
             .sheet-tab-strip {
                 width: fit-content;
                 max-width: 100%;
                 overflow-x: auto;
-                background: linear-gradient(180deg, var(--spj-tab-dock-start) 0%, var(--spj-tab-dock-end) 100%) !important;
+                background-color: var(--spj-tab-dock-start) !important;
                 border: 1px solid var(--spj-tab-dock-border) !important;
                 border-radius: 12px;
-                padding: 5px;
-                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 1px 2px rgba(var(--spj-brand-rgb), 0.07);
+                padding: 4px;
                 scroll-snap-type: inline proximity;
                 scrollbar-width: none;
                 gap: 4px;
@@ -954,11 +952,11 @@
             }
             .sheet-tab.active,
             .sheet-tab.active:hover {
-                background: linear-gradient(180deg, var(--spj-tab-active-start) 0%, var(--spj-tab-active-end) 100%) !important;
+                background-color: var(--spj-brand-primary) !important;
                 border-color: var(--spj-brand-mid) !important;
                 color: #ffffff !important;
                 font-weight: 600 !important;
-                box-shadow: 0 2px 6px rgba(var(--spj-brand-rgb), 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14) !important;
             }
             .sheet-tab.active span:not([id*="badge"]):not(.rounded-full) {
                 color: #ffffff !important;
@@ -1187,10 +1185,6 @@
         from { opacity: 0; --spj-sy: 0.2; transform: scaleY(var(--spj-sy)); }
         to { opacity: 1; --spj-sy: 1; transform: scaleY(1); }
     }
-    @keyframes spjFigmaHBarGrow {
-        from { opacity: 0.3; transform: scaleX(0.2); }
-        to { opacity: 1; transform: scaleX(1); }
-    }
     @keyframes spjModalPop {
         from { opacity: 0; transform: translateY(6px) scale(0.99); }
         to { opacity: 1; transform: translateY(0) scale(1); }
@@ -1208,10 +1202,6 @@
         .spj-bar-grow {
             transform-origin: 50% 100%;
             animation: spjFigmaBarGrow 0.24s var(--spj-ease-out) both;
-        }
-        .spj-hbar-grow {
-            transform-origin: 0% 50%;
-            animation: spjFigmaHBarGrow 0.24s var(--spj-ease-out) both;
         }
         .spj-modal-card {
             animation: spjModalPop 0.16s var(--spj-ease-out) both;
@@ -1243,7 +1233,6 @@
     @media (prefers-reduced-motion: reduce) {
         .spj-motion-enter,
         .spj-bar-grow,
-        .spj-hbar-grow,
         .spj-modal-card,
         .spj-toast-item,
         ::view-transition-group(*),
@@ -1383,13 +1372,64 @@
             background-color: var(--spj-table-hover);
         }
 
-        /* Rapatkan padding sel input pada tabel Master Konsumsi agar kolom padat & proporsional */
-        #konsumsi-master-table .excel-cell-input {
+        /* Rapatkan padding sel input pada tabel Master Konsumsi & Honor/Kuota agar kolom padat & proporsional */
+        #konsumsi-master-table .excel-cell-input,
+        .honor-excel-table .excel-cell-input {
             padding: 4px 5px;
             min-block-size: 1.9rem;
         }
-        #konsumsi-master-table .kons-wrap-textarea {
+        #konsumsi-master-table .kons-wrap-textarea,
+        .honor-excel-table .kons-wrap-textarea {
             padding: 5px 6px;
+            resize: none !important;
+            overflow: hidden;
+        }
+        .honor-excel-table th {
+            line-height: 1.25;
+            white-space: normal;
+            font-size: 11px;
+        }
+        .honor-excel-table input[type="number"]::-webkit-outer-spin-button,
+        .honor-excel-table input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .honor-excel-table input[type="number"] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+
+        /* Tabel Database Penyedia / Toko: Batas Kolom & Baris Tegas Adaptif 6 Tema */
+        .vendor-table-wrap {
+            border: 1.5px solid var(--spj-table-border-strong);
+            background-color: var(--spj-card-bg);
+            box-shadow: 0 1px 2px rgba(var(--spj-brand-rgb), 0.05);
+        }
+        .vendor-grid-table thead th {
+            background-color: var(--spj-table-head-bg) !important;
+            color: var(--spj-table-head-text) !important;
+            border-top: none !important;
+            border-bottom: 2px solid var(--spj-table-border-strong) !important;
+            border-right: 1px solid var(--spj-table-border-strong) !important;
+        }
+        .vendor-grid-table tbody td {
+            border-bottom: 1px solid var(--spj-table-border-strong) !important;
+            border-right: 1px solid var(--spj-table-border-strong) !important;
+        }
+        .vendor-grid-table tbody tr:last-child td {
+            border-bottom: none !important;
+        }
+        .vendor-grid-table th:last-child,
+        .vendor-grid-table td:last-child {
+            border-right: none !important;
+        }
+        .spj-vendor-edit-btn {
+            background-color: var(--spj-pill-bg);
+            border: 1px solid var(--spj-pill-border);
+            color: var(--spj-pill-text);
+        }
+        .spj-vendor-edit-btn:hover {
+            background-color: var(--spj-row-selected-bg);
         }
     }
 
@@ -1571,6 +1611,268 @@
         .accent-\[\#107c41\],
         #app-main input[type="checkbox"][class*="accent-"] {
             accent-color: var(--spj-brand-primary) !important;
+        }
+
+        /* =================================================================
+           5. GRAFIK DONUT 8 KATEGORI RESMI ARKAS & TABEL KESESUAIAN RKAS-BKU
+           ================================================================= */
+        .dash-arkas-seg {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px;
+            border-radius: 9px;
+            background-color: var(--spj-cell-soft-bg);
+            border: 1px solid var(--spj-table-border);
+            gap: 2px;
+        }
+        .dash-arkas-pill {
+            min-height: 28px;
+            padding: 4px 10px;
+            border-radius: 7px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--spj-text-secondary);
+            background: transparent;
+            cursor: pointer;
+            transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+        }
+        .dash-arkas-pill:hover:not(:disabled):not(.is-active) {
+            background-color: var(--spj-btn-sec-hover);
+            color: var(--spj-text-primary);
+        }
+        .dash-arkas-pill.is-active {
+            background-color: var(--spj-brand-primary) !important;
+            color: #ffffff !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+        }
+
+        .dash-arkas-chart-stage {
+            border-radius: 12px;
+            border: 1px solid var(--spj-table-border);
+            background-color: var(--spj-card-bg);
+            padding: 12px 14px 14px;
+        }
+        .dash-arkas-donut-holder {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .dash-arkas-donut-svg {
+            width: 100%;
+            max-width: 440px;
+            height: auto;
+            display: block;
+            overflow: visible;
+        }
+        .dash-donut-slice {
+            cursor: pointer;
+            transition: transform 0.2s var(--spj-ease-out), opacity 0.18s ease, filter 0.18s ease;
+        }
+        .dash-donut-slice:hover,
+        .dash-donut-slice.is-selected {
+            transform: scale(1.035);
+            filter: saturate(1.12) drop-shadow(0 2px 5px rgba(15, 23, 42, 0.12));
+        }
+        .dash-donut-slice.is-dimmed {
+            opacity: 0.38;
+        }
+        .dash-donut-callout {
+            cursor: pointer;
+            transition: opacity 0.18s ease;
+        }
+        .dash-donut-callout.is-dimmed {
+            opacity: 0.32;
+        }
+        .dash-donut-pct-lbl {
+            font-size: 11px;
+            font-weight: 600;
+            fill: var(--spj-text-secondary);
+            font-variant-numeric: tabular-nums;
+        }
+        .dash-donut-callout.is-selected .dash-donut-pct-lbl {
+            font-weight: 800;
+            fill: var(--spj-text-primary);
+        }
+        .dash-donut-c-kicker {
+            font-size: 10px;
+            font-weight: 600;
+            fill: var(--spj-text-muted);
+        }
+        .dash-donut-c-val {
+            font-size: 15px;
+            font-weight: 800;
+            fill: var(--spj-text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+        .dash-donut-c-sub {
+            font-size: 9.5px;
+            font-weight: 500;
+            fill: var(--spj-text-muted);
+        }
+
+        .dash-arkas-hover-strip {
+            margin: 10px auto 0;
+            min-height: 32px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background-color: var(--spj-cell-soft-bg);
+            border: 1px solid var(--spj-table-border);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 11.5px;
+            color: var(--spj-text-secondary);
+            text-align: center;
+        }
+
+        .dash-arkas-legend-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px 20px;
+            max-width: 520px;
+            margin: 6px auto 0;
+        }
+        @media (max-width: 520px) {
+            .dash-arkas-legend-grid {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
+        }
+        .dash-arkas-legend-col {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .dash-arkas-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            text-align: left;
+            padding: 4px 6px;
+            border-radius: 7px;
+            background: transparent;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.18s ease;
+        }
+        .dash-arkas-legend-item:hover,
+        .dash-arkas-legend-item.is-selected {
+            background-color: var(--spj-row-selected-bg);
+            border-color: var(--spj-table-border-strong);
+        }
+        .dash-arkas-legend-item.is-dimmed {
+            opacity: 0.45;
+        }
+        .dash-arkas-legend-swatch {
+            width: 14px;
+            height: 11px;
+            border-radius: 2.5px;
+            flex-shrink: 0;
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+        }
+        .dash-arkas-legend-text {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--spj-text-primary);
+            line-height: 1.3;
+        }
+
+        .dash-arkas-recon-box {
+            border-radius: 12px;
+            border: 1px solid var(--spj-table-border);
+            background-color: var(--spj-card-bg);
+            overflow: hidden;
+        }
+        .dash-arkas-recon-table thead th {
+            background-color: var(--spj-table-head-bg);
+            color: var(--spj-table-head-text);
+            font-size: 11px;
+            font-weight: 700;
+            border-bottom: 1px solid var(--spj-table-border-strong);
+            white-space: nowrap;
+        }
+        .dash-arkas-recon-table tbody td {
+            border-bottom: 1px solid var(--spj-table-border);
+        }
+        .dash-arkas-recon-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .dash-arkas-recon-row {
+            cursor: pointer;
+            transition: background-color 0.14s ease, opacity 0.16s ease;
+        }
+        .dash-arkas-recon-row:hover,
+        .dash-arkas-recon-row.is-selected {
+            background-color: var(--spj-row-selected-bg) !important;
+        }
+        .dash-arkas-recon-row.is-dimmed {
+            opacity: 0.52;
+        }
+        .dash-arkas-recon-table tfoot tr {
+            background-color: var(--spj-table-head-bg);
+            color: var(--spj-text-primary);
+            border-top: 1px solid var(--spj-table-border-strong);
+        }
+
+        /* Badge Status Semantik (Pertahankan warna hijau/amber/merah di seluruh 6 tema) */
+        .dash-arkas-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.4;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+        .dash-arkas-badge-ok {
+            background-color: #e8f7ee !important;
+            border-color: #b5e4c7 !important;
+            color: #107c41 !important;
+        }
+        .dash-arkas-badge-warn {
+            background-color: #fef6e4 !important;
+            border-color: #f6d58e !important;
+            color: #b45309 !important;
+        }
+        .dash-arkas-badge-over {
+            background-color: #feecec !important;
+            border-color: #f7bcbc !important;
+            color: #b91c1c !important;
+        }
+        .dash-arkas-badge-nil {
+            background-color: var(--spj-cell-soft-bg) !important;
+            border-color: var(--spj-table-border) !important;
+            color: var(--spj-text-muted) !important;
+        }
+        .dash-arkas-num-warn {
+            color: #b45309 !important;
+        }
+        .dash-arkas-num-over {
+            color: #b91c1c !important;
+        }
+
+        /* Bar Ringkas Status Juknis BOSP */
+        .dash-arkas-juknis {
+            border-radius: 10px;
+            padding: 8px 12px;
+            border: 1px solid transparent;
+        }
+        .dash-arkas-juknis-ok {
+            background-color: #edf9f2 !important;
+            border-color: #bde6cd !important;
+            color: #0e6b37 !important;
+        }
+        .dash-arkas-juknis-warn {
+            background-color: #fef7e8 !important;
+            border-color: #f6d99a !important;
+            color: #9a4708 !important;
         }
     }
 }

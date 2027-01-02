@@ -19,19 +19,19 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <select id="konsumsi-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="min-h-[38px] px-3 py-1.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs outline-none">
+            <select id="konsumsi-paper-size" onchange="updatePaperSize(this.value)" title="Pilih Ukuran Kertas Cetak" class="h-9 px-3 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer border border-slate-200 shadow-2xs outline-none">
                 <option value="F4">Kertas F4 / Folio</option>
                 <option value="A4">Kertas A4</option>
                 <option value="Legal">Kertas Legal</option>
                 <option value="Letter">Kertas Letter</option>
             </select>
-            <button type="button" onclick="printCurrentKonsumsiSheet()" class="min-h-[38px] px-4 py-2 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs sm:text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition">
+            <button type="button" onclick="printCurrentKonsumsiSheet()" class="h-9 px-4 rounded-[10px] bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs sm:text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition">
                 <span>Cetak lembar ini</span>
             </button>
-            <button type="button" onclick="openKonsumsiBatchModal()" class="min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 border border-slate-200 shadow-2xs transition">
+            <button type="button" onclick="openKonsumsiBatchModal()" class="h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 border border-slate-200 shadow-2xs transition">
                 <span>Cetak banyak</span>
             </button>
-            <button type="button" onclick="exportKonsumsiToExcel()" class="min-h-[38px] px-3.5 py-2 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 border border-slate-200 shadow-2xs transition" title="Ekspor Excel Lengkap (Kop, Logo, Border &amp; Rumus Aktif)">
+            <button type="button" onclick="exportKonsumsiToExcel()" class="h-9 px-3.5 rounded-[10px] bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 border border-slate-200 shadow-2xs transition" title="Ekspor Excel Lengkap (Kop, Logo, Border &amp; Rumus Aktif)">
                 <span>Excel (.xlsx)</span>
             </button>
         </div>
@@ -118,21 +118,21 @@
                         <table id="konsumsi-master-table" class="w-full excel-grid text-xs">
                             <thead>
                                 <tr class="excel-header text-center align-middle">
-                                    <th class="py-2 px-1.5 min-w-[78px] w-[78px] whitespace-nowrap">Pilih</th>
-                                    <th class="py-2 px-1.5 min-w-[68px] w-[68px] whitespace-nowrap">No. BNU</th>
-                                    <th class="py-2 px-1.5 min-w-[66px] w-[66px] whitespace-nowrap">Program</th>
-                                    <th class="py-2 px-1.5 min-w-[116px] w-[116px] whitespace-nowrap">Kode Rekening</th>
-                                    <th class="py-2 px-1.5 min-w-[106px] w-[106px] whitespace-nowrap">Tgl. Kegiatan</th>
-                                    <th class="py-2 px-1.5 min-w-[106px] w-[106px] whitespace-nowrap">Tgl. Lunas</th>
-                                    <th class="py-2 px-1.5 min-w-[104px] w-[104px] whitespace-nowrap">Waktu</th>
-                                    <th class="py-2 px-2 min-w-[144px] text-left">Tempat</th>
-                                    <th class="py-2 px-2 min-w-[205px] text-left">Jenis Kegiatan / Acara</th>
-                                    <th class="py-2 px-2 min-w-[238px] whitespace-nowrap" title="Harga Satuan Makan &amp; Snack (bisa diedit langsung) &amp; Pembagian Porsi x Hari">Porsi &amp; Tarif RKAS</th>
-                                    <th class="py-2 px-1.5 min-w-[112px] whitespace-nowrap" title="Jumlah peserta hadir (Guru/PTK + Tamu)">Jml. Peserta</th>
-                                    <th class="py-2 px-2 min-w-[164px] text-left" title="Jabatan/Keterangan Tamu &amp; Nama Tamu">Ket. / Nama Tamu</th>
-                                    <th class="py-2 px-2 min-w-[136px] text-left whitespace-nowrap">Notulis Rapat</th>
-                                    <th class="py-2 px-1.5 min-w-[56px] whitespace-nowrap" title="Notulen / Resume hanya berlaku pada Konsumsi Makan">Resume</th>
-                                    <th class="py-2 px-1.5 min-w-[76px] whitespace-nowrap">Aksi</th>
+                                    <th class="py-2 px-1 min-w-[72px] w-[72px] whitespace-nowrap">Pilih</th>
+                                    <th class="py-2 px-1 min-w-[60px] w-[60px] whitespace-nowrap">No. BNU</th>
+                                    <th class="py-2 px-1 min-w-[60px] w-[60px] whitespace-nowrap">Program</th>
+                                    <th class="py-2 px-1 min-w-[104px] w-[104px] whitespace-nowrap">Kode Rekening</th>
+                                    <th class="py-2 px-1 min-w-[92px] w-[92px] whitespace-nowrap">Tgl. Kegiatan</th>
+                                    <th class="py-2 px-1 min-w-[92px] w-[92px] whitespace-nowrap">Tgl. Lunas</th>
+                                    <th class="py-2 px-1 min-w-[92px] w-[92px] whitespace-nowrap">Waktu</th>
+                                    <th class="py-2 px-1.5 min-w-[120px] text-left">Tempat</th>
+                                    <th class="py-2 px-1.5 min-w-[168px] text-left">Jenis Kegiatan / Acara</th>
+                                    <th class="py-2 px-1.5 min-w-[208px] whitespace-nowrap" title="Harga Satuan Makan &amp; Snack (bisa diedit langsung) &amp; Pembagian Porsi x Hari">Porsi &amp; Tarif RKAS</th>
+                                    <th class="py-2 px-1 min-w-[96px] whitespace-nowrap" title="Jumlah peserta hadir (Guru/PTK + Tamu)">Jml. Peserta</th>
+                                    <th class="py-2 px-1.5 min-w-[136px] text-left" title="Jabatan/Keterangan Tamu &amp; Nama Tamu">Ket. / Nama Tamu</th>
+                                    <th class="py-2 px-1.5 min-w-[120px] text-left whitespace-nowrap">Notulis Rapat</th>
+                                    <th class="py-2 px-1 min-w-[52px] whitespace-nowrap" title="Notulen / Resume hanya berlaku pada Konsumsi Makan">Resume</th>
+                                    <th class="py-2 px-1 min-w-[68px] whitespace-nowrap">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="konsumsi-tbody"></tbody>

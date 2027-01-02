@@ -27,6 +27,7 @@ function initAllViews() {
     renderTransactionsTable();
     renderActiveTxToMainSheet();
     switchSpjSheet(appState.activeSpjSheet || 'utama');
+    if (typeof sanitizeMeetingNotulisIds === 'function') sanitizeMeetingNotulisIds();
     renderKonsumsiTable();
     switchKonsumsiSheet(appState.activeKonsumsiSheet || 'master');
     applyHonorModeUI();
@@ -232,8 +233,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             }
         }
+        if (!document.body.classList.contains('vault-locked') && typeof reconcileBkuLedgerAndDraftsIntegrity === 'function') {
+            const bkuHealRes = reconcileBkuLedgerAndDraftsIntegrity();
+            if (bkuHealRes && bkuHealRes.healed && !appState._isDefaultSeed) {
+                saveState({ forceDuringBoot: true, immediate: true });
+            }
+        }
         if (!document.body.classList.contains('vault-locked') && typeof syncPajakRekapToTransactions === 'function') {
             syncPajakRekapToTransactions();
+        }
+        if (!document.body.classList.contains('vault-locked') && typeof syncAllModulesWithMasterEmployees === 'function') {
+            const empSyncRes = syncAllModulesWithMasterEmployees({ source: 'boot_heal' });
+            if (empSyncRes && empSyncRes.totalChanged > 0 && !appState._isDefaultSeed) {
+                saveState({ forceDuringBoot: true, immediate: true });
+            }
         }
         initAllViews();
         if (typeof renderCalendarApiStatusBadge === 'function') renderCalendarApiStatusBadge();

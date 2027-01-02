@@ -28,11 +28,16 @@ const ARKAS_REKENING_DICT = {
     '5.1.02.01.01.0035': 'Belanja Alat/Bahan untuk Kegiatan Kantor-Suvenir/Cendera Mata',
     '5.1.02.01.01.0036': 'Belanja Alat/Bahan untuk Kegiatan Kantor-Alat/Bahan untuk Kegiatan Kantor Lainnya',
     '5.1.02.01.01.0037': 'Belanja Obat-Obat-Obatan',
+    '5.1.02.01.01.0039': 'Belanja Barang untuk Dijual/Diserahkan kepada Masyarakat',
     '5.1.02.01.01.0043': 'Belanja Natura dan Pakan-Natura',
     '5.1.02.01.01.0045': 'Belanja Natura dan Pakan-Natura dan Pakan Lainnya',
     '5.1.02.01.01.0052': 'Belanja Makanan dan Minuman Rapat / Konsumsi Tamu',
     '5.1.02.01.01.0053': 'Belanja Makanan dan Minuman Jamuan Tamu / Konsumsi Tamu',
+    '5.1.02.01.01.0054': 'Belanja Makanan dan Minuman Penambah Daya Tahan Tubuh',
     '5.1.02.01.01.0055': 'Belanja Makanan dan Minuman pada Fasilitas Pelayanan Urusan Pendidikan',
+    '5.1.02.01.01.0056': 'Belanja Makanan dan Minuman pada Fasilitas Pelayanan Urusan Sosial',
+    '5.1.02.01.01.0057': 'Belanja Makanan dan Minuman Aktivitas Lapangan / Kegiatan',
+    '5.1.02.01.01.0058': 'Belanja Makanan dan Minuman Aktivitas Lapangan',
     '5.1.02.01.01.0064': 'Belanja Pakaian Dinas Lapangan (PDL)',
     '5.1.02.01.01.0066': 'Belanja Pakaian Dinas Upacara (PDU)',
     '5.1.02.01.01.0067': 'Belanja Pakaian Penyelamatan',
@@ -52,11 +57,13 @@ const ARKAS_REKENING_DICT = {
     '5.1.02.02.01.0009': 'Honorarium Penyelenggara Ujian',
     '5.1.02.02.01.0011': 'Honorarium Penyelenggaraan Kegiatan Pendidikan dan Pelatihan',
     '5.1.02.02.01.0013': 'Belanja Jasa Tenaga Pendidikan / Honorarium Guru',
+    '5.1.02.02.01.0014': 'Belanja Jasa Tenaga Kesehatan',
     '5.1.02.02.01.0015': 'Belanja Jasa Tenaga Laboratorium',
     '5.1.02.02.01.0016': 'Belanja Jasa Tenaga Penanganan Prasarana dan Sarana Umum / Upah Tukang',
     '5.1.02.02.01.0025': 'Belanja Jasa Tenaga Kesenian dan Kebudayaan',
     '5.1.02.02.01.0026': 'Belanja Jasa Tenaga Administrasi',
     '5.1.02.02.01.0027': 'Belanja Jasa Tenaga Operator Komputer',
+    '5.1.02.02.01.0028': 'Belanja Jasa Tenaga Pelatih Olahraga / Ekstrakurikuler',
     '5.1.02.02.01.0029': 'Belanja Jasa Tenaga Ahli / Pembayaran Honor Pembina Ekstrakurikuler',
     '5.1.02.02.01.0030': 'Belanja Jasa Tenaga Kebersihan',
     '5.1.02.02.01.0031': 'Belanja Jasa Tenaga Keamanan',
@@ -66,6 +73,7 @@ const ARKAS_REKENING_DICT = {
     '5.1.02.02.01.0038': 'Belanja Jasa Tata Rias',
     '5.1.02.02.01.0041': 'Belanja Jasa Pemasangan Instalasi Telepon, Air, dan Listrik',
     '5.1.02.02.01.0042': 'Belanja Jasa Pelaksanaan Transaksi Keuangan',
+    '5.1.02.02.01.0047': 'Belanja Jasa Penyelenggaraan Acara / Ekspedisi',
     '5.1.02.02.01.0049': 'Belanja Jasa Pencucian Pakaian, Alat Kesenian dan Kebudayaan, serta Alat Rumah Tangga',
     '5.1.02.02.01.0050': 'Belanja Jasa Kalibrasi',
     '5.1.02.02.01.0051': 'Belanja Jasa Pengolahan Sampah',
@@ -337,19 +345,90 @@ const DIRECT_TF_NON_SIPLAH_REKENING = new Set([
     '5.1.02.02.01.0067'  // Pembayaran Bea & Perizinan
 ]);
 
+// ==================== TAKSONOMI REKENING-FIRST PERMENDAGRI 90 / ARKAS (ANTI-PEMBAJAKAN KATA KUNCI) ====================
+// Sumber tunggal klasifikasi pasti berdasarkan kode rekening resmi agar kata kunci pada uraian
+// (mis. "Alat Untuk Makan" di 0030, "Kwitansi Honor" di 0024, "Formulir SPPD" di 0026, "Sewa Bus" di 02.04.0036)
+// TIDAK PERNAH membajak transaksi ke modul yang salah.
+const ARKAS_KONSUMSI_REKENING_RE = /^5\.1\.02\.01\.01\.005[2-8]$/;
+const ARKAS_KONSUMSI_TAMU_REKENING_RE = /^5\.1\.02\.01\.01\.005[23]$/;
+const ARKAS_EXACT_HONOR_REKENING_SET = new Set([
+    '5.1.02.02.01.0003', // Honorarium Narasumber / Pembahas / Moderator / Panitia
+    '5.1.02.02.01.0004', // Honorarium Tim Pelaksana Kegiatan
+    '5.1.02.02.01.0006', // Honorarium Penyuluhan / Pendampingan
+    '5.1.02.02.01.0007', // Honorarium Rohaniwan
+    '5.1.02.02.01.0008', // Honorarium Tim Penyusunan Jurnal / Pengelola Website
+    '5.1.02.02.01.0009', // Honorarium Penyelenggara Ujian
+    '5.1.02.02.01.0011', // Honorarium Penyelenggaraan Diklat
+    '5.1.02.02.01.0013', // Belanja Jasa Tenaga Pendidikan / Honorarium Guru & Tendik
+    '5.1.02.02.01.0014', // Belanja Jasa Tenaga Kesehatan
+    '5.1.02.02.01.0015', // Belanja Jasa Tenaga Laboratorium
+    '5.1.02.02.01.0026', // Belanja Jasa Tenaga Administrasi
+    '5.1.02.02.01.0027', // Belanja Jasa Tenaga Operator Komputer
+    '5.1.02.02.01.0030', // Belanja Jasa Tenaga Kebersihan
+    '5.1.02.02.01.0031', // Belanja Jasa Tenaga Keamanan / Penjaga Sekolah
+    '5.1.02.02.01.0071'  // Belanja Lembur
+]);
+const ARKAS_EXACT_EKSKUL_REKENING_SET = new Set([
+    '5.1.02.02.01.0025', // Belanja Jasa Tenaga Kesenian dan Kebudayaan
+    '5.1.02.02.01.0028', // Belanja Jasa Tenaga Pelatih Olahraga / Ekstrakurikuler
+    '5.1.02.02.01.0029'  // Belanja Jasa Tenaga Ahli / Pembina Ekstrakurikuler
+]);
+const ARKAS_STRICT_SPJ_JASA_01_SET = new Set([
+    '5.1.02.02.01.0035', // Teknisi Mekanik dan Listrik (Servis/Jasa Penyedia)
+    '5.1.02.02.01.0036', // Audit / Surveillance ISO
+    '5.1.02.02.01.0037', // Jasa Juri / Pendaftaran Perlombaan / Perkemahan
+    '5.1.02.02.01.0038', // Jasa Tata Rias
+    '5.1.02.02.01.0041', // Pemasangan Instalasi Telepon, Air, dan Listrik (bukan tagihan PLN 0061)
+    '5.1.02.02.01.0042', // Jasa Pelaksanaan Transaksi Keuangan
+    '5.1.02.02.01.0047', // Jasa Penyelenggaraan Acara / Pengiriman / Ekspedisi
+    '5.1.02.02.01.0049', // Jasa Pencucian / Laundry
+    '5.1.02.02.01.0050', // Jasa Kalibrasi
+    '5.1.02.02.01.0051', // Jasa Pengolahan Sampah
+    '5.1.02.02.01.0052', // Jasa Pembersihan / Pengendalian Hama / Fumigasi
+    '5.1.02.02.01.0057', // Jasa Operator Kapal
+    '5.1.02.02.01.0059', // Tagihan Telepon
+    '5.1.02.02.01.0060', // Tagihan Air / PDAM
+    '5.1.02.02.01.0062', // Langganan Jurnal / Surat Kabar / Majalah
+    '5.1.02.02.01.0064', // Paket / Pengiriman
+    '5.1.02.02.01.0065', // Penambahan Daya Listrik (bukan tagihan PLN bulanan 0061)
+    '5.1.02.02.01.0066', // Registrasi / Keanggotaan
+    '5.1.02.02.01.0067'  // Pembayaran Bea dan Perizinan
+]);
+const ARKAS_KUOTA_DISAMBIG_RE = /\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa)|kuota\s*internet|pulsa\s*internet)\b/i;
+
+function isRekeningStrictlySpj(rekening) {
+    const rek = String(rekening || '').replace(/\s+/g, '').trim();
+    if (!rek) return false;
+    // 1. Seluruh Belanja Modal (5.2.*) mutlak SPJ Barang/Modal
+    if (rek.startsWith('5.2.')) return true;
+    // 2. Seluruh Belanja Barang Pakai Habis (5.1.02.01.*) KECUALI Makanan & Minuman (0052-0058) mutlak SPJ Barang
+    if (rek.startsWith('5.1.02.01.')) return !ARKAS_KONSUMSI_REKENING_RE.test(rek);
+    // 3. Seluruh Belanja Pemeliharaan (5.1.02.03.*) mutlak SPJ Pemeliharaan (upah harian HOK ada di 5.1.02.02.01.0016)
+    if (rek.startsWith('5.1.02.03.')) return true;
+    // 4. Belanja Jasa non-tenaga: Asuransi (02), Sewa (03-05), Kursus/Pelatihan (12), dsb. selain 5.1.02.02.01.*
+    if (rek.startsWith('5.1.02.02.') && !rek.startsWith('5.1.02.02.01.')) return true;
+    // 5. Belanja Jasa 5.1.02.02.01.* yang secara definitif bukan honor/tukang/ekskul/listrik/kuota
+    if (ARKAS_STRICT_SPJ_JASA_01_SET.has(rek)) return true;
+    return false;
+}
+
 // ==================== SUMBER TUNGGAL KATEGORI PASTI BERDASARKAN KODE REKENING ARKAS ====================
 // Menjamin drafts, bkuLedger, Referensi BKU, Audit BNU, dan Buka SPJ SELALU 100% seragam.
 function resolveCanonicalLockedCategory(rekening, uraian = '') {
     const rek = String(rekening || '').replace(/\s+/g, '').trim();
     const ur = String(uraian || '').trim();
-    const isGoodsOrAsset = /^(5\.1\.02\.01\.|5\.2\.)/.test(rek);
     if (rek === '5.1.02.02.01.0013') return 'honor';
     if (rek === '5.1.02.02.01.0016') return 'tukang';
-    if (rek === '5.1.02.02.01.0029' || /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(ur)) return 'ekskul';
-    if (rek === '5.1.02.02.01.0061' || (!isGoodsOrAsset && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(ur) && !/\b(kabel|lampu|stop\s*kontak|saklar|fitting|mcb)\b/i.test(ur))) return 'listrik';
+    if (rek === '5.1.02.02.01.0029') return 'ekskul';
+    if (rek === '5.1.02.02.01.0061') return 'listrik';
     if (rek.startsWith('5.1.02.04.')) return 'transpor';
-    if (/^5\.1\.02\.01\.01\.005[2-8]$/.test(rek)) return 'konsumsi';
-    if (rek === '5.1.02.02.01.0063' && /\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa))\b/i.test(ur)) return 'kuota';
+    if (ARKAS_KONSUMSI_REKENING_RE.test(rek)) return 'konsumsi';
+    if (rek === '5.1.02.02.01.0063' && ARKAS_KUOTA_DISAMBIG_RE.test(ur)) return 'kuota';
+    // Hanya bila kode rekening kosong atau tidak masuk taksonomi SPJ ketat, izinkan sinyal teks eksplisit
+    if (!rek) {
+        if (/\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(ur)) return 'ekskul';
+        if (/\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(ur) && !/\b(kabel|lampu|stop\s*kontak|saklar|fitting|mcb|instalasi|tambah\s*daya|penambahan\s*daya)\b/i.test(ur)) return 'listrik';
+    }
     return '';
 }
 
@@ -357,16 +436,35 @@ function resolveCanonicalCategoryByRekening(rekening, uraian = '', existingCat =
     const rek = String(rekening || '').replace(/\s+/g, '').trim();
     const ur = String(uraian || '').trim();
     const cur = String(existingCat || '').trim();
+    const prog = String(program || '').replace(/\s+/g, '').trim();
+
+    // 1. Hormati aturan kustom manual sekolah (jika ada yang cocok selain default 0029)
+    const learned = matchCustomArkasRule(rek, ur.toLowerCase(), prog);
+    if (learned && learned.id !== 'rule-default-0029') {
+        return learned.kategori;
+    }
+
+    // 2. Kategori terkunci mutlak per kode rekening
     const locked = resolveCanonicalLockedCategory(rek, ur);
     if (locked) return locked;
-    // Lindungi 5.1.02.01.01.0031 (Alat Listrik: Kabel/Lampu) agar tidak pernah salah masuk ke kategori listrik
-    if (rek === '5.1.02.01.01.0031' && cur === 'listrik') return 'spj';
-    // Lindungi 5.1.02.02.01.0063 baris WiFi/Bandwidth agar tidak pernah tercampur jadi kuota atau listrik
-    if (rek === '5.1.02.02.01.0063' && cur === 'listrik') return 'non_siplah';
+
+    // 3. Perlindungan total Rekening-First: seluruh Barang (non-0052..0058), Modal (5.2.*), Pemeliharaan (5.1.02.03.*),
+    //    Sewa/Asuransi/Pelatihan (5.1.02.02.02..12), & Jasa Non-Honor (0035..0067) TIDAK BOLEH nyasar ke modul lain!
+    if (isRekeningStrictlySpj(rek)) {
+        if (cur === 'spj' || cur === 'non_siplah') return cur;
+        return DIRECT_TF_NON_SIPLAH_REKENING.has(rek) ? 'non_siplah' : 'spj';
+    }
+
+    // 4. Baris Internet tetap (5.1.02.02.01.0063 non-kuota) tidak boleh salah masuk ke listrik/konsumsi/honor/tukang/ekskul/transpor
+    if (rek === '5.1.02.02.01.0063') {
+        if (cur === 'spj' || cur === 'non_siplah' || cur === 'kuota') return cur;
+        return 'non_siplah';
+    }
+
     if (cur && ['spj', 'non_siplah', 'konsumsi', 'honor', 'tukang', 'ekskul', 'kuota', 'listrik', 'transpor'].includes(cur)) {
         return cur;
     }
-    return smartClassifyArkas2027(rek, ur, program).kategori || 'spj';
+    return smartClassifyArkas2027(rek, ur, prog).kategori || 'spj';
 }
 
 function isLockedCategoryRekening(rekening, kategori = '') {
@@ -455,6 +553,8 @@ function buildBkuPajakBnuSet(bkuLedger = [], pajakItems = []) {
         if (!r) return;
         const ur = String(r.uraian || '');
         if (/pajak\s+bunga/i.test(ur)) return;
+        // Pajak yang dipotong otomatis oleh pasar daring SIPLah bukan bukti pembayaran Non-SIPLah
+        if (/\(transaksi\s+siplah\)/i.test(ur)) return;
         const isPajakRow = r.rowType === 'pajak' || /^(setor|terima|pungut|potong)\s+(pph|ppn|pajak\b)/i.test(ur.trim());
         if (!isPajakRow) return;
         const k = normKey(r.bulanKey || String(r.tanggal || '').slice(0, 7), r.noBukti);
@@ -618,7 +718,7 @@ function smartClassifyArkas2027(rekening, uraian, program = '') {
     const u = String(uraian || '').toLowerCase().trim();
     const prog = String(program || '').replace(/\s+/g, '').trim();
 
-    // Lapis 1: Memori Aturan Sekolah (Auto-Learning customArkasRules)
+    // Lapis 1: Memori Aturan Sekolah (Auto-Learning customArkasRules — prioritas tertinggi)
     const learned = matchCustomArkasRule(rek, u, prog);
     if (learned) {
         return {
@@ -630,62 +730,122 @@ function smartClassifyArkas2027(rekening, uraian, program = '') {
         };
     }
 
-    const isGoodsOrAssetRek = /^(5\.1\.02\.01\.|5\.2\.)/.test(rek);
     const hasEkskulKw = /\b(ekskul|ekstra\s*kurikuler|extra\s*kurikuler|ekstra\s*kulikuler|extra\s*kulikuler|ekstrakurikuler|extrakulikurer|ekstrakulikuler)\b/i.test(u);
     const hasPembinaKw = /\b(pembina|pelatih|instruktur)\s+(ekstra|ekskul|pramuka|olahraga|seni|tari|silat|karate|futsal|drumband|paskibra|hadroh|marawis|btq|tahfidz)\b/i.test(u);
-    const hasHonorCue = /\b(honor|honorarium|jasa|insentif|imbalan|pembina|pelatih|instruktur)\b/i.test(u);
+    const isValidArkasRek = /^5\.[12]\.\d{2}\./.test(rek);
 
-    // Lapis 2: Sinyal Kode Rekening Eksak & Kata Kunci Kuat
-    if (/^5\.1\.02\.01\.01\.005[23]$/.test(rek) || /\b(jamuan\s+tamu|konsumsi\s+tamu|makan(an)?\s+dan\s+minuman\s+rapat\s*-\s*jamuan|jamuan\s+(makan|snack)\s+box)\b/i.test(u)) {
-        return { kategori: 'konsumsi', jenis: 'Belanja Barang', subKategori: 'konsumsi_tamu', customLabel: 'Konsumsi Tamu', confidence: 'high', source: 'exact' };
-    }
-    if (/^5\.1\.02\.01\.01\.005\d$/.test(rek) || /\b(konsumsi|makan|makanan|snack|kudapan|mamin|nasi\s*box|nasi\s*kotak|jamuan|catering|katering)\b/i.test(u)) {
-        return { kategori: 'konsumsi', jenis: 'Belanja Barang', confidence: 'high', source: 'exact' };
-    }
-    if (/^5\.1\.02\.02\.01\.0016$/.test(rek) || /\b(tukang|upah|honor\s+tukang|ongkos\s+tukang|jasa\s+tukang|pekerja\s+bangunan|pekerja\s+pemeliharaan|kuli|kenek|laden|hok)\b/i.test(u)) {
-        return { kategori: 'tukang', jenis: getJenisForKategori('tukang', rek), confidence: 'high', source: 'exact' };
-    }
-    if (/^5\.1\.02\.02\.01\.0029$/.test(rek) || /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(u) || ((hasPembinaKw || (hasEkskulKw && (!isGoodsOrAssetRek || hasHonorCue))) && !/\bpendaftaran\b/i.test(u))) {
-        return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul', customLabel: 'Pembayaran Honorarium Pembina Ekstrakurikuler', confidence: 'high', source: 'exact' };
-    }
-    if (/^5\.1\.02\.02\.01\.0061$/.test(rek) || (!isGoodsOrAssetRek && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(u))) {
-        return { kategori: 'listrik', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
-    }
-    if (/\b(pulsa|kuota|paket\s*data|isi\s*ulang\s*(internet|kuota|pulsa)|kuota\s*internet|pulsa\s*internet)\b/i.test(u)) {
-        return { kategori: 'kuota', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
-    }
-    if (/^5\.1\.02\.02\.01\.0013$/.test(rek) || /\bhonor(arium)?\b/i.test(u)) {
-        return { kategori: 'honor', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
-    }
-    if (/^5\.1\.02\.04\./.test(rek) || /\b(transpor|transport|transportasi|perjalanan\s+dinas|sppd)\b/i.test(u)) {
-        return { kategori: 'transpor', jenis: 'Perjalanan Dinas', confidence: 'high', source: 'exact' };
+    // Lapis 2: Klasifikasi Deterministik Rekening-First (Permendagri 90 / ARKAS 4 / 2027)
+    // Ketika kode rekening resmi tersedia, struktur kode rekening adalah hukum primer — kebal pembajakan kata kunci uraian.
+    if (isValidArkasRek) {
+        // 2a. Belanja Makanan & Minuman (5.1.02.01.01.0052 - 0058) -> Konsumsi (0052/0053 = Konsumsi Tamu)
+        if (ARKAS_KONSUMSI_TAMU_REKENING_RE.test(rek)) {
+            return { kategori: 'konsumsi', jenis: 'Belanja Barang', subKategori: 'konsumsi_tamu', customLabel: 'Konsumsi Tamu', confidence: 'high', source: 'exact' };
+        }
+        if (ARKAS_KONSUMSI_REKENING_RE.test(rek)) {
+            return { kategori: 'konsumsi', jenis: 'Belanja Barang', confidence: 'high', source: 'exact' };
+        }
+
+        // 2b. Belanja Perjalanan Dinas (5.1.02.04.*) -> Transpor & SPPD
+        if (rek.startsWith('5.1.02.04.')) {
+            return { kategori: 'transpor', jenis: 'Perjalanan Dinas', confidence: 'high', source: 'exact' };
+        }
+
+        // 2c. Seluruh Barang Pakai Habis (non-0052..0058), Modal (5.2.*), Pemeliharaan (5.1.02.03.*),
+        //     Sewa/Asuransi/Pelatihan (5.1.02.02.02..12), & Jasa Non-Honor (0035..0067) -> MUTLAK SPJ!
+        if (isRekeningStrictlySpj(rek)) {
+            const isKnownCode = Boolean(ARKAS_REKENING_DICT[rek]);
+            return {
+                kategori: 'spj',
+                jenis: getJenisForKategori('spj', rek),
+                confidence: isKnownCode ? 'high' : 'review',
+                source: isKnownCode ? 'exact_rekening_spj' : 'rekening_prefix_spj'
+            };
+        }
+
+        // 2d. Belanja Jasa Kantor & Tenaga (5.1.02.02.01.*) — Pemetaan eksak per kode akhiran
+        if (rek === '5.1.02.02.01.0016') {
+            return { kategori: 'tukang', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
+        }
+        if (rek === '5.1.02.02.01.0061') {
+            return { kategori: 'listrik', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
+        }
+        if (rek === '5.1.02.02.01.0063') {
+            if (ARKAS_KUOTA_DISAMBIG_RE.test(u)) {
+                return { kategori: 'kuota', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
+            }
+            return { kategori: 'spj', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact_rekening_spj' };
+        }
+        if (ARKAS_EXACT_EKSKUL_REKENING_SET.has(rek)) {
+            return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul', customLabel: 'Pembayaran Honorarium Pembina Ekstrakurikuler', confidence: 'high', source: 'exact' };
+        }
+        if (ARKAS_EXACT_HONOR_REKENING_SET.has(rek)) {
+            // Disambiguasi ringan: bila kode tenaga non-0013 (mis. 0026 Administrasi/Pendidikan atau 0009) eksplisit memuat Pembina/Guru Ekstrakurikuler
+            if (rek !== '5.1.02.02.01.0013' && (hasPembinaKw || (hasEkskulKw && !/\bpendaftaran\b/i.test(u)))) {
+                return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul', customLabel: 'Pembayaran Honorarium Pembina Ekstrakurikuler', confidence: 'high', source: 'exact' };
+            }
+            return { kategori: 'honor', jenis: 'Belanja Jasa', confidence: 'high', source: 'exact' };
+        }
+
+        // Lapis 3: Kode Baru 5.1.02.02.01.XXXX (ARKAS 2027+ yang belum terdaftar di kamus eksak)
+        const progMatch = prog.match(/^\d{1,2}\.(\d{1,2})(?:\.(\d{1,2}))?/);
+        const kompCode = progMatch ? progMatch[1].padStart(2, '0') : '';
+        const isJasaTenagaPrefix = /^5\.1\.02\.02\.01\./.test(rek) && !/\b(listrik|internet|wifi|bandwidth|air|telepon|sampah|langganan|sewa|pendaftaran|lomba)\b/i.test(u);
+
+        if (kompCode === '12' && isJasaTenagaPrefix) {
+            return { kategori: 'honor', jenis: 'Belanja Jasa', confidence: 'high', source: 'program_signal' };
+        }
+        if (kompCode === '08' && isJasaTenagaPrefix) {
+            return { kategori: 'tukang', jenis: 'Belanja Jasa', confidence: 'high', source: 'program_signal' };
+        }
+        if ((/^0?3\.0?3\.(13|19)/.test(prog) || (kompCode === '03' && /\b(tenaga|jasa|ahli|kesenian|olahraga|pelatih|pembina|instruktur)\b/i.test(u))) && isJasaTenagaPrefix) {
+            return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul', customLabel: 'Pembayaran Honorarium Pembina Ekstrakurikuler', confidence: 'high', source: 'program_signal' };
+        }
+        if (kompCode === '07' && /^5\.1\.02\.02\.01\./.test(rek) && /\b(data|seluler|operator|bendahara|gb)\b/i.test(u) && !/\b(wifi|50\s*mbps|bandwidth)\b/i.test(u)) {
+            return { kategori: 'kuota', jenis: 'Belanja Jasa', confidence: 'medium', source: 'program_signal' };
+        }
+        const isKnownCode = Boolean(ARKAS_REKENING_DICT[rek]);
+        return {
+            kategori: 'spj',
+            jenis: getJenisForKategori('spj', rek),
+            confidence: isKnownCode ? 'high' : 'review',
+            source: isKnownCode ? 'dict_fallback' : 'unknown_code'
+        };
     }
 
-    // Lapis 3: Multi-Signal Kode Program (XX.YY.ZZ.) × Induk Rekening untuk Antisipasi Perubahan Kode ARKAS 2027+
-    const progMatch = prog.match(/^\d{1,2}\.(\d{1,2})(?:\.(\d{1,2}))?/);
-    const kompCode = progMatch ? progMatch[1].padStart(2, '0') : '';
-    const isJasaTenagaPrefix = /^5\.1\.02\.02\.01\./.test(rek) && !/\b(listrik|internet|wifi|bandwidth|air|telepon|sampah|langganan|sewa|pendaftaran|lomba)\b/i.test(u);
+    // Lapis 4: Fallback Kata Kunci Terproteksi (HANYA ketika kode rekening kosong / tidak tersedia)
+    const isKonsumsiUtensil = /\b(alat\s+(?:untuk\s+)?makan|peralatan\s+makan|gelas|piring|sendok|garpu|mangkok|mangkuk|cangkir|teko|termos|dispenser|kompor|wajan|panci|rak\s+piring|toples)\b/i.test(u);
+    const isPhysicalGoodsCue = /\b(cetak|fotokopi|fotocopy|buku|map|amplop|kwitansi|formulir|stempel|seragam|baju|pakaian|kaos|spanduk|banner|sewa|rental|bbm|bensin|solar|cat\s+tembok|semen|kabel|lampu|modem|router|flashdisk)\b/i.test(u);
 
-    if (kompCode === '12' && isJasaTenagaPrefix) {
-        return { kategori: 'honor', jenis: 'Belanja Jasa', confidence: 'high', source: 'program_signal' };
+    if (!isKonsumsiUtensil && !isPhysicalGoodsCue && /\b(jamuan\s+tamu|konsumsi\s+tamu|makan(an)?\s+dan\s+minuman\s+rapat\s*-\s*jamuan|jamuan\s+(makan|snack)\s+box)\b/i.test(u)) {
+        return { kategori: 'konsumsi', jenis: 'Belanja Barang', subKategori: 'konsumsi_tamu', customLabel: 'Konsumsi Tamu', confidence: 'medium', source: 'keyword_fallback' };
     }
-    if (kompCode === '08' && isJasaTenagaPrefix) {
-        return { kategori: 'tukang', jenis: 'Belanja Jasa', confidence: 'high', source: 'program_signal' };
+    if (!isKonsumsiUtensil && !isPhysicalGoodsCue && /\b(konsumsi|makan|makanan|snack|kudapan|mamin|nasi\s*box|nasi\s*kotak|jamuan|catering|katering)\b/i.test(u)) {
+        return { kategori: 'konsumsi', jenis: 'Belanja Barang', confidence: 'medium', source: 'keyword_fallback' };
     }
-    if ((/^0?3\.0?3\.(13|19)/.test(prog) || (kompCode === '03' && /\b(tenaga|jasa|ahli|kesenian|olahraga|pelatih|pembina|instruktur)\b/i.test(u))) && isJasaTenagaPrefix) {
-        return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul', customLabel: 'Pembayaran Honorarium Pembina Ekstrakurikuler', confidence: 'high', source: 'program_signal' };
+    if (!isPhysicalGoodsCue && /\b(tukang|upah|honor\s+tukang|ongkos\s+tukang|jasa\s+tukang|pekerja\s+bangunan|pekerja\s+pemeliharaan|kuli|kenek|laden|hok)\b/i.test(u)) {
+        return { kategori: 'tukang', jenis: 'Belanja Jasa', confidence: 'medium', source: 'keyword_fallback' };
     }
-    if (kompCode === '07' && /^5\.1\.02\.02\.01\./.test(rek) && /\b(data|seluler|operator|bendahara|gb)\b/i.test(u) && !/\b(wifi|50\s*mbps|bandwidth)\b/i.test(u)) {
-        return { kategori: 'kuota', jenis: 'Belanja Jasa', confidence: 'medium', source: 'program_signal' };
+    if (!isPhysicalGoodsCue && (/\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(u) || ((hasPembinaKw || hasEkskulKw) && !/\bpendaftaran\b/i.test(u)))) {
+        return { kategori: 'ekskul', jenis: 'Honor Pembina Ekskul', customLabel: 'Pembayaran Honorarium Pembina Ekstrakurikuler', confidence: 'medium', source: 'keyword_fallback' };
+    }
+    if (!isPhysicalGoodsCue && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+pln|listrik\s+kwh|rekening\s+listrik)\b/i.test(u) && !/\b(instalasi|tambah\s*daya|penambahan\s*daya)\b/i.test(u)) {
+        return { kategori: 'listrik', jenis: 'Belanja Jasa', confidence: 'medium', source: 'keyword_fallback' };
+    }
+    if (!isPhysicalGoodsCue && ARKAS_KUOTA_DISAMBIG_RE.test(u)) {
+        return { kategori: 'kuota', jenis: 'Belanja Jasa', confidence: 'medium', source: 'keyword_fallback' };
+    }
+    if (!isPhysicalGoodsCue && /\bhonor(arium)?\b/i.test(u)) {
+        return { kategori: 'honor', jenis: 'Belanja Jasa', confidence: 'medium', source: 'keyword_fallback' };
+    }
+    if (!isPhysicalGoodsCue && /\b(transpor|transport|transportasi|perjalanan\s+dinas|sppd)\b/i.test(u)) {
+        return { kategori: 'transpor', jenis: 'Perjalanan Dinas', confidence: 'medium', source: 'keyword_fallback' };
     }
 
-    // Lapis 4: Fallback SPJ Barang / Jasa / Pemeliharaan / Modal
-    const isKnownCode = Boolean(ARKAS_REKENING_DICT[rek]);
     return {
         kategori: 'spj',
         jenis: getJenisForKategori('spj', rek),
-        confidence: isKnownCode ? 'high' : 'review',
-        source: isKnownCode ? 'dict_fallback' : 'unknown_code'
+        confidence: 'review',
+        source: 'unknown_code'
     };
 }
 
@@ -937,29 +1097,45 @@ function buildWorkspaceSnapshotFromCurrent(yearStr, existingMeta = null) {
         year: yr,
         title: existingMeta?.title || (Number(yr) >= 2027 ? `Kertas Kerja BOSP Reguler ${yr}` : `RKAS BOSP Reguler ${yr}`),
         statusBadge: existingMeta?.statusBadge || (Number(yr) >= 2027 ? 'Draf' : 'Sudah Disahkan'),
-        subtitle: existingMeta?.subtitle || (is2026 ? 'Ver. Pergeseran - 22 Sep 2026' : (Number(yr) >= 2027 ? `Ajukan pengesahan sebelum 31 Des ${yr}` : `Ver. Pergeseran - 14 Sep ${yr}`)),
+        subtitle: existingMeta?.subtitle || (is2026 ? 'Ver. Pergeseran - 22 Sep 2026' : (Number(yr) >= 2027 ? `Ajukan pengesahan sebelum 31 Des ${yr}` : `Ver. Pergeseran - ${yr}`)),
         activeMonth: appState.activeMonth || 'all',
         drafts: JSON.parse(JSON.stringify(appState.drafts || [])),
         bkuLedger: JSON.parse(JSON.stringify(appState.bkuLedger || [])),
         transactions: JSON.parse(JSON.stringify(appState.transactions || [])),
         meetings: JSON.parse(JSON.stringify(appState.meetings || [])),
         honorPeriods: JSON.parse(JSON.stringify(appState.honorPeriods || [])),
+        honorRecipients: JSON.parse(JSON.stringify(appState.honorRecipients || [])),
         tukangPeriods: JSON.parse(JSON.stringify(appState.tukangPeriods || [])),
+        tukangRecipients: JSON.parse(JSON.stringify(appState.tukangRecipients || [])),
         ekskulPeriods: JSON.parse(JSON.stringify(appState.ekskulPeriods || [])),
+        ekskulRecipients: JSON.parse(JSON.stringify(appState.ekskulRecipients || [])),
         kuotaPeriods: JSON.parse(JSON.stringify(appState.kuotaPeriods || [])),
+        kuotaRecipients: JSON.parse(JSON.stringify(appState.kuotaRecipients || [])),
+        listrikPeriods: JSON.parse(JSON.stringify(appState.listrikPeriods || [])),
+        listrikRecipients: JSON.parse(JSON.stringify(appState.listrikRecipients || [])),
         transporItems: JSON.parse(JSON.stringify(appState.transporItems || [])),
         maintenancePackages: JSON.parse(JSON.stringify(appState.maintenancePackages || [])),
         pajakItems: JSON.parse(JSON.stringify(appState.pajakItems || [])),
         pajakConfig: JSON.parse(JSON.stringify(appState.pajakConfig || {})),
         honorSkConfig: JSON.parse(JSON.stringify(appState.honorSkConfig || {})),
-        rkas12: JSON.parse(JSON.stringify(appState.rkas12 || getDefaultRkas12State())),
+        completedBnuKeys: JSON.parse(JSON.stringify(appState.completedBnuKeys || {})),
+        rkas12: JSON.parse(JSON.stringify(appState.rkas12 || (typeof getEmptyRkas12State === 'function' && !is2026 ? getEmptyRkas12State(yr) : getDefaultRkas12State()))),
         rkasRincian: JSON.parse(JSON.stringify(appState.rkasRincian || null))
     };
 }
 
 function createEmptyFiscalWorkspace(yearStr, customTitle = '', customStatus = 'Draf', customSubtitle = '') {
     const yr = String(yearStr || '2027').trim();
-    const defRkas = getDefaultRkas12State();
+    const emptyRkas = typeof getEmptyRkas12State === 'function'
+        ? getEmptyRkas12State(yr)
+        : {
+            ...getDefaultRkas12State(),
+            tahun: yr,
+            pagu: 0,
+            sourceLabel: `Belum ada RKAS TA ${yr} (Silakan impor RKAS/BKU TA ${yr})`,
+            tglDok: `${yr}-01-15`,
+            items: (getDefaultRkas12State().items || []).map(it => ({ ...it, operasi: 0, modal: 0, rincian: '' }))
+        };
     return {
         year: yr,
         title: customTitle || (Number(yr) >= 2027 ? `Kertas Kerja BOSP Reguler ${yr}` : `RKAS BOSP Reguler ${yr}`),
@@ -971,18 +1147,31 @@ function createEmptyFiscalWorkspace(yearStr, customTitle = '', customStatus = 'D
         transactions: [],
         meetings: [],
         honorPeriods: [],
+        honorRecipients: [],
         tukangPeriods: [],
+        tukangRecipients: [],
         ekskulPeriods: [],
+        ekskulRecipients: [],
         kuotaPeriods: [],
+        kuotaRecipients: [],
+        listrikPeriods: [],
+        listrikRecipients: [],
         transporItems: [],
         maintenancePackages: [],
-        honorSkConfig: typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj(yr) : { activeRecipientKey: '', tanggalIso: `${yr}-01-02`, masaBerlakuSampaiIso: `${yr}-12-31`, nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11.5, showPihakKeduaSig: false, profiles: {} },
-        rkas12: {
-            ...defRkas,
-            tahun: yr,
-            sourceLabel: `Kertas Kerja RKAS TA ${yr}`,
-            tglDok: `${yr}-01-15`
+        pajakItems: [],
+        pajakConfig: {
+            periodeFilter: 'all',
+            modeRincian: 'per_bnu',
+            tampilBulanKosong: false,
+            _emptyDefaultV2: true,
+            jenjang: '',
+            kotaTtd: (typeof appState !== 'undefined' && appState?.school?.kota) ? appState.school.kota.toUpperCase() : 'BANDUNG BARAT',
+            tanggalTtd: '',
+            bulkDateIso: ''
         },
+        completedBnuKeys: {},
+        honorSkConfig: typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj(yr) : { activeRecipientKey: '', tanggalIso: `${yr}-01-02`, masaBerlakuSampaiIso: `${yr}-12-31`, nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11.5, showPihakKeduaSig: false, profiles: {} },
+        rkas12: emptyRkas,
         rkasRincian: {
             tahun: yr,
             pagu: 0,
@@ -1014,6 +1203,8 @@ function switchFiscalYearWorkspace(targetYear, silent = false) {
         appState.fiscalWorkspaces[yr] = createEmptyFiscalWorkspace(yr);
     }
     const ws = appState.fiscalWorkspaces[yr];
+    const emptyTpl = createEmptyFiscalWorkspace(yr);
+
     appState.school.tahun = yr;
     appState.activeMonth = ws.activeMonth || 'all';
     appState.drafts = JSON.parse(JSON.stringify(ws.drafts || []));
@@ -1024,27 +1215,60 @@ function switchFiscalYearWorkspace(targetYear, silent = false) {
     appState.tukangPeriods = JSON.parse(JSON.stringify(ws.tukangPeriods || []));
     appState.ekskulPeriods = JSON.parse(JSON.stringify(ws.ekskulPeriods || []));
     appState.kuotaPeriods = JSON.parse(JSON.stringify(ws.kuotaPeriods || []));
+    appState.listrikPeriods = JSON.parse(JSON.stringify(ws.listrikPeriods || []));
     appState.transporItems = JSON.parse(JSON.stringify(ws.transporItems || []));
     appState.maintenancePackages = JSON.parse(JSON.stringify(ws.maintenancePackages || []));
     appState.pajakItems = JSON.parse(JSON.stringify(ws.pajakItems || []));
-    if (ws.pajakConfig) appState.pajakConfig = JSON.parse(JSON.stringify(ws.pajakConfig));
+    appState.pajakConfig = (ws.pajakConfig && typeof ws.pajakConfig === 'object' && Object.keys(ws.pajakConfig).length > 0)
+        ? JSON.parse(JSON.stringify(ws.pajakConfig))
+        : JSON.parse(JSON.stringify(emptyTpl.pajakConfig));
+    appState.completedBnuKeys = (ws.completedBnuKeys && typeof ws.completedBnuKeys === 'object' && !Array.isArray(ws.completedBnuKeys))
+        ? JSON.parse(JSON.stringify(ws.completedBnuKeys))
+        : {};
     appState.honorSkConfig = ws.honorSkConfig && typeof ws.honorSkConfig === 'object'
         ? JSON.parse(JSON.stringify(ws.honorSkConfig))
         : (typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj(yr) : { activeRecipientKey: '', tanggalIso: `${yr}-01-02`, masaBerlakuSampaiIso: `${yr}-12-31`, nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11.5, showPihakKeduaSig: false, profiles: {} });
-    appState.rkas12 = JSON.parse(JSON.stringify(ws.rkas12 || createEmptyFiscalWorkspace(yr).rkas12));
+
+    // Sinkronkan daftar penerima tiap mode dari periode aktif tahun tujuan (kosong bersih jika tahun baru belum punya periode)
+    const resolveYearRecs = (periods, savedRecs) => {
+        if (Array.isArray(periods) && periods.length > 0 && Array.isArray(periods[0].recipients)) {
+            return JSON.parse(JSON.stringify(periods[0].recipients));
+        }
+        return Array.isArray(savedRecs) ? JSON.parse(JSON.stringify(savedRecs)) : [];
+    };
+    appState.honorRecipients = resolveYearRecs(appState.honorPeriods, ws.honorRecipients);
+    appState.tukangRecipients = resolveYearRecs(appState.tukangPeriods, ws.tukangRecipients);
+    appState.ekskulRecipients = resolveYearRecs(appState.ekskulPeriods, ws.ekskulRecipients);
+    appState.kuotaRecipients = resolveYearRecs(appState.kuotaPeriods, ws.kuotaRecipients);
+    appState.listrikRecipients = resolveYearRecs(appState.listrikPeriods, ws.listrikRecipients);
+
+    // Pastikan RKAS 12 Komponen untuk tahun baru (non-2026) yang belum punya transaksi tidak mewarisi pagu & rincian bawaan 2026 (namun tetap menjaga edit manual pengguna)
+    const rawRkas12 = ws.rkas12 ? JSON.parse(JSON.stringify(ws.rkas12)) : JSON.parse(JSON.stringify(emptyTpl.rkas12));
+    const isInherited2026Seed = yr !== '2026'
+        && appState.drafts.length === 0
+        && (!ws.rkasRincian || !Array.isArray(ws.rkasRincian.items) || ws.rkasRincian.items.length === 0)
+        && (typeof isUntouchedDefault2026Rkas12 === 'function' ? isUntouchedDefault2026Rkas12(rawRkas12) : false);
+    appState.rkas12 = isInherited2026Seed ? JSON.parse(JSON.stringify(emptyTpl.rkas12)) : rawRkas12;
     appState.rkas12.tahun = yr;
+
     appState.rkasRincian = ws.rkasRincian && Array.isArray(ws.rkasRincian.items) && (ws.rkasRincian.items.length > 0 || yr !== '2026')
         ? JSON.parse(JSON.stringify(ws.rkasRincian))
-        : (yr === '2026' && typeof getDefaultRkasRincian2026 === 'function' ? getDefaultRkasRincian2026() : createEmptyFiscalWorkspace(yr).rkasRincian);
+        : (yr === '2026' && typeof getDefaultRkasRincian2026 === 'function' ? getDefaultRkasRincian2026() : emptyTpl.rkasRincian);
+    if (yr !== '2026' && (!appState.rkasRincian.items || appState.rkasRincian.items.length === 0) && (!appState.rkasRincian.kegiatan || appState.rkasRincian.kegiatan.length === 0) && (Number(appState.rkas12?.pagu) || 0) === 0) {
+        appState.rkasRincian.pagu = 0;
+    }
+    if (typeof dashboardDonutSelectedCat !== 'undefined') dashboardDonutSelectedCat = '';
     appState.activeTxIndex = 0;
     appState.activeMeetingIndex = 0;
     appState.activeHonorPeriodIndex = 0;
     appState.activeTukangPeriodIndex = 0;
     appState.activeEkskulPeriodIndex = 0;
     appState.activeKuotaPeriodIndex = 0;
+    appState.activeListrikPeriodIndex = 0;
     appState.activeTransporIndex = 0;
     appState.activeMaintPkgIndex = 0;
 
+    if (typeof clearActiveBnuFocus === 'function') clearActiveBnuFocus(false);
     if (typeof saveState === 'function') saveState({ immediate: true });
     if (typeof initAllViews === 'function') initAllViews();
     if (typeof renderCalendarApiStatusBadge === 'function') renderCalendarApiStatusBadge();
@@ -1201,14 +1425,14 @@ function renderArkasFiscalYearCards() {
                     <span class="text-slate-400 font-medium hidden sm:inline">Arsip &amp; Kertas Kerja Tahun Anggaran Tersimpan (Data 2026 Tidak Hilang)</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="openArkasRulesModal()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition" title="Kamus &amp; Memori Auto-Learning Kode Program/Rekening ARKAS 2027+">
+                    <button type="button" onclick="openArkasRulesModal()" class="h-8 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition" title="Kamus &amp; Memori Auto-Learning Kode Program/Rekening ARKAS 2027+">
                         <i class="fa-solid fa-brain text-indigo-600"></i>
                         <span>Aturan Kode ARKAS</span>
-                        <span id="badge-arkas-rules-count" class="px-1.5 py-0.2 rounded-full bg-indigo-200 text-indigo-950 text-[10px] font-extrabold">${(appState.customArkasRules || []).length}</span>
+                        <span id="badge-arkas-rules-count" class="px-1.5 py-0.2 rounded-full bg-indigo-200 text-indigo-950 text-[10px] font-bold">${(appState.customArkasRules || []).length}</span>
                     </button>
-                    <button type="button" onclick="openAddFiscalYearModal()" class="px-3 py-1.5 rounded-xl bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-xs transition">
-                        <i class="fa-solid fa-plus"></i>
-                        <span>+ Tambah Tahun Selanjutnya</span>
+                    <button type="button" onclick="openAddFiscalYearModal()" class="h-8 px-3 rounded-lg bg-[#0d5da6] hover:bg-[#0b4f90] text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition">
+                        <i class="fa-solid fa-plus text-[10px]"></i>
+                        <span>Tambah Tahun Selanjutnya</span>
                     </button>
                 </div>
             </div>

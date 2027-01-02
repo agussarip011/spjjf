@@ -20,6 +20,8 @@ function ensureRkas12State() {
     });
     if (!Number.isFinite(Number(r.pagu))) r.pagu = def.pagu;
     if (!r.tahun) r.tahun = appState.school?.tahun || def.tahun;
+    if (typeof r.schoolNpsn !== 'string') r.schoolNpsn = '';
+    if (typeof r.schoolName !== 'string') r.schoolName = '';
     if (r.viewMode !== 'rkas' && r.viewMode !== 'bku') r.viewMode = 'rkas';
     if (!r.sourceLabel) r.sourceLabel = def.sourceLabel;
     if (typeof r.kotaTtd !== 'string') r.kotaTtd = def.kotaTtd;
@@ -47,11 +49,18 @@ function mapDraftToKomponen12(d) {
     const rek = String(d?.rekening || '').replace(/\s+/g, '');
     const kat = String(d?.kategori || '').toLowerCase();
     const ur = String(d?.uraian || '').toLowerCase();
+    // Rekening-First fallback ketika kode program kosong: lindungi 0031 Alat Listrik & barang lain agar tidak nyasar ke 07
     if (/^5\.1\.02\.02\.01\.0013$/.test(rek) || kat === 'honor') return '12';
-    if (/^5\.1\.02\.02\.01\.006[13]$/.test(rek) || kat === 'kuota' || /\b(listrik|internet|wifi|bandwidth|paket data)\b/.test(ur)) return '07';
-    if (rek.startsWith('5.2.05.') || /\b(buku\s+siswa|buku\s+guru|perpustakaan)\b/.test(ur)) return '02';
-    if (rek.startsWith('5.1.02.03.') || /^5\.1\.02\.02\.01\.0016$/.test(rek) || kat === 'tukang' || /\b(pemeliharaan|renovasi|tukang|pengecatan|pompa air)\b/.test(ur)) return '08';
-    if (kat === 'ekskul' || /\b(ekskul|ekstra\s*kurikuler|pramuka|pembelajaran|literasi|numerasi|phbn)\b/.test(ur)) return '03';
+    if (/^5\.1\.02\.02\.01\.00(59|60|61|62|63|65)$/.test(rek) || kat === 'listrik' || kat === 'kuota') return '07';
+    if (rek.startsWith('5.2.05.')) return '02';
+    if (rek.startsWith('5.1.02.03.') || rek === '5.1.02.01.01.0001' || rek === '5.1.02.01.01.0031' || /^5\.1\.02\.02\.01\.0016$/.test(rek) || kat === 'tukang') return '08';
+    if (kat === 'ekskul') return '03';
+    if (!rek) {
+        if (/\b(tagihan\s+listrik|token\s+listrik|internet|wifi|bandwidth|paket\s*data)\b/.test(ur)) return '07';
+        if (/\b(buku\s+siswa|buku\s+guru|perpustakaan)\b/.test(ur)) return '02';
+        if (/\b(pemeliharaan|renovasi|tukang|pengecatan|pompa air)\b/.test(ur)) return '08';
+    }
+    if (/\b(ekskul|ekstra\s*kurikuler|pramuka|pembelajaran|literasi|numerasi|phbn)\b/.test(ur)) return '03';
     if (/\b(asesmen|anbk|ujian|sumatif|pts|pas|supervisi|evaluasi)\b/.test(ur)) return '04';
     if (/\b(workshop|kombel|komunitas\s+belajar|kompetensi\s+guru|pelatihan)\b/.test(ur)) return '06';
     if (/\b(ppdb|spmb|mpls|peserta\s+didik\s+baru)\b/.test(ur)) return '01';
@@ -138,7 +147,10 @@ function buildRkas12JuknisCheckHtml(data) {
     const pos12 = getRow('12');
 
     const isKlop = pagu > 0 && diff === 0;
-    const isBkuExceedsRkas = pagu > 0 && totalBku > pagu + 1000;
+    const rkasNpsn = String(data?.r?.schoolNpsn || appState?.rkasRincian?.schoolNpsn || '').replace(/\D+/g, '').trim();
+    const bkuNpsn = String(appState?.bkuSchoolMeta?.npsn || appState?.school?.npsn || '').replace(/\D+/g, '').trim();
+    const isSchoolNpsnMismatch = Boolean(rkasNpsn && bkuNpsn && rkasNpsn !== bkuNpsn && totalBku > 0);
+    const isBkuExceedsRkas = isSchoolNpsnMismatch || (pagu > 0 && totalBku > pagu + 1000);
     const isPos02Ok = denom > 0 && pos02.pctRkas >= 9.995;
     const isPos12Ok = denom > 0 && pos12.pctRkas <= 20.005;
     const isPos08Ok = denom > 0 && pos08.pctRkas <= 20.005;
@@ -147,13 +159,17 @@ function buildRkas12JuknisCheckHtml(data) {
         {
             ok: isKlop && !isBkuExceedsRkas,
             icon: (isKlop && !isBkuExceedsRkas) ? 'fa-circle-check' : 'fa-triangle-exclamation',
-            title: isBkuExceedsRkas ? 'RKAS & BKU Tidak Sepasang' : 'Validasi Pagu RKAS',
-            value: isBkuExceedsRkas
-                ? `Selisih ${fmtRp(totalSisa)}`
-                : (isKlop ? '100,00% KLOP' : `Selisih ${fmtRp(Math.abs(diff))}`),
-            desc: isBkuExceedsRkas
-                ? `Realisasi BKU (${fmtRp(totalBku)}) melebihi Pagu RKAS (${fmtRp(pagu)}). Kemungkinan file RKAS masih milik sekolah/revisi lain — unggah ulang RKAS sekolah aktif di Smart Import (Kotak B).`
-                : (isKlop ? 'Total 12 Komponen sama persis dengan Pagu BOSP Reguler.' : (diff > 0 ? 'Melebihi Pagu RKAS (cek duplikasi/kelebihan).' : 'Kurang dari Pagu RKAS (ada pos belum masuk).'))
+            title: isSchoolNpsnMismatch ? 'RKAS & BKU Beda Sekolah' : (isBkuExceedsRkas ? 'RKAS & BKU Tidak Sepasang' : 'Validasi Pagu RKAS'),
+            value: isSchoolNpsnMismatch
+                ? `NPSN ${rkasNpsn} vs ${bkuNpsn}`
+                : (isBkuExceedsRkas
+                    ? `Selisih ${fmtRp(totalSisa)}`
+                    : (isKlop ? '100,00% KLOP' : `Selisih ${fmtRp(Math.abs(diff))}`)),
+            desc: isSchoolNpsnMismatch
+                ? `Kertas Kerja RKAS milik ${data?.r?.schoolName || appState?.rkasRincian?.schoolName || ('NPSN ' + rkasNpsn)}, sedangkan BKU aktif milik ${appState?.bkuSchoolMeta?.sekolah || appState?.school?.sekolah || ('NPSN ' + bkuNpsn)}. Unggah pasangan RKAS yang sama di Kotak B.`
+                : (isBkuExceedsRkas
+                    ? `Realisasi BKU (${fmtRp(totalBku)}) melebihi Pagu RKAS (${fmtRp(pagu)}). Kemungkinan file RKAS masih milik sekolah/revisi lain — unggah ulang RKAS sekolah aktif di Smart Import (Kotak B).`
+                    : (isKlop ? 'Total 12 Komponen sama persis dengan Pagu BOSP Reguler.' : (diff > 0 ? 'Melebihi Pagu RKAS (cek duplikasi/kelebihan).' : 'Kurang dari Pagu RKAS (ada pos belum masuk).')))
         },
         {
             ok: isPos02Ok,

@@ -289,7 +289,7 @@ function autoSendDraftsToKonsumsi(silent = false, targetMonths = null) {
         return 0;
     }
 
-    const defaultNotulis = appState.employees[2]?.id || appState.employees[0]?.id || '';
+    const defaultNotulis = typeof getDefaultNotulisEmployeeId === 'function' ? getDefaultNotulisEmployeeId() : (appState.employees[1]?.id || appState.employees[0]?.id || '');
     const defaultQty = appState.employees.filter(e => e.hadir).length || appState.employees.length;
 
     const scopeMonths = new Set(konsDrafts.map(d => getDraftMonthKey(d)));

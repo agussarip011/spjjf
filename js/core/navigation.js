@@ -21,31 +21,87 @@ function runWithSpaViewTransition(mutatorFn, focusTargetId = null) {
     if (focusTargetId) document.getElementById(focusTargetId)?.focus({ preventScroll: true });
 }
 
-function syncHeaderMonthPillUI() {
+const HEADER_MONTH_SCOPED_MODULES = new Set(['spj', 'konsumsi', 'honor', 'transpor']);
+
+function _detectActiveMainModule() {
+    const mods = ['dashboard', 'spj', 'konsumsi', 'honor', 'transpor', 'pemeliharaan', 'pendukung', 'profil'];
+    for (const m of mods) {
+        const el = document.getElementById('mod-' + m);
+        if (el && !el.classList.contains('hidden')) return m;
+    }
+    return 'dashboard';
+}
+
+function syncHeaderMonthPillUI(forcedMod = '') {
+    const wrap = document.getElementById('wrap-header-month');
     const pill = document.getElementById('header-active-month-pill');
     const lbl = document.getElementById('header-active-month-label');
+    const dd = document.getElementById('header-month-dropdown');
+    const listEl = document.getElementById('header-month-dropdown-list');
     if (!pill || !lbl || typeof appState === 'undefined') return;
+
+    const activeMod = forcedMod || _detectActiveMainModule();
+    const showInHeader = HEADER_MONTH_SCOPED_MODULES.has(activeMod);
+    if (wrap) {
+        wrap.className = showInHeader ? 'relative hidden xl:inline-block' : 'relative hidden';
+    }
+    if (!showInHeader) {
+        dd?.classList.add('hidden');
+        pill.setAttribute('aria-expanded', 'false');
+        return;
+    }
+
     const mk = appState.activeMonth || 'all';
     const text = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(mk) : mk;
+    lbl.textContent = mk === 'all' ? 'Semua Bulan' : text;
     if (mk === 'all') {
-        lbl.textContent = 'Semua Bulan';
-        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-semibold cursor-pointer transition';
-        pill.title = 'Menampilkan Semua Bulan (Klik untuk memilih bulan di Import BKU)';
+        pill.className = 'inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11.5px] font-semibold cursor-pointer transition';
+        pill.title = 'Menampilkan Semua Bulan di modul kerja (Klik untuk ganti bulan)';
     } else {
-        lbl.innerHTML = `${esc(text)} <i class="fa-solid fa-xmark text-[9px] ml-0.5 text-slate-400"></i>`;
-        pill.className = 'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-[11px] font-semibold cursor-pointer transition';
-        pill.title = `Sedang disaring ke bulan ${text}. Klik untuk kembali menampilkan Semua Bulan.`;
+        pill.className = 'inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-blue-50/70 hover:bg-blue-50 border border-[#0d5da6]/35 text-[#0d5da6] text-[11.5px] font-semibold cursor-pointer transition';
+        pill.title = `Modul kerja sedang disaring ke ${text} (Klik untuk ganti bulan atau kembali ke Semua Bulan)`;
+    }
+
+    if (listEl && typeof getAvailableMonths === 'function') {
+        const months = getAvailableMonths();
+        const itemsHtml = [
+            `<button type="button" onclick="selectHeaderMonthFilter('all')" class="w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 cursor-pointer transition ${mk === 'all' ? 'bg-blue-50 text-[#0d5da6] font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium'}"><span>Semua Bulan</span>${mk === 'all' ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}</button>`
+        ];
+        if (months.length > 0) {
+            itemsHtml.push('<div class="my-1 border-t border-slate-100"></div>');
+            months.forEach(mKey => {
+                const isAct = mk === mKey;
+                const mLbl = typeof formatMonthKeyLabel === 'function' ? formatMonthKeyLabel(mKey) : mKey;
+                itemsHtml.push(
+                    `<button type="button" onclick="selectHeaderMonthFilter('${esc(mKey)}')" class="w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 cursor-pointer transition ${isAct ? 'bg-blue-50 text-[#0d5da6] font-bold' : 'text-slate-700 hover:bg-slate-50 font-medium'}"><span>${esc(mLbl)}</span>${isAct ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}</button>`
+                );
+            });
+        }
+        listEl.innerHTML = itemsHtml.join('');
     }
 }
 
-function handleHeaderMonthPillClick() {
-    if (typeof appState === 'undefined') return;
-    if (appState.activeMonth && appState.activeMonth !== 'all') {
-        setActiveMonth('all');
-    } else {
-        switchMainModule('spj');
-        switchSpjTab('import');
-    }
+function toggleHeaderMonthDropdown(ev = null) {
+    if (ev) ev.stopPropagation();
+    const dd = document.getElementById('header-month-dropdown');
+    const pill = document.getElementById('header-active-month-pill');
+    if (!dd) return;
+    const willOpen = dd.classList.contains('hidden');
+    document.getElementById('header-fy-dropdown')?.classList.add('hidden');
+    document.getElementById('header-theme-dropdown')?.classList.add('hidden');
+    if (willOpen) syncHeaderMonthPillUI();
+    dd.classList.toggle('hidden', !willOpen);
+    pill?.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+
+function selectHeaderMonthFilter(monthKey) {
+    document.getElementById('header-month-dropdown')?.classList.add('hidden');
+    document.getElementById('header-active-month-pill')?.setAttribute('aria-expanded', 'false');
+    if (typeof setActiveMonth === 'function') setActiveMonth(monthKey || 'all');
+}
+
+function handleHeaderMonthPillClick(ev = null) {
+    toggleHeaderMonthDropdown(ev);
 }
 
 const SIDEBAR_PIN_KEY = 'spj_bos_sidebar_pinned_v1';
@@ -187,6 +243,10 @@ document.addEventListener('click', (e) => {
     }
     if (!e.target.closest('.honor-mode-dropdown-wrap')) {
         if (typeof closeHonorModeDropdown === 'function') closeHonorModeDropdown();
+    }
+    if (!e.target.closest('#wrap-header-month')) {
+        document.getElementById('header-month-dropdown')?.classList.add('hidden');
+        document.getElementById('header-active-month-pill')?.setAttribute('aria-expanded', 'false');
     }
     if (!e.target.closest('#wrap-header-fy')) {
         document.getElementById('header-fy-dropdown')?.classList.add('hidden');
@@ -493,9 +553,12 @@ function _applySwitchMainModuleDOM(mod, preserveFocus = false) {
     if (curIcon) curIcon.className = 'hidden';
     if (window.innerWidth < 1024 && mod !== 'spj' && mod !== 'honor') toggleMainNavMenu(null, false);
     renderAllMonthBars();
-    syncHeaderMonthPillUI();
+    syncHeaderMonthPillUI(mod);
 
-    if (mod === 'dashboard') refreshDashboardStats();
+    if (mod === 'dashboard') {
+        if (typeof resetDashboardInspectMonth === 'function') resetDashboardInspectMonth();
+        refreshDashboardStats();
+    }
     else if (mod === 'spj') {
         const sMeta = SPJ_SUBMENU_META[_activeSpjSubTab || 'import'] || SPJ_SUBMENU_META.import;
         if (curLbl) curLbl.textContent = sMeta.title;

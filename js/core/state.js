@@ -490,9 +490,10 @@ function getDefaultState() {
         ],
         rkas12: getDefaultRkas12State(),
         rkasRincian: typeof getDefaultRkasRincian2026 === 'function' ? getDefaultRkasRincian2026() : null,
+        bkuSchoolMeta: { npsn: '20207517', sekolah: 'SD NEGERI CIPTAGUMATI', tahun: '2026' },
         konsumsiTarifConfig: { biasaMakan: 30000, biasaSnack: 20000, tamuMakan: 0, tamuSnack: 0 },
         pajakItems: [],
-        pajakConfig: { periodeFilter: 'all', modeRincian: 'per_bnu', tampilBulanKosong: false, _emptyDefaultV2: true, jenjang: '', kotaTtd: 'BANDUNG BARAT', tanggalTtd: '' },
+        pajakConfig: { periodeFilter: 'all', modeRincian: 'per_bnu', tampilBulanKosong: false, _emptyDefaultV2: true, jenjang: '', kotaTtd: 'BANDUNG BARAT', tanggalTtd: '', bulkDateIso: '' },
         honorSkConfig: typeof _getDefaultHonorSkConfigObj === 'function' ? _getDefaultHonorSkConfigObj('2026') : { activeRecipientKey: '', tanggalIso: '2026-01-02', masaBerlakuSampaiIso: '2026-12-31', nomorPrefix: '814.1', kepsekTtl: '', fontSizePt: 11, showPihakKeduaSig: false, profiles: {} },
         schoolSiplahPrefs: {},
         customArkasRules: typeof getDefaultCustomArkasRules === 'function' ? getDefaultCustomArkasRules() : [],
@@ -525,10 +526,13 @@ function sanitizeState(parsed) {
         const cleanRek = String(rek || '').replace(/\s+/g, '');
         if (cleanRek === '5.1.02.02.01.0013') return 'honor';
         if (cleanRek === '5.1.02.02.01.0016') return 'tukang';
-        if (cleanRek === '5.1.02.02.01.0029' || /\b(pemutakhiran\s+data\s+wilayah|beban\s+jasa\s+tenaga\s+ahli)\b/i.test(String(ur || ''))) return 'ekskul';
-        if (cleanRek === '5.1.02.02.01.0061' || (!/^(5\.1\.02\.01\.|5\.2\.)/.test(cleanRek) && /\b(tagihan\s+listrik|token\s+listrik|listrik\s+kwh|rekening\s+listrik)\b/i.test(String(ur || '')) && !/\b(kabel|lampu|stop\s*kontak|saklar|fitting|mcb)\b/i.test(String(ur || '')))) return 'listrik';
+        if (cleanRek === '5.1.02.02.01.0029') return 'ekskul';
+        if (cleanRek === '5.1.02.02.01.0061') return 'listrik';
         if (cleanRek.startsWith('5.1.02.04.')) return 'transpor';
         if (/^5\.1\.02\.01\.01\.005[2-8]$/.test(cleanRek)) return 'konsumsi';
+        if (cleanRek.startsWith('5.2.') || cleanRek.startsWith('5.1.02.01.') || cleanRek.startsWith('5.1.02.03.')) {
+            return curKat === 'non_siplah' ? 'non_siplah' : 'spj';
+        }
         return curKat || 'spj';
     };
     const isNonProcurementLockedCat = (kat) => ['honor', 'tukang', 'ekskul', 'listrik', 'transpor', 'kuota'].includes(kat);
@@ -746,7 +750,7 @@ function sanitizeState(parsed) {
         tanggal: p?.tanggal || p?.tanggalLunas || '',
         tanggalLunas: p?.tanggalLunas || p?.tanggal || '',
         bulanKey: p?.bulanKey || getMonthKeyFromLabel(p?.bulanTahun) || getMonthKeyFromIso(p?.tanggal || p?.tanggalLunas),
-        recipients: Array.isArray(p?.recipients) && p.recipients.length > 0
+        recipients: Array.isArray(p?.recipients)
             ? JSON.parse(JSON.stringify(p.recipients))
             : JSON.parse(JSON.stringify(baseRecipients))
     }));
@@ -755,7 +759,7 @@ function sanitizeState(parsed) {
         tanggal: p?.tanggal || p?.tanggalLunas || '',
         tanggalLunas: p?.tanggalLunas || p?.tanggal || '',
         bulanKey: p?.bulanKey || getMonthKeyFromLabel(p?.bulanTahun) || getMonthKeyFromIso(p?.tanggal || p?.tanggalLunas),
-        recipients: Array.isArray(p?.recipients) && p.recipients.length > 0
+        recipients: Array.isArray(p?.recipients)
             ? JSON.parse(JSON.stringify(p.recipients))
             : JSON.parse(JSON.stringify(baseTukangRecs))
     }));
@@ -772,7 +776,7 @@ function sanitizeState(parsed) {
         tanggal: p?.tanggal || p?.tanggalLunas || '',
         tanggalLunas: p?.tanggalLunas || p?.tanggal || '',
         bulanKey: p?.bulanKey || getMonthKeyFromLabel(p?.bulanTahun) || getMonthKeyFromIso(p?.tanggal || p?.tanggalLunas),
-        recipients: Array.isArray(p?.recipients) && p.recipients.length > 0
+        recipients: Array.isArray(p?.recipients)
             ? cleanEkskulRecList(JSON.parse(JSON.stringify(p.recipients)))
             : cleanEkskulRecList(JSON.parse(JSON.stringify(baseEkskulRecs))),
         schedules: Array.isArray(p?.schedules) ? JSON.parse(JSON.stringify(p.schedules)) : [],
@@ -787,7 +791,7 @@ function sanitizeState(parsed) {
         tanggal: p?.tanggal || p?.tanggalLunas || '',
         tanggalLunas: p?.tanggalLunas || p?.tanggal || '',
         bulanKey: p?.bulanKey || getMonthKeyFromLabel(p?.bulanTahun) || getMonthKeyFromIso(p?.tanggal || p?.tanggalLunas),
-        recipients: Array.isArray(p?.recipients) && p.recipients.length > 0
+        recipients: Array.isArray(p?.recipients)
             ? JSON.parse(JSON.stringify(p.recipients))
             : JSON.parse(JSON.stringify(baseKuotaRecs))
     }));
@@ -1019,7 +1023,7 @@ function sanitizeState(parsed) {
             existingPer.uraian = `Pembayaran Honorarium Pembina Ekstrakurikuler Sekolah Bulan ${blnTahun}`;
             const curTotal = (existingPer.recipients || []).filter(r => r.aktif !== false).reduce((s, r) => s + ((Number(r.volume) || 1) * (Number(r.tarif) || 0)), 0);
             const expTotal = rows.reduce((s, r) => s + (Number(r.jumlah) || 0), 0);
-            if (curTotal !== expTotal) {
+            if (Array.isArray(existingPer.recipients) && existingPer.recipients.length > 0 && curTotal !== expTotal) {
                 const prevOne = (existingPer.recipients || [])[0];
                 existingPer.recipients = [{
                     id: prevOne?.id || `eks-bku-${mk}-0`,
@@ -1146,6 +1150,8 @@ function sanitizeState(parsed) {
     const rkas12 = {
         tahun: String(parsedRkas12.tahun || parsed?.school?.tahun || defRkas12.tahun),
         pagu: Number.isFinite(Number(parsedRkas12.pagu)) ? Math.max(0, Math.round(Number(parsedRkas12.pagu))) : defRkas12.pagu,
+        schoolNpsn: typeof parsedRkas12.schoolNpsn === 'string' ? parsedRkas12.schoolNpsn.trim() : '',
+        schoolName: typeof parsedRkas12.schoolName === 'string' ? parsedRkas12.schoolName.trim() : '',
         viewMode: parsedRkas12.viewMode === 'bku' ? 'bku' : 'rkas',
         sourceLabel: typeof parsedRkas12.sourceLabel === 'string' && parsedRkas12.sourceLabel.trim() ? parsedRkas12.sourceLabel : defRkas12.sourceLabel,
         kotaTtd: typeof parsedRkas12.kotaTtd === 'string' ? parsedRkas12.kotaTtd : defRkas12.kotaTtd,
@@ -1167,11 +1173,13 @@ function sanitizeState(parsed) {
 
     const curSchoolYear = String(parsed?.school?.tahun || def.school.tahun || '2026').trim();
     const rawRkasRincian = parsed?.rkasRincian;
-    const rkasRincian = (rawRkasRincian && typeof rawRkasRincian === 'object' && Array.isArray(rawRkasRincian.items) && rawRkasRincian.items.length > 0)
+    const hasRawRincianItems = Boolean(rawRkasRincian && typeof rawRkasRincian === 'object' && Array.isArray(rawRkasRincian.items) && rawRkasRincian.items.length > 0);
+    const hasRawRincianKeg = Boolean(rawRkasRincian && typeof rawRkasRincian === 'object' && Array.isArray(rawRkasRincian.kegiatan) && rawRkasRincian.kegiatan.length > 0);
+    const rkasRincian = hasRawRincianItems
         ? rawRkasRincian
         : (curSchoolYear === '2026' && typeof getDefaultRkasRincian2026 === 'function'
             ? getDefaultRkasRincian2026()
-            : { tahun: curSchoolYear, pagu: rkas12.pagu || 0, sourceLabel: `Belum ada Rincian Kertas Kerja TA ${curSchoolYear}`, hasMonthlyColumns: false, monthlyTargets: rawRkasRincian?.monthlyTargets || {}, kegiatan: [], items: [] });
+            : { tahun: curSchoolYear, pagu: hasRawRincianKeg ? (Number(rawRkasRincian.pagu) || rkas12.pagu || 0) : (rkas12.pagu || 0), sourceLabel: `Belum ada Rincian Kertas Kerja TA ${curSchoolYear}`, hasMonthlyColumns: false, monthlyTargets: rawRkasRincian?.monthlyTargets || {}, kegiatan: [], items: [] });
     const rawWs = (parsed?.fiscalWorkspaces && typeof parsed.fiscalWorkspaces === 'object') ? parsed.fiscalWorkspaces : {};
     const fiscalWorkspaces = { ...rawWs };
 
@@ -1202,6 +1210,9 @@ function sanitizeState(parsed) {
             _isActiveRef: true
         };
         if (!fiscalWorkspaces['2026'] || !Array.isArray(fiscalWorkspaces['2026'].drafts) || fiscalWorkspaces['2026'].drafts.length === 0) {
+            const preserved2026Listrik = Array.isArray(fiscalWorkspaces['2026']?.listrikPeriods)
+                ? JSON.parse(JSON.stringify(fiscalWorkspaces['2026'].listrikPeriods))
+                : [];
             fiscalWorkspaces['2026'] = {
                 year: '2026',
                 title: 'RKAS BOSP Reguler 2026',
@@ -1213,10 +1224,100 @@ function sanitizeState(parsed) {
                 transactions: def.transactions, meetings: def.meetings,
                 honorPeriods: def.honorPeriods, tukangPeriods: def.tukangPeriods,
                 ekskulPeriods: def.ekskulPeriods, kuotaPeriods: def.kuotaPeriods,
+                listrikPeriods: preserved2026Listrik,
                 transporItems: def.transporItems, maintenancePackages: [], rkas12: getDefaultRkas12State()
             };
         }
     }
+
+    // Auto-heal isolasi lintas tahun (dijalankan SETELAH seluruh workspace terbentuk agar tidak tertimpa):
+    // Jika ada periode listrik dari tahun lain (mis. 2026) terbawa ke tahun kosong (mis. 2027),
+    // gabungkan (merge) secara aman ke workspace tahun asalnya — hanya hapus dari tahun aktif setelah tujuan benar-benar menyimpannya.
+    let finalListrikPeriods = listrikPeriods;
+    if (drafts.length === 0 && listrikPeriods.length > 0) {
+        const kept = [];
+        const leakedByYr = {};
+        listrikPeriods.forEach(p => {
+            const pYr = String(p?.bulanKey || p?.tanggal || p?.tanggalLunas || '').slice(0, 4);
+            if (/^20\d{2}$/.test(pYr) && pYr !== curSchoolYear) {
+                if (!leakedByYr[pYr]) leakedByYr[pYr] = [];
+                leakedByYr[pYr].push(p);
+            } else {
+                kept.push(p);
+            }
+        });
+        const listrikPeriodKey = (p) => {
+            const mk = String(p?.bulanKey || '').trim();
+            const bnu = String(p?.nomorBnu || '').trim().toUpperCase();
+            return (mk || bnu) ? `${mk}||${bnu}` : String(p?.id || '');
+        };
+        Object.entries(leakedByYr).forEach(([ly, items]) => {
+            let destWs = fiscalWorkspaces[ly];
+            if ((!destWs || typeof destWs !== 'object') && typeof createEmptyFiscalWorkspace === 'function') {
+                destWs = createEmptyFiscalWorkspace(ly);
+            }
+            if (destWs && typeof destWs === 'object' && !destWs._isActiveRef) {
+                const existing = Array.isArray(destWs.listrikPeriods) ? JSON.parse(JSON.stringify(destWs.listrikPeriods)) : [];
+                const idxByKey = new Map();
+                existing.forEach((ep, idx) => {
+                    const k = listrikPeriodKey(ep);
+                    if (k) idxByKey.set(k, idx);
+                });
+                items.forEach(item => {
+                    const cloned = JSON.parse(JSON.stringify(item));
+                    const k = listrikPeriodKey(cloned);
+                    if (k && idxByKey.has(k)) {
+                        const exIdx = idxByKey.get(k);
+                        const exPhotos = Array.isArray(existing[exIdx]?.strukPhotos) ? existing[exIdx].strukPhotos.length : 0;
+                        const inPhotos = Array.isArray(cloned?.strukPhotos) ? cloned.strukPhotos.length : 0;
+                        if (inPhotos > exPhotos) existing[exIdx] = cloned;
+                    } else {
+                        existing.push(cloned);
+                        if (k) idxByKey.set(k, existing.length - 1);
+                    }
+                });
+                existing.sort((a, b) => String(a.bulanKey || '').localeCompare(String(b.bulanKey || '')) || String(a.nomorBnu || '').localeCompare(String(b.nomorBnu || '')));
+                fiscalWorkspaces[ly] = { ...destWs, listrikPeriods: existing };
+            } else {
+                // Pertahankan di tahun aktif bila workspace tujuan gagal dipersiapkan agar foto/data tidak pernah hilang
+                items.forEach(item => kept.push(item));
+            }
+        });
+        finalListrikPeriods = kept;
+        if (activeListrikIdx >= finalListrikPeriods.length) activeListrikIdx = Math.max(0, finalListrikPeriods.length - 1);
+    }
+    const finalActiveListrikPer = finalListrikPeriods[activeListrikIdx];
+
+    // Auto-heal RKAS 12 Komponen pada tahun baru (non-2026) yang kosong HANYA bila masih 100% identik dengan seed 2026 (bukan edit manual)
+    const isActiveYearInherited2026Rkas = curSchoolYear !== '2026'
+        && drafts.length === 0
+        && rkasRincian.items.length === 0
+        && (typeof isUntouchedDefault2026Rkas12 === 'function' ? isUntouchedDefault2026Rkas12(rkas12) : false);
+    const finalRkas12 = isActiveYearInherited2026Rkas && typeof getEmptyRkas12State === 'function'
+        ? getEmptyRkas12State(curSchoolYear)
+        : rkas12;
+    const finalRkasRincian = (curSchoolYear !== '2026' && rkasRincian.items.length === 0 && (rkasRincian.kegiatan || []).length === 0 && (Number(finalRkas12.pagu) || 0) === 0)
+        ? { ...rkasRincian, pagu: 0 }
+        : rkasRincian;
+
+    // Pastikan workspace non-aktif non-2026 yang kosong juga tidak menyimpan seed 2026 bawaan (tetap menjaga edit manual)
+    Object.keys(fiscalWorkspaces).forEach(wk => {
+        const w = fiscalWorkspaces[wk];
+        if (!w || typeof w !== 'object' || w._isActiveRef || wk === curSchoolYear || wk === '2026') return;
+        const wDrafts = Array.isArray(w.drafts) ? w.drafts : [];
+        const wRinc = Array.isArray(w.rkasRincian?.items) ? w.rkasRincian.items : [];
+        const wKeg = Array.isArray(w.rkasRincian?.kegiatan) ? w.rkasRincian.kegiatan : [];
+        let updatedWs = w;
+        if (wDrafts.length === 0 && wRinc.length === 0 && typeof isUntouchedDefault2026Rkas12 === 'function' && isUntouchedDefault2026Rkas12(w.rkas12)) {
+            if (typeof getEmptyRkas12State === 'function') {
+                updatedWs = { ...updatedWs, rkas12: getEmptyRkas12State(wk) };
+            }
+        }
+        if (wDrafts.length === 0 && wRinc.length === 0 && wKeg.length === 0 && (Number(updatedWs.rkas12?.pagu) || 0) === 0 && (Number(updatedWs.rkasRincian?.pagu) || 0) > 0) {
+            updatedWs = { ...updatedWs, rkasRincian: { ...updatedWs.rkasRincian, pagu: 0 } };
+        }
+        if (updatedWs !== w) fiscalWorkspaces[wk] = updatedWs;
+    });
 
     return {
         _isDefaultSeed: parsed?._isDefaultSeed === true,
@@ -1279,22 +1380,31 @@ function sanitizeState(parsed) {
         transactions: transactionsClean,
         meetings: meetingsClean,
         honorPeriods,
-        honorRecipients: activePer && Array.isArray(activePer.recipients) ? JSON.parse(JSON.stringify(activePer.recipients)) : baseRecipients,
+        honorRecipients: activePer && Array.isArray(activePer.recipients) ? JSON.parse(JSON.stringify(activePer.recipients)) : (honorPeriods.length === 0 ? [] : baseRecipients),
         tukangPeriods,
-        tukangRecipients: activeTukangPer && Array.isArray(activeTukangPer.recipients) ? JSON.parse(JSON.stringify(activeTukangPer.recipients)) : baseTukangRecs,
+        tukangRecipients: activeTukangPer && Array.isArray(activeTukangPer.recipients) ? JSON.parse(JSON.stringify(activeTukangPer.recipients)) : (tukangPeriods.length === 0 ? [] : baseTukangRecs),
         ekskulPeriods,
-        ekskulRecipients: activeEkskulPer && Array.isArray(activeEkskulPer.recipients) ? JSON.parse(JSON.stringify(activeEkskulPer.recipients)) : baseEkskulRecs,
+        ekskulRecipients: activeEkskulPer && Array.isArray(activeEkskulPer.recipients) ? JSON.parse(JSON.stringify(activeEkskulPer.recipients)) : (ekskulPeriods.length === 0 ? [] : baseEkskulRecs),
         kuotaPeriods,
-        kuotaRecipients: activeKuotaPer && Array.isArray(activeKuotaPer.recipients) ? JSON.parse(JSON.stringify(activeKuotaPer.recipients)) : baseKuotaRecs,
+        kuotaRecipients: activeKuotaPer && Array.isArray(activeKuotaPer.recipients) ? JSON.parse(JSON.stringify(activeKuotaPer.recipients)) : (kuotaPeriods.length === 0 ? [] : baseKuotaRecs),
         listrikConfig,
-        listrikPeriods,
-        listrikRecipients: activeListrikPer && Array.isArray(activeListrikPer.recipients) ? JSON.parse(JSON.stringify(activeListrikPer.recipients)) : baseListrikRecs,
+        listrikPeriods: finalListrikPeriods,
+        listrikRecipients: finalActiveListrikPer && Array.isArray(finalActiveListrikPer.recipients) ? JSON.parse(JSON.stringify(finalActiveListrikPer.recipients)) : (finalListrikPeriods.length === 0 ? [] : baseListrikRecs),
         transporItems,
         maintenancePackages: maintPkgs,
         activeMaintPkgIndex: activeMaintIdx,
         activeMaintSheet,
-        rkas12,
-        rkasRincian,
+        rkas12: finalRkas12,
+        rkasRincian: finalRkasRincian,
+        bkuSchoolMeta: (() => {
+            const rawMeta = (parsed?.bkuSchoolMeta && typeof parsed.bkuSchoolMeta === 'object') ? parsed.bkuSchoolMeta : {};
+            const scMerged = { ...def.school, ...(parsed?.school || {}) };
+            return {
+                npsn: String(rawMeta.npsn || scMerged.npsn || '').trim(),
+                sekolah: String(rawMeta.sekolah || scMerged.sekolah || '').trim(),
+                tahun: String(rawMeta.tahun || scMerged.tahun || '2026').trim()
+            };
+        })(),
         konsumsiTarifConfig,
         pajakItems: parsedPajakItems.map(it => ({
             ...it,
@@ -1303,6 +1413,17 @@ function sanitizeState(parsed) {
         pajakConfig: (() => {
             const merged = { ...def.pajakConfig, ...(parsed?.pajakConfig || {}) };
             if (typeof merged.jenjang !== 'string') merged.jenjang = '';
+            if (typeof merged.bulkDateIso !== 'string') merged.bulkDateIso = '';
+            if (!['register', 'bakas', 'pengaduan', 'kritik'].includes(merged.buku_jenisBuku)) {
+                merged.buku_jenisBuku = 'register';
+            }
+            if (!['BOS REGULER', 'SILPA REGULER', 'BOS KINERJA'].includes(merged.buku_sumberDana)) {
+                merged.buku_sumberDana = 'BOS REGULER';
+            }
+            if (typeof merged.buku_skKepsek !== 'string') merged.buku_skKepsek = '';
+            if (typeof merged.buku_skBendahara !== 'string') merged.buku_skBendahara = '';
+            if (typeof merged.buku_tglTutupCustom !== 'string') merged.buku_tglTutupCustom = '';
+            if (typeof merged.buku_capNihil !== 'boolean') merged.buku_capNihil = true;
             if (!parsed?.pajakConfig?._emptyDefaultV2) {
                 merged.tampilBulanKosong = false;
                 merged._emptyDefaultV2 = true;
@@ -1510,7 +1631,10 @@ function computeStateRichness(obj) {
     });
     const ntpnCount = (Array.isArray(obj.pajakItems) ? obj.pajakItems : []).filter(p => String(p?.ntpn || '').trim().length >= 6).length;
     const completedCount = (obj.completedBnuKeys && typeof obj.completedBnuKeys === 'object') ? Object.keys(obj.completedBnuKeys).length : 0;
+    const otherWsHasData = Object.values(obj.fiscalWorkspaces || {}).some(w => w && !w._isActiveRef && ((Array.isArray(w.drafts) && w.drafts.length > 0) || (Array.isArray(w.transactions) && w.transactions.length > 0)));
     const isDefaultSeed = obj._isDefaultSeed === true || (
+        !otherWsHasData &&
+        String(sc.tahun || '2026') === '2026' &&
         logoCount === 0 &&
         emps.length <= 10 &&
         vendors.length <= 3 &&

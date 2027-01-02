@@ -230,41 +230,51 @@
                         <!-- Kotak Pencarian Cepat Desktop (Kompak agar Judul Modul & Tombol Tema Lega) -->
                         <div class="hidden md:flex items-center relative w-36 xl:w-40">
                             <i class="fa-solid fa-magnifying-glass text-slate-400 text-[11px] absolute left-2.5 pointer-events-none" aria-hidden="true"></i>
-                            <input type="text" id="global-top-search" aria-label="Pencarian cepat BNU, SPJ, atau rapat" autocomplete="off" onkeydown="if(event.key==='Enter') handleGlobalTopSearch(this.value)" placeholder="Cari BNU…" class="w-full pl-7 pr-11 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#0d5da6] outline-none transition">
+                            <input type="text" id="global-top-search" aria-label="Pencarian cepat BNU, SPJ, atau rapat" autocomplete="off" onkeydown="if(event.key==='Enter') handleGlobalTopSearch(this.value)" placeholder="Cari BNU…" class="w-full h-9 pl-7 pr-11 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs text-slate-700 placeholder:text-slate-400 focus:border-[#0d5da6] outline-none transition">
                             <button type="button" onclick="openSmartCommandPalette(document.getElementById('global-top-search')?.value || '')" title="Pencarian Lintas Modul (Ctrl+K)" class="absolute right-1.5 px-1.5 py-0.5 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-500 hover:text-slate-800 cursor-pointer transition">
                                 Ctrl K
                             </button>
                         </div>
 
-                        <!-- Filter Bulan Aktif -->
-                        <button type="button" id="header-active-month-pill" onclick="handleHeaderMonthPillClick()" title="Cakupan bulan aktif" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11.5px] font-semibold cursor-pointer transition">
-                            <span id="header-active-month-label">Semua Bulan</span>
-                        </button>
+                        <!-- Pemilih Bulan Cepat (Kontekstual: hanya tampil di modul kerja bulanan SPJ/Konsumsi/Honor/Transpor, tersembunyi di Dashboard) -->
+                        <div id="wrap-header-month" class="relative hidden">
+                            <button type="button" id="header-active-month-pill" onclick="toggleHeaderMonthDropdown(event)" aria-haspopup="listbox" aria-expanded="false" title="Pilih cakupan bulan modul kerja" class="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11.5px] font-semibold cursor-pointer transition">
+                                <i class="fa-regular fa-calendar text-[11px] text-slate-400" aria-hidden="true"></i>
+                                <span id="header-active-month-label">Semua Bulan</span>
+                                <i class="fa-solid fa-chevron-down text-[9px] text-slate-400" aria-hidden="true"></i>
+                            </button>
+                            <div id="header-month-dropdown" class="hidden absolute right-0 mt-1.5 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs spj-modal-card">
+                                <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-500 border-b border-slate-100">
+                                    Filter bulan modul kerja
+                                </div>
+                                <div id="header-month-dropdown-list" class="max-h-64 overflow-y-auto py-1"></div>
+                            </div>
+                        </div>
 
                         <!-- Tahun Anggaran BOSP -->
                         <div id="wrap-header-fy" class="relative inline-block">
-                            <button type="button" onclick="renderArkasFiscalYearCards(); document.getElementById('header-fy-dropdown')?.classList.toggle('hidden')" title="Tahun Anggaran BOSP" class="min-h-[34px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-[11.5px] font-semibold cursor-pointer transition">
+                            <button type="button" onclick="renderArkasFiscalYearCards(); document.getElementById('header-fy-dropdown')?.classList.toggle('hidden')" title="Tahun Anggaran BOSP" class="h-9 inline-flex items-center gap-1 px-2.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-[11.5px] font-semibold cursor-pointer transition">
                                 <span id="dash-fiscal-year">TA 2026</span>
                                 <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
                             </button>
                             <div id="header-fy-dropdown" class="hidden absolute right-0 mt-1.5 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs spj-modal-card">
-                                <div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
-                                    <span>Tahun Anggaran BOSP</span>
-                                    <button type="button" onclick="document.getElementById('header-fy-dropdown')?.classList.add('hidden'); openAddFiscalYearModal();" class="text-[#0d5da6] hover:underline cursor-pointer font-bold">+ Tambah Tahun</button>
+                                <div class="px-3 py-1.5 text-[11px] font-semibold tracking-[0.01em] text-slate-500 border-b border-slate-100 flex items-center justify-between">
+                                    <span>Tahun anggaran BOSP</span>
+                                    <button type="button" onclick="document.getElementById('header-fy-dropdown')?.classList.add('hidden'); openAddFiscalYearModal();" class="text-[#0d5da6] hover:underline cursor-pointer font-semibold">+ Tambah Tahun</button>
                                 </div>
                                 <div id="header-fy-dropdown-list" class="max-h-60 overflow-y-auto divide-y divide-slate-100"></div>
                             </div>
                         </div>
 
                         <!-- Indikator Auto-Save & Titik Pulih Otomatis (Ikon ringkas di 1440px, teks lengkap di layar lebar 2XL) -->
-                        <button type="button" id="btn-header-disk-status" onclick="handleHeaderDiskStatusClick()" title="Penyimpanan harddisk lokal, optimasi media foto &amp; riwayat titik pulih otomatis" aria-label="Status penyimpanan lokal" class="hidden lg:inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-medium cursor-pointer transition">
+                        <button type="button" id="btn-header-disk-status" onclick="handleHeaderDiskStatusClick()" title="Penyimpanan harddisk lokal, optimasi media foto &amp; riwayat titik pulih otomatis" aria-label="Status penyimpanan lokal" class="hidden lg:inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11.5px] font-medium cursor-pointer transition">
                             <i id="header-disk-icon" class="fa-solid fa-circle-check text-[#107c41] text-[12px]"></i>
                             <span id="header-disk-label" class="hidden 2xl:inline">Tersimpan</span>
                         </button>
 
                         <!-- Pemilih 6 Tema Tampilan (3 Referensi Figma + 3 Rekomendasi Antigravity) -->
                         <div id="wrap-header-theme" class="relative inline-block">
-                            <button type="button" id="btn-header-theme" onclick="toggleHeaderThemeDropdown(event)" title="Ganti Tema Latar &amp; Warna Aplikasi (6 Pilihan Tema)" aria-label="Pilih Tema Tampilan" aria-expanded="false" class="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                            <button type="button" id="btn-header-theme" onclick="toggleHeaderThemeDropdown(event)" title="Ganti Tema Latar &amp; Warna Aplikasi (6 Pilihan Tema)" aria-label="Pilih Tema Tampilan" aria-expanded="false" class="h-9 inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
                                 <span id="header-theme-swatch" class="w-3 h-3 rounded-full border border-black/15 shrink-0" style="background:#0d5da6" aria-hidden="true"></span>
                                 <span class="hidden sm:inline">Tema</span>
                                 <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
@@ -282,11 +292,11 @@
                         </div>
 
                         <!-- Tombol Sekunder Netral: AI & Keamanan -->
-                        <button type="button" onclick="toggleAiAgentDrawer(true)" title="Asisten Operator BOS" class="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                        <button type="button" onclick="toggleAiAgentDrawer(true)" title="Asisten Operator BOS" class="h-9 inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
                             <i class="fa-solid fa-robot text-slate-500"></i>
                             <span class="hidden sm:inline">Asisten</span>
                         </button>
-                        <button type="button" id="btn-header-lock" onclick="handleHeaderLockClick()" title="Pengaturan Keamanan Brankas" class="min-h-[38px] sm:min-h-0 hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                        <button type="button" id="btn-header-lock" onclick="handleHeaderLockClick()" title="Pengaturan Keamanan Brankas" class="h-9 hidden sm:inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
                             <i id="header-lock-icon" class="fa-solid fa-shield-halved text-slate-500"></i>
                             <span id="header-lock-label" class="hidden xl:inline">Keamanan</span>
                         </button>

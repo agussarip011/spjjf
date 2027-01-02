@@ -186,12 +186,12 @@ function renderSecurityStatusUI() {
     const hdrLbl = document.getElementById('header-lock-label');
     if (hdrBtn && hdrIcon && hdrLbl) {
         if (enabled) {
-            hdrBtn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold cursor-pointer transition';
+            hdrBtn.className = 'hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold cursor-pointer transition';
             hdrIcon.className = 'fa-solid fa-lock text-amber-600';
             hdrLbl.textContent = 'Kunci';
             hdrBtn.title = 'Kunci Aplikasi Sekarang';
         } else {
-            hdrBtn.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition';
+            hdrBtn.className = 'hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition';
             hdrIcon.className = 'fa-solid fa-shield-halved text-slate-500';
             hdrLbl.textContent = 'Keamanan';
             hdrBtn.title = 'Aktifkan Password & Keamanan Brankas';
@@ -244,7 +244,7 @@ function renderSecurityStatusUI() {
         } else if (info.isLocalhost) {
             notice.className = 'rounded-xl border border-sky-200 bg-sky-50 text-sky-900 p-3.5 text-xs space-y-1';
             notice.innerHTML = `<div class="font-bold"><i class="fa-solid fa-circle-check text-sky-600 mr-1"></i>Mode Aplikasi Laptop Localhost Aktif (http://${esc(info.host)})</div>
-                <p>Server berjalan lokal khusus di PC ini pada port terpisah dari Dapodik (5774). Konteks keamanan Web Crypto AES-256 siap melindungi data Anda.</p>`;
+                <p>Server berjalan lokal khusus di PC ini. Konteks keamanan Web Crypto AES-256 siap melindungi data Anda.</p>`;
         } else {
             notice.classList.add('hidden');
         }

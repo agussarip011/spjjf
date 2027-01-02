@@ -167,11 +167,754 @@ function getBendaharaForPrint() {
     return { nama, nip: fmtNip(nip) };
 }
 
+function _normalizePersonNameNoTitle(nama) {
+    let s = String(nama || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    s = s.split(',')[0];
+    s = s.replace(/^(?:PROF\.?|DR\.?|DRS\.?|DRA\.?|IR\.?|H\.?|HJ\.?|UST\.?)\s+/gi, '');
+    s = s.replace(/\s+(?:S\.?PD\.?(?:I|SD)?|S\.?AG\.?|S\.?KOM\.?|S\.?E\.?|S\.?H\.?|S\.?SOS\.?|S\.?SI\.?|S\.?T\.?|S\.?PSI\.?|S\.?PUST\.?|M\.?PD\.?|M\.?SI\.?|M\.?M\.?|A\.?MD\.?|GR\.?)\b\.?/gi, '');
+    return s.replace(/[^A-Za-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+}
+
+function _isPrincipalRoleText(rawText) {
+    const up = String(rawText || '').toUpperCase().trim();
+    if (!up) return false;
+    // Kecualikan Wakil Kepala Sekolah / Wakasek agar guru dengan tugas tambahan wakil tetap bisa menjadi Notulis
+    if (/\b(?:WAKIL|WAKA|WAKASEK|WK\.?)\b/.test(up)) return false;
+    return /KEPALA\s*SEKOLAH|\bKEPSEK\b/.test(up);
+}
+
+function isKepalaSekolahEmployee(emp) {
+    if (!emp || typeof emp !== 'object') return false;
+    if (_isPrincipalRoleText(emp.jabatan) || _isPrincipalRoleText(emp.tugasTambahan) || _isPrincipalRoleText(emp.jenisPtk)) {
+        return true;
+    }
+    const sc = (typeof appState !== 'undefined' && appState?.school) ? appState.school : {};
+    const ksNip = String(sc.kepsekNip || '').replace(/\D+/g, '');
+    const empNip = String(emp.nip || '').replace(/\D+/g, '');
+    if (ksNip.length >= 15 && empNip.length >= 15 && ksNip === empNip) return true;
+    const ksName = _normalizePersonNameNoTitle(sc.kepsekNama);
+    const empName = _normalizePersonNameNoTitle(emp.nama);
+    if (ksName && empName && ksName === empName) return true;
+    return false;
+}
+
+function getEligibleNotulisEmployees() {
+    const emps = (typeof appState !== 'undefined' && Array.isArray(appState.employees)) ? appState.employees : [];
+    const nonKs = emps.filter(e => e && String(e.nama || '').trim() && !isKepalaSekolahEmployee(e));
+    if (nonKs.length === 0) return [];
+    // Utamakan khusus Guru (termasuk Guru Honorer & Guru / Bendahara, mengecualikan Kepala Sekolah & Penjaga/Tendik non-guru bila Guru tersedia)
+    const guruOnly = nonKs.filter(e => {
+        const jabUp = String(e.jabatan || '').toUpperCase();
+        const jenisUp = String(e.jenisPtk || '').toUpperCase();
+        const isTendikOnly = /TENAGA\s*KEPENDIDIKAN/.test(jenisUp) && !/\bGURU\b/.test(jabUp);
+        if (isTendikOnly) return false;
+        return /\bGURU\b|\bPENDIDIK\b/.test(jabUp) || /\bGURU\b/.test(jenisUp);
+    });
+    if (guruOnly.length > 0) return guruOnly;
+    const nonPenjaga = nonKs.filter(e => !/PENJAGA|PESURUH|KEBERSIHAN|KEAMANAN|TUKANG/.test(String(e.jabatan || '').toUpperCase()));
+    return nonPenjaga.length > 0 ? nonPenjaga : nonKs;
+}
+
+function getDefaultNotulisEmployeeId(preferredId = '') {
+    const eligible = getEligibleNotulisEmployees();
+    if (eligible.length === 0) return '';
+    if (preferredId) {
+        const matched = eligible.find(e => e.id === preferredId);
+        if (matched) return matched.id;
+    }
+    // Utamakan guru non-bendahara sebagai default agar tugas tanda tangan terbagi merata
+    const nonBendahara = eligible.find(e => !/BENDAHARA/.test(String(e.jabatan || '').toUpperCase()) && !/BENDAHARA/.test(String(e.tugasTambahan || '').toUpperCase()));
+    return (nonBendahara || eligible[0]).id;
+}
+
+function sanitizeMeetingNotulisIds() {
+    if (typeof appState === 'undefined' || !Array.isArray(appState.meetings)) return 0;
+    const eligible = getEligibleNotulisEmployees();
+    if (eligible.length === 0) return 0;
+    const validIds = new Set(eligible.map(e => e.id));
+    const fallbackId = getDefaultNotulisEmployeeId();
+    let changed = 0;
+    appState.meetings.forEach(m => {
+        if (!m) return;
+        if (!m.notulisId || !validIds.has(m.notulisId)) {
+            m.notulisId = fallbackId;
+            changed++;
+        }
+    });
+    return changed;
+}
+
 function getNotulisForPrint(mtg) {
-    const found = appState.employees.find(e => e.id === (mtg && mtg.notulisId)) || appState.employees[0];
-    if (found) return { nama: found.nama, nip: fmtNip(found.nip) };
+    const eligible = getEligibleNotulisEmployees();
+    const byId = (mtg && mtg.notulisId) ? eligible.find(e => e.id === mtg.notulisId) : null;
+    const picked = byId
+        || eligible.find(e => !/BENDAHARA/.test(String(e.jabatan || '').toUpperCase()) && !/BENDAHARA/.test(String(e.tugasTambahan || '').toUpperCase()))
+        || eligible[0]
+        || null;
+    if (picked) return { id: picked.id, nama: picked.nama, nip: fmtNip(picked.nip) };
     const bend = getBendaharaForPrint();
-    return { nama: bend.nama, nip: bend.nip };
+    return { id: '', nama: bend.nama, nip: bend.nip };
+}
+
+// ==================== SINKRONISASI TERPUSAT MASTER PEGAWAI KE SELURUH MODUL ====================
+function _isGenericNonPersonLabel(rawStr) {
+    const s = String(rawStr || '').replace(/\s+/g, ' ').trim();
+    if (!s || s === '-') return true;
+    return /^(panitia|narasumber|pengawas|tamu|peserta\s*\d*|pendidik|tenaga\s+kependidikan|guru\s+kelas|seluruh\s+|kelompok\s+|tim\s+|ketua\s+komunitas|operator\s+sekolah|bendahara\s+bos|kepala\s+sekolah|pembina\s+ekstra|pekerja\s+|tukang\s+|beban\s+|belanja\s+|paket\s+data|pulsa|internet|wifi)/i.test(s);
+}
+
+function _buildMasterEmployeeLookup() {
+    const emps = (typeof appState !== 'undefined' && Array.isArray(appState.employees)) ? appState.employees.filter(e => e && String(e.nama || '').trim()) : [];
+    const trainers = (typeof appState !== 'undefined' && Array.isArray(appState.ekskulTrainers)) ? appState.ekskulTrainers.filter(t => t && String(t.nama || '').trim()) : [];
+    const sc = (typeof appState !== 'undefined' && appState.school) ? appState.school : {};
+
+    const byId = new Map();
+    const byNip = new Map();
+    const byExact = new Map();
+    const byBase = new Map();
+    emps.forEach(e => {
+        if (e.id) byId.set(String(e.id).trim(), e);
+        const nipDigits = String(e.nip || '').replace(/\D+/g, '');
+        if (nipDigits.length >= 15) byNip.set(nipDigits, e);
+        const exact = String(e.nama || '').replace(/\s+/g, ' ').trim().toUpperCase();
+        if (exact) byExact.set(exact, e);
+        const base = _normalizePersonNameNoTitle(e.nama);
+        if (base && !byBase.has(base)) byBase.set(base, e);
+    });
+
+    const trainerById = new Map();
+    const trainerByBase = new Map();
+    trainers.forEach(t => {
+        if (t.id) trainerById.set(String(t.id).trim(), t);
+        const base = _normalizePersonNameNoTitle(t.nama);
+        if (base && !trainerByBase.has(base)) trainerByBase.set(base, t);
+    });
+
+    const ksEmp = emps.find(e => isKepalaSekolahEmployee(e)) || null;
+    const bendEmp = emps.find(e => e.id && e.id === sc.bendaharaId)
+        || emps.find(e => /BENDAHARA/i.test(String(e.jabatan || '')) || /BENDAHARA/i.test(String(e.tugasTambahan || '')))
+        || null;
+    const nonKsEmps = emps.filter(e => !isKepalaSekolahEmployee(e));
+    const opsEmp = nonKsEmps.find(e => /\bOPS\b|OPERATOR|TATA\s*USAHA|\bTU\b/i.test(`${e.jabatan || ''} ${e.tugasTambahan || ''}`))
+        || nonKsEmps.find(e => e !== bendEmp)
+        || nonKsEmps[0]
+        || emps[0]
+        || null;
+    const ketuaKombelEmp = nonKsEmps.find(e => /\bGURU\b/i.test(String(e.jabatan || '')) && e.nip && e.nip !== '-')
+        || nonKsEmps.find(e => /\bGURU\b/i.test(String(e.jabatan || '')))
+        || nonKsEmps[0]
+        || emps[0]
+        || null;
+
+    const resolveEmp = (rec) => {
+        if (!rec) return null;
+        if (typeof rec === 'string') {
+            const exact = rec.replace(/\s+/g, ' ').trim().toUpperCase();
+            if (byExact.has(exact)) return byExact.get(exact);
+            const base = _normalizePersonNameNoTitle(rec);
+            if (base && byBase.has(base)) return byBase.get(base);
+            return null;
+        }
+        const idStr = String(rec.employeeId || rec.empId || rec.ketuaId || '').trim();
+        if (idStr && byId.has(idStr)) return byId.get(idStr);
+        const nipDigits = String(rec.nip || rec.nuptk || '').replace(/\D+/g, '');
+        if (nipDigits.length >= 15 && byNip.has(nipDigits)) return byNip.get(nipDigits);
+        const exact = String(rec.nama || '').replace(/\s+/g, ' ').trim().toUpperCase();
+        if (exact && byExact.has(exact)) return byExact.get(exact);
+        const base = _normalizePersonNameNoTitle(rec.nama || '');
+        if (base && byBase.has(base)) return byBase.get(base);
+        return null;
+    };
+
+    const resolveTrainer = (rec) => {
+        if (!rec) return null;
+        const tid = String(rec.trainerId || '').trim();
+        if (tid && trainerById.has(tid)) return trainerById.get(tid);
+        const base = _normalizePersonNameNoTitle(typeof rec === 'string' ? rec : (rec.nama || ''));
+        if (base && trainerByBase.has(base)) return trainerByBase.get(base);
+        return null;
+    };
+
+    return {
+        emps, trainers, byId, byNip, byExact, byBase,
+        trainerById, trainerByBase,
+        ksEmp, bendEmp, opsEmp, nonKsEmps, ketuaKombelEmp,
+        resolveEmp, resolveTrainer
+    };
+}
+
+function computeMasterEmployeesFingerprint() {
+    if (typeof appState === 'undefined') return '';
+    const sc = appState.school || {};
+    const ks = getKepalaSekolahForPrint();
+    const emps = (Array.isArray(appState.employees) ? appState.employees : [])
+        .filter(e => e && e.hadir !== false && String(e.nama || '').trim())
+        .map(e => `${e.id || ''}:${e.nama || ''}:${e.nip || ''}:${e.jabatan || ''}`)
+        .join(';');
+    return `${sc.sekolah || ''}|${ks.nama || ''}|${ks.nip || ''}|${emps}`;
+}
+
+function reconcileMeetingSuratWithMasterEmployees(m, lookup = null, renameMap = null) {
+    if (!m || !m.surat || typeof m.surat !== 'object') return false;
+    const lk = lookup || _buildMasterEmployeeLookup();
+    if (!lk.emps.length) return false;
+    const sc = appState.school || {};
+    const ks = getKepalaSekolahForPrint();
+    const notulis = getNotulisForPrint(m);
+    let changed = false;
+
+    const mapRenamed = (nameStr) => {
+        if (!renameMap || !nameStr) return '';
+        const k = _normalizePersonNameNoTitle(nameStr);
+        return (k && renameMap.has(k)) ? renameMap.get(k) : '';
+    };
+
+    // 1. SPT Kegiatan (perintah.assignees)
+    const per = m.surat.perintah;
+    if (per && Array.isArray(per.assignees)) {
+        let hasStaleOrPhantom = false;
+        const refreshed = [];
+        const seenKeys = new Set();
+
+        per.assignees.forEach(a => {
+            if (!a || typeof a !== 'object') return;
+            const rawNama = String(a.nama || '').trim();
+            const rawJab = String(a.jabatan || '').trim();
+            if (/^peserta\s*\d+$/i.test(rawNama)) {
+                hasStaleOrPhantom = true;
+                return;
+            }
+            const renamed = mapRenamed(rawNama);
+            const matched = lk.resolveEmp(renamed ? { nama: renamed } : a);
+            if (matched) {
+                if (isKepalaSekolahEmployee(matched)) {
+                    hasStaleOrPhantom = true;
+                    return;
+                }
+                const nextNama = matched.nama;
+                const nextNip = matched.nip || '-';
+                const nextJab = matched.jabatan || 'Guru / PTK';
+                if (a.nama !== nextNama || a.nip !== nextNip || a.jabatan !== nextJab || a.employeeId !== matched.id) {
+                    changed = true;
+                }
+                const dk = _normalizePersonNameNoTitle(nextNama) || nextNama.toUpperCase();
+                if (!seenKeys.has(dk)) {
+                    seenKeys.add(dk);
+                    refreshed.push({ employeeId: matched.id, nama: nextNama, nip: nextNip, jabatan: nextJab });
+                }
+                return;
+            }
+            // Cek apakah baris tamu/tukang eksternal yang sah atau guru sekolah lama yang sudah tidak ada di Profil
+            const isExplicitExternal = /narasumber|pengawas|tamu|komite|dinas|tukang|pekerja/i.test(rawJab) && rawNama && !/^peserta\s*\d+$/i.test(rawNama);
+            if (isExplicitExternal) {
+                refreshed.push(a);
+            } else {
+                hasStaleOrPhantom = true;
+            }
+        });
+
+        if (hasStaleOrPhantom || refreshed.length === 0) {
+            const freshList = (typeof _buildDefaultSptAssignees === 'function')
+                ? _buildDefaultSptAssignees(m)
+                : (lk.nonKsEmps.length ? lk.nonKsEmps : lk.emps).map(e => ({
+                    employeeId: e.id, nama: e.nama, nip: e.nip || '-', jabatan: e.jabatan || 'Guru / PTK'
+                }));
+            per.assignees = freshList;
+            changed = true;
+        } else {
+            per.assignees = refreshed;
+        }
+    }
+
+    // 2. Jadwal Kombel (ketuaNama, ketuaNip, sessions[].narasumber, namaKomunitas, peserta)
+    const kbl = m.surat.kombel;
+    if (kbl && typeof kbl === 'object') {
+        const oldKetuaBase = _normalizePersonNameNoTitle(kbl.ketuaNama || '');
+        const renamedKetua = mapRenamed(kbl.ketuaNama);
+        let ketuaEmp = lk.resolveEmp(renamedKetua ? { nama: renamedKetua } : { ketuaId: kbl.ketuaId, nama: kbl.ketuaNama, nip: kbl.ketuaNip });
+        if (!ketuaEmp || isKepalaSekolahEmployee(ketuaEmp)) {
+            ketuaEmp = lk.ketuaKombelEmp;
+        }
+        if (ketuaEmp) {
+            const nextId = ketuaEmp.id || '';
+            const nextNama = ketuaEmp.nama;
+            const nextNip = fmtNip(ketuaEmp.nip);
+            if (kbl.ketuaId !== nextId || kbl.ketuaNama !== nextNama || kbl.ketuaNip !== nextNip) {
+                kbl.ketuaId = nextId;
+                kbl.ketuaNama = nextNama;
+                kbl.ketuaNip = nextNip;
+                changed = true;
+            }
+        }
+
+        if (Array.isArray(kbl.sessions)) {
+            kbl.sessions.forEach((ses, idx) => {
+                if (!ses || typeof ses !== 'object') return;
+                const nar = String(ses.narasumber || '').trim();
+                if (!nar) return;
+                if (/^kepala\s+sekolah\s*\(/i.test(nar)) {
+                    const nextNar = `Kepala Sekolah (${ks.nama})`;
+                    if (nar !== nextNar) {
+                        ses.narasumber = nextNar;
+                        changed = true;
+                    }
+                    return;
+                }
+                if (_isGenericNonPersonLabel(nar)) return;
+                const renamedNar = mapRenamed(nar);
+                const matchedNar = lk.resolveEmp(renamedNar ? { nama: renamedNar } : nar);
+                if (matchedNar) {
+                    if (nar !== matchedNar.nama) {
+                        ses.narasumber = matchedNar.nama;
+                        changed = true;
+                    }
+                    return;
+                }
+                // Nama guru/ketua lama yang tidak ada lagi di Master Pegawai → ganti ke Ketua Kombel / Notulis aktif
+                const narBase = _normalizePersonNameNoTitle(nar);
+                const isLastSession = idx === kbl.sessions.length - 1;
+                const replacement = (oldKetuaBase && narBase === oldKetuaBase)
+                    ? (kbl.ketuaNama || notulis.nama)
+                    : (isLastSession ? notulis.nama : (kbl.ketuaNama || notulis.nama));
+                if (replacement && nar !== replacement) {
+                    ses.narasumber = replacement;
+                    changed = true;
+                }
+            });
+        }
+
+        if (sc.sekolah) {
+            const expectedKom = `Komunitas Belajar (Kombel) ${sc.sekolah}`;
+            if (/^Komunitas Belajar \(Kombel\)\s+/i.test(String(kbl.namaKomunitas || '')) && kbl.namaKomunitas !== expectedKom) {
+                kbl.namaKomunitas = expectedKom;
+                changed = true;
+            }
+        }
+    }
+
+    if (changed && typeof _computeMeetingSuratSignature === 'function' && m.surat.autoGenerated) {
+        m.surat._syncedSignature = _computeMeetingSuratSignature(m);
+    }
+    return changed;
+}
+
+function syncAllModulesWithMasterEmployees(opts = {}) {
+    if (typeof appState === 'undefined' || !appState) {
+        return { totalChanged: 0, changes: {} };
+    }
+    const sc = appState.school || (appState.school = {});
+    const changes = { school: 0, notulis: 0, resumes: 0, surat: 0, transpor: 0, ekskul: 0, kuota: 0, honor: 0 };
+
+    // Peta nama lama -> nama baru (dari edit langsung di Profil Pegawai / Profil Sekolah)
+    const renameMap = new Map();
+    if (opts.renameMap && typeof opts.renameMap === 'object') {
+        Object.entries(opts.renameMap).forEach(([oldN, newN]) => {
+            const k = _normalizePersonNameNoTitle(oldN);
+            const v = String(newN || '').trim();
+            if (k && v) renameMap.set(k, v);
+        });
+    }
+
+    // 1. Sinkronisasi 2 arah Profil Sekolah <-> Master Pegawai (Kepala Sekolah & Bendahara)
+    let lk = _buildMasterEmployeeLookup();
+    if (opts.source === 'employee_edit' && opts.editedEmp) {
+        const emp = opts.editedEmp;
+        if (isKepalaSekolahEmployee(emp)) {
+            if (String(emp.nama || '').trim() && sc.kepsekNama !== emp.nama.trim()) {
+                sc.kepsekNama = emp.nama.trim();
+                changes.school++;
+            }
+            if (String(emp.nip || '').trim() && emp.nip.trim() !== '-' && sc.kepsekNip !== emp.nip.trim()) {
+                sc.kepsekNip = emp.nip.trim();
+                changes.school++;
+            }
+            if (typeof document !== 'undefined') {
+                const kn = document.getElementById('prof-kepsek-nama');
+                const ki = document.getElementById('prof-kepsek-nip');
+                if (kn && document.activeElement !== kn) kn.value = sc.kepsekNama || '';
+                if (ki && document.activeElement !== ki) ki.value = sc.kepsekNip || '';
+            }
+        }
+        const isBend = (emp.id && emp.id === sc.bendaharaId)
+            || /BENDAHARA/i.test(String(emp.jabatan || ''))
+            || /BENDAHARA/i.test(String(emp.tugasTambahan || ''));
+        if (isBend) {
+            if (emp.id && sc.bendaharaId !== emp.id) sc.bendaharaId = emp.id;
+            if (String(emp.nama || '').trim() && sc.bendaharaNama !== emp.nama.trim()) {
+                sc.bendaharaNama = emp.nama.trim();
+                changes.school++;
+            }
+            if (String(emp.nip || '').trim() && sc.bendaharaNip !== emp.nip.trim()) {
+                sc.bendaharaNip = emp.nip.trim();
+                changes.school++;
+            }
+            if (typeof document !== 'undefined') {
+                const bn = document.getElementById('prof-bendahara-nama');
+                const bi = document.getElementById('prof-bendahara-nip');
+                if (bn && document.activeElement !== bn) bn.value = sc.bendaharaNama || '';
+                if (bi && document.activeElement !== bi) bi.value = sc.bendaharaNip || '';
+            }
+        }
+    } else if (opts.source === 'school_profile') {
+        if (lk.ksEmp) {
+            if (String(sc.kepsekNama || '').trim() && lk.ksEmp.nama !== sc.kepsekNama.trim()) {
+                lk.ksEmp.nama = sc.kepsekNama.trim();
+                changes.school++;
+            }
+            if (String(sc.kepsekNip || '').trim() && sc.kepsekNip.trim() !== '-' && lk.ksEmp.nip !== sc.kepsekNip.trim()) {
+                lk.ksEmp.nip = sc.kepsekNip.trim();
+                changes.school++;
+            }
+        }
+        if (lk.bendEmp) {
+            if (String(sc.bendaharaNama || '').trim() && lk.bendEmp.nama !== sc.bendaharaNama.trim()) {
+                lk.bendEmp.nama = sc.bendaharaNama.trim();
+                changes.school++;
+            }
+            if (String(sc.bendaharaNip || '').trim() && lk.bendEmp.nip !== sc.bendaharaNip.trim()) {
+                lk.bendEmp.nip = sc.bendaharaNip.trim();
+                changes.school++;
+            }
+        }
+    } else if (lk.ksEmp && String(lk.ksEmp.nama || '').trim()) {
+        // Auto-heal gelar Kepala Sekolah bila nama dasar sama namun Master Pegawai sudah bergelar (mis. Tini Rukmini -> Tini Rukmini, S.Pd)
+        const ksBase = _normalizePersonNameNoTitle(sc.kepsekNama);
+        const empKsBase = _normalizePersonNameNoTitle(lk.ksEmp.nama);
+        if (!String(sc.kepsekNama || '').trim() || (ksBase && ksBase === empKsBase && lk.ksEmp.nama.length > String(sc.kepsekNama || '').length)) {
+            sc.kepsekNama = lk.ksEmp.nama;
+            changes.school++;
+        }
+    }
+
+    lk = _buildMasterEmployeeLookup();
+    if (!lk.emps.length) {
+        return { totalChanged: changes.school, changes };
+    }
+
+    // 2. Kumpulkan himpunan nama guru lama secara dinamis (tanpa hardcode nama sekolah tertentu)
+    const staleBaseKeys = new Set();
+    (Array.isArray(opts.removedNames) ? opts.removedNames : []).forEach(n => {
+        const b = _normalizePersonNameNoTitle(n);
+        if (b && !lk.byBase.has(b)) staleBaseKeys.add(b);
+    });
+    (Array.isArray(appState.meetings) ? appState.meetings : []).forEach(m => {
+        const ass = m?.surat?.perintah?.assignees;
+        if (Array.isArray(ass)) {
+            ass.forEach(a => {
+                const nm = String(a?.nama || '').trim();
+                if (!nm || _isGenericNonPersonLabel(nm)) return;
+                if (!lk.resolveEmp(a)) {
+                    const b = _normalizePersonNameNoTitle(nm);
+                    if (b && !lk.byBase.has(b)) staleBaseKeys.add(b);
+                }
+            });
+        }
+        const kNama = String(m?.surat?.kombel?.ketuaNama || '').trim();
+        if (kNama && !_isGenericNonPersonLabel(kNama) && !lk.resolveEmp(kNama)) {
+            const b = _normalizePersonNameNoTitle(kNama);
+            if (b && !lk.byBase.has(b)) staleBaseKeys.add(b);
+        }
+    });
+    (Array.isArray(appState.transporItems) ? appState.transporItems : []).forEach(tr => {
+        (Array.isArray(tr?.participants) ? tr.participants : []).forEach(p => {
+            const nm = String(p?.nama || '').trim();
+            if (!nm || _isGenericNonPersonLabel(nm)) return;
+            if (!lk.resolveEmp(p)) {
+                const b = _normalizePersonNameNoTitle(nm);
+                if (b && !lk.byBase.has(b)) staleBaseKeys.add(b);
+            }
+        });
+    });
+
+    // 3. Notulis Rapat + Notulen/Resume + Surat Undangan, Jadwal Kombel & SPT Konsumsi
+    changes.notulis += sanitizeMeetingNotulisIds();
+    const ksNow = getKepalaSekolahForPrint();
+    const ksNamaLive = String(ksNow.nama || '').trim();
+    const schoolNamaLive = String(sc.sekolah || '').trim();
+
+    (Array.isArray(appState.meetings) ? appState.meetings : []).forEach(m => {
+        if (!m || typeof m !== 'object') return;
+        // 3a. Perbarui nama Kepala Sekolah lama pada kalimat pembuka Resume/Notulen Rapat
+        if (typeof m.resume === 'string' && m.resume.trim() && ksNamaLive && ksNamaLive !== '-') {
+            let nextRes = m.resume;
+            const patterns = [
+                /(Rapat dibuka oleh\s+)([^\n]+?)(\s+selaku\s+Kepala)/gi,
+                /(Kepala\s+[^\(\n]{3,80}\()([^)\n]+?)(\)\s+memimpin)/gi,
+                /(diawali pengarahan\s+)([^(\n]+?)(\s+\(Kepala Sekolah\))/gi,
+                /(Pimpinan rapat\s+)([^(\n]+?)(\s+membuka secara resmi)/gi,
+                /(dibuka oleh Kepala Sekolah\s+\()([^)\n]+?)(\))/gi,
+                /(disampaikan oleh\s+)([^(\n]+?)(\s+selaku penanggung jawab)/gi
+            ];
+            patterns.forEach(rx => {
+                nextRes = nextRes.replace(rx, (full, p1, oldName, p3) => {
+                    return oldName.trim() === ksNamaLive ? full : `${p1}${ksNamaLive}${p3}`;
+                });
+            });
+            const notulisLive = String(getNotulisForPrint(m).nama || '').trim();
+            if (notulisLive && notulisLive !== '-') {
+                nextRes = nextRes.replace(/(serta penugasan\s+)([^\n]+?)(\s+mendokumentasikan risalah)/gi, (full, p1, oldName, p3) => {
+                    return oldName.trim() === notulisLive ? full : `${p1}${notulisLive}${p3}`;
+                });
+            }
+            if (nextRes !== m.resume) {
+                m.resume = nextRes;
+                changes.resumes++;
+            }
+        }
+        // 3b. Rekonsiliasi Surat Undangan, Jadwal Kombel & SPT
+        if (m.surat && typeof m.surat === 'object') {
+            if (reconcileMeetingSuratWithMasterEmployees(m, lk, renameMap)) {
+                changes.surat++;
+            }
+        }
+    });
+
+    // 4. Transpor & SPPD (participants + sppdTrips.participantNames) — nominal & volume 100% utuh
+    (Array.isArray(appState.transporItems) ? appState.transporItems : []).forEach(tr => {
+        if (!tr || !Array.isArray(tr.participants) || tr.participants.length === 0) return;
+        const usedIds = new Set();
+        const perTripNameMap = new Map();
+        let trChanged = false;
+
+        // Pass 1: tandai pegawai aktif yang sudah cocok agar tidak dipilih ganda sebagai pengganti
+        tr.participants.forEach(p => {
+            const renamed = renameMap.get(_normalizePersonNameNoTitle(p?.nama || ''));
+            const matched = lk.resolveEmp(renamed ? { nama: renamed } : p);
+            if (matched && matched.id) usedIds.add(matched.id);
+        });
+
+        const pickReplacementForRole = (oldJabStr) => {
+            const up = String(oldJabStr || '').toUpperCase();
+            const pickIfUnused = (e) => (e && !usedIds.has(e.id)) ? e : null;
+            if (/KEPALA\s+SEKOLAH|\bKEPSEK\b/.test(up)) {
+                const c = pickIfUnused(lk.ksEmp);
+                if (c) return c;
+            }
+            if (/BENDAHARA/.test(up)) {
+                const c = pickIfUnused(lk.bendEmp);
+                if (c) return c;
+            }
+            if (/\bOPS\b|OPERATOR|TATA\s*USAHA/.test(up)) {
+                const c = pickIfUnused(lk.opsEmp);
+                if (c) return c;
+            }
+            const nextGuru = lk.nonKsEmps.find(e => !usedIds.has(e.id) && /\bGURU\b/i.test(String(e.jabatan || '')))
+                || lk.nonKsEmps.find(e => !usedIds.has(e.id))
+                || lk.emps.find(e => !usedIds.has(e.id))
+                || lk.nonKsEmps[0]
+                || lk.emps[0];
+            return nextGuru || null;
+        };
+
+        tr.participants.forEach(p => {
+            if (!p || typeof p !== 'object') return;
+            const oldNama = String(p.nama || '').trim();
+            const renamed = renameMap.get(_normalizePersonNameNoTitle(oldNama));
+            let target = lk.resolveEmp(renamed ? { nama: renamed } : p);
+            if (!target && oldNama && !_isGenericNonPersonLabel(oldNama)) {
+                target = pickReplacementForRole(p.jabatan);
+            }
+            if (!target) return;
+            if (target.id) usedIds.add(target.id);
+            const nextNama = target.nama;
+            const nextNip = target.nip || '-';
+            const nextJab = target.jabatan || p.jabatan || 'GURU';
+            const nextGol = target.golongan || '-';
+            if (oldNama && oldNama.toUpperCase() !== nextNama.toUpperCase()) {
+                perTripNameMap.set(oldNama.replace(/\s+/g, ' ').trim().toUpperCase(), nextNama);
+            }
+            if (p.employeeId !== target.id || p.nama !== nextNama || p.nip !== nextNip || p.jabatan !== nextJab || p.golongan !== nextGol) {
+                p.employeeId = target.id;
+                p.nama = nextNama;
+                p.nip = nextNip;
+                p.jabatan = nextJab;
+                p.golongan = nextGol;
+                trChanged = true;
+            }
+        });
+
+        if (Array.isArray(tr.sppdTrips) && perTripNameMap.size > 0) {
+            tr.sppdTrips.forEach(st => {
+                if (!st || !Array.isArray(st.participantNames)) return;
+                st.participantNames = st.participantNames.map(nm => {
+                    const key = String(nm || '').replace(/\s+/g, ' ').trim().toUpperCase();
+                    if (perTripNameMap.has(key)) {
+                        trChanged = true;
+                        return perTripNameMap.get(key);
+                    }
+                    const matched = lk.resolveEmp(nm);
+                    if (matched && matched.nama !== nm) {
+                        trChanged = true;
+                        return matched.nama;
+                    }
+                    return nm;
+                });
+            });
+        }
+        if (trChanged) changes.transpor++;
+    });
+
+    // 5. Pembina Ekstrakurikuler (ekskulPeriods[].recipients, schedules, sk.assignees)
+    // Hormati pelatih luar sekolah (ekskulTrainers / trainerId); ganti hanya nama guru sekolah lama yang sudah tidak ada!
+    const defaultEkskulPerson = lk.trainers.find(t => t.aktif !== false) || lk.bendEmp || lk.nonKsEmps[0] || lk.emps[0] || null;
+    (Array.isArray(appState.ekskulPeriods) ? appState.ekskulPeriods : []).forEach(per => {
+        if (!per || !Array.isArray(per.recipients)) return;
+        let perChanged = false;
+        const perRename = new Map();
+
+        per.recipients.forEach(r => {
+            if (!r || typeof r !== 'object') return;
+            const oldNama = String(r.nama || '').trim();
+            if (!oldNama || _isGenericNonPersonLabel(oldNama)) return;
+
+            const trMatch = lk.resolveTrainer(r);
+            if (trMatch) {
+                const nextNama = trMatch.nama;
+                const nextNik = trMatch.nik || '-';
+                if (r.nama !== nextNama || r.nuptk !== nextNik || r.trainerId !== trMatch.id) {
+                    perRename.set(oldNama.toUpperCase(), nextNama);
+                    r.trainerId = trMatch.id;
+                    r.nama = nextNama;
+                    r.nuptk = nextNik;
+                    perChanged = true;
+                }
+                return;
+            }
+            if (r.trainerId) return; // Pelatih luar eksplisit, jangan ditimpa pegawai internal
+
+            const renamed = renameMap.get(_normalizePersonNameNoTitle(oldNama));
+            const empMatch = lk.resolveEmp(renamed ? { nama: renamed } : r);
+            if (empMatch) {
+                const nextNama = empMatch.nama;
+                const nextNip = empMatch.nip || '-';
+                if (r.nama !== nextNama || r.nuptk !== nextNip) {
+                    perRename.set(oldNama.toUpperCase(), nextNama);
+                    r.nama = nextNama;
+                    r.nuptk = nextNip;
+                    perChanged = true;
+                }
+                return;
+            }
+
+            const base = _normalizePersonNameNoTitle(oldNama);
+            if (base && staleBaseKeys.has(base) && defaultEkskulPerson) {
+                const nextNama = defaultEkskulPerson.nama;
+                const nextNip = defaultEkskulPerson.nip || defaultEkskulPerson.nik || '-';
+                perRename.set(oldNama.toUpperCase(), nextNama);
+                r.nama = nextNama;
+                r.nuptk = nextNip;
+                if (defaultEkskulPerson.id && lk.trainerById.has(defaultEkskulPerson.id)) {
+                    r.trainerId = defaultEkskulPerson.id;
+                }
+                perChanged = true;
+            }
+        });
+
+        if (Array.isArray(per.schedules) && perRename.size > 0) {
+            per.schedules.forEach(s => {
+                if (!s) return;
+                const key = String(s.pembinaNama || '').trim().toUpperCase();
+                if (perRename.has(key)) {
+                    s.pembinaNama = perRename.get(key);
+                    perChanged = true;
+                }
+            });
+        }
+        if (perChanged && per.sk && typeof per.sk === 'object') {
+            per.sk._syncedSignature = '';
+            if (Array.isArray(per.sk.assignees)) {
+                per.sk.assignees.forEach(a => {
+                    if (!a) return;
+                    const key = String(a.nama || '').trim().toUpperCase();
+                    if (perRename.has(key)) {
+                        a.nama = perRename.get(key);
+                        const matched = lk.resolveEmp(a.nama) || lk.resolveTrainer(a.nama);
+                        if (matched) a.nip = matched.nip || matched.nik || '-';
+                    }
+                });
+            }
+        }
+        if (perChanged) changes.ekskul++;
+    });
+    if (changes.ekskul > 0 && typeof syncActiveEkskulPeriodRecipientsToState === 'function') {
+        syncActiveEkskulPeriodRecipientsToState();
+    }
+
+    // 6. Pulsa & Kuota Internet (kuotaPeriods[].recipients) — lewati deskripsi BKU non-nama
+    (Array.isArray(appState.kuotaPeriods) ? appState.kuotaPeriods : []).forEach(per => {
+        if (!per || !Array.isArray(per.recipients)) return;
+        let perChanged = false;
+        per.recipients.forEach(r => {
+            if (!r || typeof r !== 'object') return;
+            const oldNama = String(r.nama || '').trim();
+            if (!oldNama || _isGenericNonPersonLabel(oldNama) || oldNama.length > 48) return;
+
+            const renamed = renameMap.get(_normalizePersonNameNoTitle(oldNama));
+            const empMatch = lk.resolveEmp(renamed ? { nama: renamed } : r);
+            if (empMatch) {
+                const nextNama = empMatch.nama;
+                const nextNip = empMatch.nip || '-';
+                if (r.nama !== nextNama || r.nuptk !== nextNip) {
+                    r.nama = nextNama;
+                    r.nuptk = nextNip;
+                    perChanged = true;
+                }
+                return;
+            }
+
+            const base = _normalizePersonNameNoTitle(oldNama);
+            const jabUp = String(r.jabatan || '').toUpperCase();
+            const isInternalRole = /BENDAHARA|OPERATOR|\bOPS\b|KEPALA\s+SEKOLAH|GURU/.test(jabUp);
+            if ((base && staleBaseKeys.has(base)) || isInternalRole) {
+                let replacement = null;
+                if (/KEPALA\s+SEKOLAH/.test(jabUp)) replacement = lk.ksEmp;
+                else if (/BENDAHARA/.test(jabUp)) replacement = lk.bendEmp;
+                else replacement = lk.opsEmp || lk.nonKsEmps[0] || lk.emps[0];
+                if (replacement && replacement.nama) {
+                    r.nama = replacement.nama;
+                    r.nuptk = replacement.nip || '-';
+                    perChanged = true;
+                }
+            }
+        });
+        if (perChanged) changes.kuota++;
+    });
+    if (changes.kuota > 0 && typeof syncActiveKuotaPeriodRecipientsToState === 'function') {
+        syncActiveKuotaPeriodRecipientsToState();
+    }
+
+    // 7. Honor Guru/Tendik (hanya perbarui pegawai yang memang cocok di Master Pegawai / renameMap; JANGAN hapus penerima historis BKU)
+    (Array.isArray(appState.honorPeriods) ? appState.honorPeriods : []).forEach(per => {
+        if (!per || !Array.isArray(per.recipients)) return;
+        let perChanged = false;
+        per.recipients.forEach(r => {
+            if (!r || typeof r !== 'object') return;
+            const oldNama = String(r.nama || '').trim();
+            if (!oldNama) return;
+            const renamed = renameMap.get(_normalizePersonNameNoTitle(oldNama));
+            const empMatch = lk.resolveEmp(renamed ? { nama: renamed } : r);
+            if (empMatch) {
+                const nextNama = empMatch.nama;
+                const nextNip = empMatch.nip || '-';
+                if (r.nama !== nextNama || (nextNip !== '-' && r.nuptk !== nextNip)) {
+                    r.nama = nextNama;
+                    if (nextNip !== '-') r.nuptk = nextNip;
+                    perChanged = true;
+                }
+            }
+        });
+        if (perChanged) changes.honor++;
+    });
+    if (changes.honor > 0 && typeof syncActivePeriodRecipientsToState === 'function') {
+        syncActivePeriodRecipientsToState();
+    }
+    if (typeof ensureHonorSkConfig === 'function') {
+        ensureHonorSkConfig();
+    }
+
+    const totalChanged = Object.values(changes).reduce((s, n) => s + (Number(n) || 0), 0);
+    return { totalChanged, changes };
 }
 
 // --- SMART PERHITUNGAN KONSUMSI (AUTO-LINK BKU TAHUNAN + RKAS TAHUNAN + GURU & TAMU) ---
@@ -311,6 +1054,8 @@ function isKonsumsiTamuEntry(rekening = '', agenda = '') {
     const cleanRek = String(rekening || '').replace(/\s+/g, '').trim();
     const u = String(agenda || '').toLowerCase();
     if (/^5\.1\.02\.01\.01\.005[23]$/.test(cleanRek)) return true;
+    // Rekening-First guard: jika kode rekening tersedia dan BUKAN rekening konsumsi (0052-0058), mutlak bukan Konsumsi Tamu
+    if (cleanRek && /^5\.[12]\.\d{2}\./.test(cleanRek) && !/^5\.1\.02\.01\.01\.005[2-8]$/.test(cleanRek)) return false;
     if (/\b(jamuan\s+tamu|konsumsi\s+tamu|makan(an)?\s+dan\s+minuman\s+rapat\s*-\s*jamuan|jamuan\s+(makan|snack)\s+box)\b/i.test(u)) return true;
     return false;
 }
@@ -717,11 +1462,13 @@ function ensurePajakState() {
             _emptyDefaultV2: true,
             jenjang: '',
             kotaTtd: 'BANDUNG BARAT',
-            tanggalTtd: ''
+            tanggalTtd: '',
+            bulkDateIso: ''
         };
     }
     if (!appState.pajakConfig.modeRincian) appState.pajakConfig.modeRincian = 'per_bnu';
     if (typeof appState.pajakConfig.jenjang !== 'string') appState.pajakConfig.jenjang = '';
+    if (typeof appState.pajakConfig.bulkDateIso !== 'string') appState.pajakConfig.bulkDateIso = '';
     if (!appState.pajakConfig._emptyDefaultV2) {
         appState.pajakConfig.tampilBulanKosong = false;
         appState.pajakConfig._emptyDefaultV2 = true;
@@ -781,7 +1528,7 @@ function detectTaxTypeFromUraian(uraian) {
     const u = String(uraian || '').toLowerCase();
     if (/411121\b|pph\s*(pasal\s*)?21\b/.test(u)) return 'pph21';
     if (/411122\b|pph\s*(pasal\s*)?22\b/.test(u)) return 'pph22';
-    if (/41121[12]\b|\bppn\b/.test(u)) return 'ppn';
+    if (/41121[12]\b|\bppn\b|\(transaksi\s+siplah\)/.test(u)) return 'ppn';
     if (/411124\b|pph\s*(pasal\s*)?23\b/.test(u)) return 'pph23';
     return 'pph23';
 }
@@ -800,16 +1547,23 @@ function detectTaxRateFromUraian(uraian, taxType) {
 
 function extractBkuTaxSourceRows() {
     const ledger = Array.isArray(appState.bkuLedger) ? appState.bkuLedger : [];
+    const isSchoolRemittedTax = (r) => {
+        const u = String(r?.uraian || '');
+        if (/pajak\s+bunga/i.test(u)) return false;
+        // Pajak dengan label "(Transaksi SIPLah)" dipungut & disetor langsung oleh pasar daring SIPLah (bukan pajak yang dibayar sekolah / tanpa NTPN sekolah)
+        if (/\(transaksi\s+siplah\)/i.test(u)) return false;
+        return true;
+    };
     const setorRows = ledger.filter(r =>
         r.rowType === 'pajak' &&
         (Number(r.pengeluaran) || 0) > 0 &&
-        !/pajak\s+bunga/i.test(String(r.uraian || ''))
+        isSchoolRemittedTax(r)
     );
     if (setorRows.length > 0) return setorRows;
     return ledger.filter(r =>
         r.rowType === 'pajak' &&
         (Number(r.penerimaan) || 0) > 0 &&
-        !/pajak\s+bunga/i.test(String(r.uraian || ''))
+        isSchoolRemittedTax(r)
     );
 }
 
@@ -1104,11 +1858,36 @@ function updatePajakItemField(id, field, val) {
     if (typeof renderSpjActivePrintSheets === 'function') renderSpjActivePrintSheets();
 }
 
+function onPajakBulkDateChange(isoDate) {
+    const cfg = ensurePajakState();
+    const dt = String(isoDate || '').trim();
+    const prevAutoFormatted = cfg.bulkDateIso && typeof fmtDateId === 'function' ? fmtDateId(cfg.bulkDateIso, false) : '';
+    cfg.bulkDateIso = dt;
+    // Perbarui tanggal TTD otomatis jika masih kosong atau sebelumnya hasil sinkron tombol tanggal atas
+    if (dt && typeof fmtDateId === 'function' && (!String(cfg.tanggalTtd || '').trim() || cfg.tanggalTtd === prevAutoFormatted)) {
+        cfg.tanggalTtd = fmtDateId(dt, false);
+        const inpTglTtd = document.getElementById('pajak-tgl-ttd');
+        if (inpTglTtd && document.activeElement !== inpTglTtd) inpTglTtd.value = cfg.tanggalTtd;
+    } else if (!dt && cfg.tanggalTtd === prevAutoFormatted) {
+        cfg.tanggalTtd = '';
+        const inpTglTtd = document.getElementById('pajak-tgl-ttd');
+        if (inpTglTtd && document.activeElement !== inpTglTtd) inpTglTtd.value = '';
+    }
+    if (typeof saveCurrentToFiscalWorkspace === 'function') saveCurrentToFiscalWorkspace();
+    saveState();
+    renderRekapPajakPreviewOnly();
+}
+
 function applyBulkTanggalBayarPajak() {
     const dt = document.getElementById('pajak-bulk-date')?.value || '';
     if (!dt) {
         toast('Pilih tanggal bayar pajak terlebih dahulu di sebelah tombol.', 'error');
         return;
+    }
+    const cfg = ensurePajakState();
+    cfg.bulkDateIso = dt;
+    if (typeof fmtDateId === 'function') {
+        cfg.tanggalTtd = fmtDateId(dt, false);
     }
     const filtered = getFilteredPajakItems();
     filtered.forEach(it => {
@@ -1121,7 +1900,7 @@ function applyBulkTanggalBayarPajak() {
     saveState();
     renderPendukungPajakView();
     if (typeof renderSpjActivePrintSheets === 'function') renderSpjActivePrintSheets();
-    toast(`Tanggal bayar ${fmtDateId(dt)} diterapkan ke ${filtered.length} baris pajak & Kwitansi Model A2!`, 'success');
+    toast(`Tanggal bayar & tanda tangan ${fmtDateId(dt)} diterapkan ke ${filtered.length} baris pajak & Kwitansi Model A2!`, 'success');
 }
 
 function addManualPajakRow(defaultKeterangan = 'BOS Reguler') {
@@ -1578,6 +2357,18 @@ function renderPendukungPajakView() {
     if (inpKota && document.activeElement !== inpKota) inpKota.value = cfg.kotaTtd || 'BANDUNG BARAT';
     const inpTglTtd = document.getElementById('pajak-tgl-ttd');
     if (inpTglTtd && document.activeElement !== inpTglTtd) inpTglTtd.value = cfg.tanggalTtd || '';
+    const inpBulkDate = document.getElementById('pajak-bulk-date');
+    if (inpBulkDate && document.activeElement !== inpBulkDate) {
+        let inferredIso = cfg.bulkDateIso || '';
+        if (!inferredIso && list.length > 0) {
+            const isoDates = list
+                .map(it => String(it?.tanggalBayar || it?.tanggalNtpn || '').trim())
+                .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s))
+                .sort();
+            if (isoDates.length > 0) inferredIso = isoDates[isoDates.length - 1];
+        }
+        inpBulkDate.value = inferredIso;
+    }
 
     const tbody = document.getElementById('pajak-master-tbody');
     if (tbody) {

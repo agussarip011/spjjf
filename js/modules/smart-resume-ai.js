@@ -88,7 +88,7 @@ function analyzeMeetingContext(mtg) {
     const monthCtx = getAcademicMonthContext(mtg?.tanggal);
     const blueprintKey = detectActivityBlueprintKey(cleanAcara, progCode, progOfficialName, mtg?.kodeKegiatan || '');
     return {
-        cleanAcara, progCode, progOfficialName, ks, notulis,
+        cleanAcara, progCode, progOfficialName, ks, notulis, meta,
         pesertaCount: peserta.length, compSummary, hariTgl, tglShort,
         tempat, waktu, monthCtx, blueprintKey,
         sekolah: appState.school?.sekolah || 'Sekolah'
@@ -455,7 +455,7 @@ async function generateResumeText(mtg, customHint = '', forcedAngle = '') {
                 `- Waktu & Tempat: ${c.waktu} di ${c.tempat}`,
                 `- Pimpinan Rapat: ${c.ks.nama} (Kepala Sekolah)`,
                 `- Notulis: ${c.notulis.nama}`,
-                `- Peserta Hadir: ${c.pesertaCount} Orang (${c.compSummary})`,
+                `- Peserta Hadir: ${typeof formatNotulenPesertaLabel === 'function' ? formatNotulenPesertaLabel(c.pesertaCount, c.meta) : `${c.pesertaCount} Orang`}`,
                 `- Sudut Pandang / Penekanan Variasi Ke-${nextVariant + 1}: ${activeAngleObj.label}`,
                 customHint && customHint.trim() ? `- Arahan / Poin Khusus Tambahan: ${customHint.trim()}` : '',
                 prevResume ? `\nCATATAN GENERATE ULANG (PENTING): Ini adalah generate ulang ke-${nextVariant + 1}. JANGAN mengulang kalimat pembuka, struktur kalimat, maupun diksi yang sama dengan draf sebelumnya berikut ini. Buat rumusan baru yang lebih tajam, lebih hidup, dan tetap 100% sesuai acara "${c.cleanAcara}":\n"""\n${prevResume.slice(0, 700)}\n"""` : '',
@@ -577,8 +577,9 @@ function openResumeEditor(id) {
     editingResumeMtgId = id;
     document.getElementById('res-ed-agenda').textContent = typeof cleanCombinedKonsumsiAgenda === 'function' ? cleanCombinedKonsumsiAgenda(m.agenda) : m.agenda;
     const selNot = document.getElementById('res-ed-notulis');
-    const defNot = m.notulisId || appState.employees[2]?.id || appState.employees[0]?.id || '';
-    selNot.innerHTML = appState.employees.map(e => `<option value="${esc(e.id)}" ${e.id === defNot ? 'selected' : ''}>${esc(e.nama)} (${esc(e.jabatan)})</option>`).join('');
+    const eligibleNotulis = typeof getEligibleNotulisEmployees === 'function' ? getEligibleNotulisEmployees() : appState.employees;
+    const defNot = typeof getDefaultNotulisEmployeeId === 'function' ? getDefaultNotulisEmployeeId(m.notulisId) : (m.notulisId || eligibleNotulis[0]?.id || '');
+    selNot.innerHTML = eligibleNotulis.map(e => `<option value="${esc(e.id)}" ${e.id === defNot ? 'selected' : ''}>${esc(e.nama)} (${esc(e.jabatan)})</option>`).join('');
     document.getElementById('res-ed-tempat').value = m.tempat || ('Ruang Guru ' + (appState.school.sekolah || 'Sekolah'));
     document.getElementById('res-ed-hint').value = '';
     document.getElementById('res-ed-text').value = m.resume || '';

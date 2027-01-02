@@ -262,19 +262,19 @@
             <div id="bku-unworked-month-banner" class="hidden m-4 rounded-2xl border border-slate-200 bg-amber-50/90 p-4 text-amber-950"></div>
 
             <div class="overflow-x-auto max-h-[560px]">
-                <table class="w-full text-[11.5px] border-collapse tabular-nums">
+                <table class="w-full text-[11px] border-collapse tabular-nums">
                     <thead class="sticky top-0 z-20">
-                        <tr class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200 uppercase text-[10px] tracking-wider">
-                            <th class="py-2.5 px-1.5 text-center whitespace-nowrap">No</th>
-                            <th class="py-2.5 px-2 text-left whitespace-nowrap">Tanggal</th>
-                            <th class="py-2.5 px-2.5 text-left">Uraian</th>
-                            <th class="py-2.5 px-1.5 text-center whitespace-nowrap">No. Bukti</th>
-                            <th class="py-2.5 px-2 text-left whitespace-nowrap">Kode</th>
-                            <th class="py-2.5 px-1.5 text-center whitespace-nowrap">Tipe / Kategori</th>
-                            <th class="py-2.5 px-1.5 text-right whitespace-nowrap">Debit</th>
-                            <th class="py-2.5 px-1.5 text-right whitespace-nowrap">Kredit</th>
-                            <th class="py-2.5 px-2 text-right whitespace-nowrap">Saldo</th>
-                            <th class="py-2.5 px-2 text-center whitespace-nowrap sticky right-0 z-20 bg-slate-50 border-l border-slate-200/80 shadow-[-4px_0_8px_-6px_rgba(15,23,42,0.14)]">Aksi</th>
+                        <tr class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 text-[11px]">
+                            <th class="py-2 px-1 text-center whitespace-nowrap">No</th>
+                            <th class="py-2 px-1.5 text-left whitespace-nowrap">Tanggal</th>
+                            <th class="py-2 px-2 text-left">Uraian</th>
+                            <th class="py-2 px-1 text-center whitespace-nowrap">No. Bukti</th>
+                            <th class="py-2 px-1.5 text-left whitespace-nowrap">Kode</th>
+                            <th class="py-2 px-1 text-center whitespace-nowrap">Kategori</th>
+                            <th class="py-2 px-1 text-right whitespace-nowrap">Debit</th>
+                            <th class="py-2 px-1 text-right whitespace-nowrap">Kredit</th>
+                            <th class="py-2 px-1.5 text-right whitespace-nowrap">Saldo</th>
+                            <th class="py-2 px-1.5 text-center whitespace-nowrap sticky right-0 z-20 bg-slate-50 border-l border-slate-200/80 shadow-[-4px_0_8px_-6px_rgba(15,23,42,0.14)]">Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="draft-arkas-tbody" class="divide-y divide-slate-100"></tbody>
@@ -809,28 +809,28 @@
 
     <!-- TAB 1.3: DATA PENYEDIA -->
     <div id="spj-pane-penyedia" class="hidden">
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="spj-card p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div>
-                    <h3 class="font-bold text-sm text-slate-800">Database Penyedia / Toko / CV</h3>
-                    <p class="text-xs text-slate-500">Digunakan otomatis untuk Workplan, Pembandingan, Negosiasi, Surat Pesanan, Pemeriksaan, dan BAST SIPLah.</p>
+                    <h3 class="font-bold text-sm text-slate-900">Database Penyedia / Toko / CV</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Digunakan otomatis untuk Workplan, Pembandingan, Negosiasi, Surat Pesanan, Pemeriksaan, dan BAST SIPLah.</p>
                 </div>
-                <button type="button" onclick="openVendorModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white border border-transparent">
-                    <i class="fa-solid fa-plus"></i> Tambah Penyedia
+                <button type="button" onclick="openVendorModal()" class="h-9 px-3.5 rounded-[10px] text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 bg-[#0d5da6] hover:bg-[#0b4f90] text-white shadow-2xs transition">
+                    <i class="fa-solid fa-plus text-[11px]"></i><span>Tambah Penyedia</span>
                 </button>
             </div>
-            <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                <table class="w-full text-xs border-collapse">
+            <div class="vendor-table-wrap overflow-x-auto rounded-xl">
+                <table id="spj-vendor-table" class="excel-grid vendor-grid-table w-full text-xs border-collapse">
                     <thead>
-                        <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
-                            <th class="py-2.5 px-3 text-left">Nama Penyedia / Toko</th>
-                            <th class="py-2.5 px-3 text-left">Pimpinan / Pemilik</th>
+                        <tr>
+                            <th class="py-2.5 px-3 text-left w-[22%]">Nama Penyedia / Toko</th>
+                            <th class="py-2.5 px-3 text-left w-[20%]">Pimpinan / Pemilik</th>
                             <th class="py-2.5 px-3 text-left">Alamat</th>
-                            <th class="py-2.5 px-3 text-left">NPWP / Telp</th>
+                            <th class="py-2.5 px-3 text-left w-[19%]">NPWP / Telp</th>
                             <th class="py-2.5 px-3 text-center w-24">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody id="spj-vendor-tbody" class="divide-y divide-slate-100"></tbody>
+                    <tbody id="spj-vendor-tbody"></tbody>
                 </table>
             </div>
         </div>

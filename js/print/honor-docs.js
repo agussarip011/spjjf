@@ -4,7 +4,7 @@ function buildListrikBuktiDocHtml(per, extraClass = '') {
     const lCfg = appState.listrikConfig || {};
     const ks = getKepalaSekolahForPrint();
     const bend = getBendaharaForPrint();
-    const recs = (Array.isArray(per?.recipients) && per.recipients.length > 0 ? per.recipients : (appState.listrikRecipients || [])).filter(r => r.aktif !== false);
+    const recs = (Array.isArray(per?.recipients) ? per.recipients : (appState.listrikRecipients || [])).filter(r => r.aktif !== false);
     const totals = getActiveHonorTotals(recs);
     const tglDok = per?.tanggal || per?.tanggalLunas || '';
     const tglLunas = per?.tanggalLunas || per?.tanggal || '';
@@ -237,7 +237,7 @@ function buildHonorDaftarDocHtml(per, extraClass = '', modeOverride = null) {
     const sc = appState.school;
     const ks = getKepalaSekolahForPrint();
     const bend = getBendaharaForPrint();
-    const perRecs = (Array.isArray(per?.recipients) && per.recipients.length > 0) ? per.recipients : appState[modeCfg.recKey];
+    const perRecs = Array.isArray(per?.recipients) ? per.recipients : (appState[modeCfg.recKey] || []);
     const activeRecs = perRecs.filter(r => r.aktif);
     const totals = getActiveHonorTotals(perRecs);
     const cfg = appState.layout?.honor?.daftar || getDefaultLayout().honor.daftar;
@@ -251,9 +251,9 @@ function buildHonorDaftarDocHtml(per, extraClass = '', modeOverride = null) {
         if (isKuota) {
             return `<tr>
                 <td class="text-center">${no}</td>
-                <td class="bold" style="padding:4px 6px;">${esc(r.nama)}</td>
-                <td class="text-center" style="padding:4px 5px; overflow-wrap:anywhere;">${esc(r.nuptk || '-')}</td>
-                <td class="text-center" style="padding:4px 5px; overflow-wrap:anywhere;">${esc(r.jabatan)}</td>
+                <td class="bold" style="padding:4px 6px; white-space:normal; overflow-wrap:anywhere; word-break:break-word;">${esc(r.nama)}</td>
+                <td class="text-center" style="padding:4px 5px; white-space:normal; overflow-wrap:anywhere; word-break:break-word;">${esc(r.nuptk || '-')}</td>
+                <td class="text-center" style="padding:4px 5px; white-space:normal; overflow-wrap:anywhere; word-break:break-word;">${esc(r.jabatan)}</td>
                 <td class="ttd-l"><div style="height:${cfg.rowH || 36}px;">${odd ? no + '.' : ''}</div></td>
                 <td class="ttd-r"><div style="height:${cfg.rowH || 36}px;">${!odd ? no + '.' : ''}</div></td>
             </tr>`;
@@ -354,11 +354,11 @@ function buildHonorKwitansiDocHtml(per, extraClass = '', modeOverride = null) {
     const sc = appState.school;
     const ks = getKepalaSekolahForPrint();
     const bend = getBendaharaForPrint();
-    const perRecs = (Array.isArray(per?.recipients) && per.recipients.length > 0) ? per.recipients : appState[modeCfg.recKey];
+    const perRecs = Array.isArray(per?.recipients) ? per.recipients : (appState[modeCfg.recKey] || []);
     const activeRecs = perRecs.filter(r => r.aktif);
     const totals = getActiveHonorTotals(perRecs);
     const cfg = appState.layout?.honor?.kwitansi || getDefaultLayout().honor.kwitansi;
-    const penerima = activeRecs.length === 1 ? activeRecs[0].nama : `${activeRecs[0]?.nama || '-'}, dkk (${totals.count} Orang)`;
+    const penerima = activeRecs.length === 0 ? '-' : (activeRecs.length === 1 ? activeRecs[0].nama : `${activeRecs[0]?.nama || '-'}, dkk (${totals.count} Orang)`);
     const tglDok = per?.tanggal || per?.tanggalLunas || '';
     const tglLunas = per?.tanggalLunas || per?.tanggal || '';
 
@@ -576,7 +576,7 @@ function buildEkskulFotoDocHtml(per, extraClass = '') {
     const bend = getBendaharaForPrint();
     const tglDok = per?.tanggal || per?.tanggalLunas || '';
     const tglLunas = per?.tanggalLunas || per?.tanggal || '';
-    const perRecs = (Array.isArray(per?.recipients) && per.recipients.length > 0) ? per.recipients : (appState.ekskulRecipients || []);
+    const perRecs = Array.isArray(per?.recipients) ? per.recipients : (appState.ekskulRecipients || []);
     const activeRecs = perRecs.filter(r => r.aktif);
     const pembinaListStr = activeRecs.length
         ? activeRecs.map(r => `${r.nama} (${r.jabatan || 'Pembina'})`).join(', ')
@@ -651,174 +651,59 @@ function buildEkskulFotoDocHtml(per, extraClass = '') {
     </div>`;
 }
 
-// ==================== SHEET 3 DATA PENDUKUNG: BUKU PEMBANTU (BANK, KAS TUNAI, PAJAK) & BERITA ACARA KAS ====================
+// ==================== SHEET 3 DATA PENDUKUNG: REGISTER PENUTUPAN KAS, BA PEMERIKSAAN KAS, PENGADUAN & KRITIK-SARAN ====================
 function updateBukuPembantuConfig(field, val) {
     const cfg = ensurePajakState();
     cfg['buku_' + field] = val;
+    if (field === 'bulan') {
+        cfg.buku_tglTutupCustom = '';
+    }
     saveState();
     renderBukuPembantuView();
 }
 
-function computeBukuPembantuAndBaKasData() {
-    const cfg = ensurePajakState();
-    const yr = typeof getBkuAnnualYear === 'function' ? getBkuAnnualYear() : (appState.school?.tahun || '2026');
-    const jenisBuku = cfg.buku_jenisBuku || 'bank';
-    const ledgerAll = (appState.bkuLedger || []).filter(r => String(r.bulanKey || '').startsWith(yr + '-'));
+function _formatEndOfMonthIso(yearNum, month1Based) {
+    const dt = new Date(yearNum, month1Based, 0);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
 
-    const workedMonths = [];
-    for (let m = 1; m <= 12; m++) {
-        const mk = `${yr}-${String(m).padStart(2, '0')}`;
-        if (ledgerAll.some(r => r.bulanKey === mk)) workedMonths.push(mk);
-    }
-    const defaultMonth = workedMonths.length > 0 ? workedMonths[workedMonths.length - 1] : `${yr}-01`;
-    let selBulan = cfg.buku_bulan || defaultMonth;
-    if (jenisBuku === 'bakas' && selBulan === 'all') selBulan = defaultMonth;
+function _formatBaKasOpeningSentence(tglIso) {
+    const dt = parseIsoDateLocal(tglIso) || new Date();
+    const hariStr = NAMA_HARI[dt.getDay()] || 'Senin';
+    const tglTerbilang = (typeof terbilangNum === 'function' ? terbilangNum(dt.getDate()) : String(dt.getDate()))
+        .replace(/\s+/g, ' ').trim().toLowerCase();
+    const bulanNama = NAMA_BULAN[dt.getMonth()] || 'Januari';
+    const thnRaw = (typeof terbilangNum === 'function' ? terbilangNum(dt.getFullYear()) : String(dt.getFullYear()))
+        .replace(/\s+/g, ' ').trim().toLowerCase();
+    const tahunTerbilang = thnRaw ? (thnRaw.charAt(0).toUpperCase() + thnRaw.slice(1)) : String(dt.getFullYear());
+    return `Pada hari ini ${hariStr} tanggal ${tglTerbilang} bulan ${bulanNama} tahun ${tahunTerbilang}. Yang bertanda tangan di bawah ini, kami Kepala Sekolah yang ditunjuk berdasarkan Surat Keputusan Nomor :`;
+}
 
-    // Peta NTPN per bulan + nominal pajak untuk penautan otomatis di Buku Pembantu Pajak
-    const pajakPool = (appState.pajakItems || []).slice();
-    const usedPajakIds = new Set();
+function _resolveJenjangLongName(sekolahNama, jenjangCfg) {
+    const code = String(jenjangCfg || (typeof detectSchoolJenjang === 'function' ? detectSchoolJenjang(sekolahNama) : 'SD') || 'SD').trim().toUpperCase();
+    const map = {
+        'SD': 'Sekolah Dasar',
+        'SMP': 'Sekolah Menengah Pertama',
+        'MI': 'Madrasah Ibtidaiyah',
+        'MTS': 'Madrasah Tsanawiyah',
+        'SMA': 'Sekolah Menengah Atas',
+        'SMK': 'Sekolah Menengah Kejuruan',
+        'PAUD/TK': 'Taman Kanak-Kanak / PAUD',
+        'SLB': 'Sekolah Luar Biasa'
+    };
+    return map[code] || 'Sekolah Dasar';
+}
 
-    let bankBal = 0;
-    let tunaiBal = 0;
-    let pajakBal = 0;
-    const byMonth = {};
+function _formatPejabatSkWilayah(kotaRaw) {
+    const s = String(kotaRaw || 'Bandung Barat').replace(/\s+/g, ' ').trim();
+    if (/^kota\s+/i.test(s)) return `Wali Kota ${s.replace(/^kota\s+/i, '').trim()}`;
+    return `Bupati ${s.replace(/^(?:kabupaten|kab\.?)\s+/i, '').trim()}`;
+}
 
-    for (let m = 1; m <= 12; m++) {
-        const mk = `${yr}-${String(m).padStart(2, '0')}`;
-        const mRows = ledgerAll.filter(r => r.bulanKey === mk);
-        const bankOpen = bankBal;
-        const tunaiOpen = tunaiBal;
-        const pajakOpen = pajakBal;
-        const bankEntries = [];
-        const tunaiEntries = [];
-        const pajakEntries = [];
-
-        mRows.forEach(r => {
-            const u = String(r.uraian || '').trim();
-            const bnu = String(r.noBukti || '').trim().toUpperCase();
-            const pen = Math.round(Number(r.penerimaan) || 0);
-            const peng = Math.round(Number(r.pengeluaran) || 0);
-            const rt = r.rowType || '';
-
-            // Lewati baris saldo pindahan antar bulan kecuali saldo awal murni di Januari sebelum BBU
-            if (rt === 'saldo_awal' || /^saldo\s+(bank|tunai|kas|awal|bulan)/i.test(u)) {
-                if (m === 1 && pen > 0 && bankBal === 0 && tunaiBal === 0) {
-                    if (/tunai/i.test(u)) tunaiBal += pen;
-                    else bankBal += pen;
-                }
-                return;
-            }
-
-            if (rt === 'pajak') {
-                let jenisCol = 'pph23';
-                if (/ppn/i.test(u)) jenisCol = 'ppn';
-                else if (/pph\s*(pasal\s*)?21/i.test(u)) jenisCol = 'pph21';
-                else if (/pph\s*(pasal\s*)?22/i.test(u)) jenisCol = 'pph22';
-
-                let ntpnStr = '';
-                if (peng > 0) {
-                    const matchedPjk = pajakPool.filter(p => !usedPajakIds.has(p.id) && p.bulanKey === mk && (p.jenisPajak || 'pph23') === jenisCol);
-                    const exact = matchedPjk.find(p => Math.round(Number(p.nominalPajak) || 0) === peng);
-                    if (exact) {
-                        usedPajakIds.add(exact.id);
-                        ntpnStr = exact.ntpn || '';
-                    } else if (matchedPjk.length > 0) {
-                        let sumAcc = 0;
-                        const picked = [];
-                        for (const cand of matchedPjk) {
-                            if (sumAcc + Math.round(Number(cand.nominalPajak) || 0) <= peng) {
-                                sumAcc += Math.round(Number(cand.nominalPajak) || 0);
-                                picked.push(cand);
-                                if (sumAcc === peng) break;
-                            }
-                        }
-                        picked.forEach(x => usedPajakIds.add(x.id));
-                        ntpnStr = Array.from(new Set(picked.map(x => x.ntpn).filter(Boolean))).join(', ');
-                    }
-                }
-
-                pajakBal += (pen - peng);
-                pajakEntries.push({
-                    tanggal: r.tanggal,
-                    kodeKegiatan: r.program || '',
-                    kodeRekening: r.rekening || '',
-                    noBukti: r.noBukti || '-',
-                    uraian: u + (ntpnStr ? ` (NTPN: ${ntpnStr})` : ''),
-                    ntpn: ntpnStr,
-                    jenisCol,
-                    penerimaan: pen,
-                    pengeluaran: peng,
-                    saldo: pajakBal
-                });
-                return;
-            }
-
-            if (rt === 'mutasi_kas') {
-                if (/tarik\s+tunai/i.test(u) || (peng > 0 && pen === 0 && !/setor\s+tunai/i.test(u))) {
-                    bankBal -= peng;
-                    bankEntries.push({
-                        tanggal: r.tanggal, kodeKegiatan: r.program || '', kodeRekening: r.rekening || '',
-                        noBukti: r.noBukti || '-', uraian: u, penerimaan: 0, pengeluaran: peng, saldo: bankBal
-                    });
-                } else if (/pergeseran\s+uang/i.test(u) || (pen > 0 && peng === 0 && !/setor\s+tunai/i.test(u))) {
-                    tunaiBal += pen;
-                    tunaiEntries.push({
-                        tanggal: r.tanggal, kodeKegiatan: r.program || '', kodeRekening: r.rekening || '',
-                        noBukti: r.noBukti || '-', uraian: u, penerimaan: pen, pengeluaran: 0, saldo: tunaiBal
-                    });
-                } else if (/setor\s+tunai/i.test(u)) {
-                    if (peng > 0) {
-                        tunaiBal -= peng;
-                        tunaiEntries.push({ tanggal: r.tanggal, kodeKegiatan: '', kodeRekening: '', noBukti: r.noBukti || '-', uraian: u, penerimaan: 0, pengeluaran: peng, saldo: tunaiBal });
-                    }
-                    if (pen > 0) {
-                        bankBal += pen;
-                        bankEntries.push({ tanggal: r.tanggal, kodeKegiatan: '', kodeRekening: '', noBukti: r.noBukti || '-', uraian: u, penerimaan: pen, pengeluaran: 0, saldo: bankBal });
-                    }
-                }
-                return;
-            }
-
-            if (rt === 'penerimaan_dana' || rt === 'bunga_bank') {
-                bankBal += (pen - peng);
-                bankEntries.push({
-                    tanggal: r.tanggal, kodeKegiatan: r.program || '', kodeRekening: r.rekening || '',
-                    noBukti: r.noBukti || '-', uraian: u, penerimaan: pen, pengeluaran: peng, saldo: bankBal
-                });
-                return;
-            }
-
-            // Belanja: BPU masuk Kas Tunai, BNU masuk Bank (CMS Non-Tunai)
-            if (/^BPU/i.test(bnu)) {
-                tunaiBal += (pen - peng);
-                tunaiEntries.push({
-                    tanggal: r.tanggal, kodeKegiatan: r.program || '', kodeRekening: r.rekening || '',
-                    noBukti: r.noBukti || '-', uraian: u, penerimaan: pen, pengeluaran: peng, saldo: tunaiBal
-                });
-            } else if (pen > 0 || peng > 0) {
-                bankBal += (pen - peng);
-                bankEntries.push({
-                    tanggal: r.tanggal, kodeKegiatan: r.program || '', kodeRekening: r.rekening || '',
-                    noBukti: r.noBukti || '-', uraian: u, penerimaan: pen, pengeluaran: peng, saldo: bankBal
-                });
-            }
-        });
-
-        const lastBkuRow = mRows.length > 0 ? mRows[mRows.length - 1] : null;
-        const bkuClosing = lastBkuRow ? Math.round(Number(lastBkuRow.saldo) || 0) : (bankBal + tunaiBal);
-        byMonth[mk] = {
-            mk,
-            monthIdx: m - 1,
-            monthName: NAMA_BULAN[m - 1],
-            bankOpen, bankEntries, bankClose: bankBal,
-            tunaiOpen, tunaiEntries, tunaiClose: tunaiBal,
-            pajakOpen, pajakEntries, pajakClose: pajakBal,
-            bkuClose: bkuClosing,
-            lastDate: lastBkuRow?.tanggal || `${mk}-${new Date(parseInt(yr, 10) || 2026, m, 0).getDate()}`
-        };
-    }
-
-    return { yr, jenisBuku, selBulan, workedMonths, byMonth, cfg };
+function _stripNipPrefix(nipStr) {
+    const s = String(nipStr || '').trim();
+    if (!s || s === '-' || /^NIP\.?\s*-?$/i.test(s)) return '-';
+    return s.replace(/^NIP\.?\s*/i, '').trim() || '-';
 }
 
 function decomposeCashDenominations(amount) {
@@ -833,182 +718,688 @@ function decomposeCashDenominations(amount) {
         rem -= kpg * nom;
         return { nom, qty: kpg, sub: kpg * nom };
     });
-    return { kertas, logam };
+    const subKertas = kertas.reduce((s, d) => s + d.sub, 0);
+    const subLogam = logam.reduce((s, d) => s + d.sub, 0);
+    return { kertas, logam, subKertas, subLogam, totalFisik: subKertas + subLogam, sisaReceh: rem };
 }
 
-function buildBukuPembantuOrBaKasDocHtml(extraClass = '') {
+function _computeMonthlyKasMap(ledgerRows, yr, yrNum, selBulan, customDateIso) {
+    let bankBal = 0;
+    let tunaiBal = 0;
+    let pajakBal = 0;
+    const byMonth = {};
+
+    for (let m = 1; m <= 12; m++) {
+        const mk = `${yr}-${String(m).padStart(2, '0')}`;
+        const mRows = ledgerRows.filter(r => r.bulanKey === mk);
+        const bankOpen = bankBal;
+        const tunaiOpen = tunaiBal;
+        const pajakOpen = pajakBal;
+        const openTotal = bankOpen + tunaiOpen + pajakOpen;
+
+        let janSaldoAwal = 0;
+        let terimaBaru = 0;
+        let pengBelanja = 0;
+        let pajakIn = 0;
+        let pajakOut = 0;
+        let txCount = 0;
+
+        mRows.forEach(r => {
+            const u = String(r.uraian || '').trim();
+            const bnu = String(r.noBukti || '').trim().toUpperCase();
+            const pen = Math.round(Number(r.penerimaan) || 0);
+            const peng = Math.round(Number(r.pengeluaran) || 0);
+            const rt = r.rowType || '';
+
+            if (rt === 'saldo_awal' || /^saldo\s+(bank|tunai|kas|awal|bulan)/i.test(u)) {
+                if (m === 1 && pen > 0 && bankBal === 0 && tunaiBal === 0 && pajakBal === 0) {
+                    if (/tunai/i.test(u)) tunaiBal += pen;
+                    else bankBal += pen;
+                    janSaldoAwal += pen;
+                }
+                return;
+            }
+
+            if (rt === 'pajak') {
+                pajakIn += pen;
+                pajakOut += peng;
+                pajakBal += (pen - peng);
+                if (pen > 0 || peng > 0) txCount++;
+                return;
+            }
+
+            if (rt === 'mutasi_kas') {
+                if (/tarik\s+tunai/i.test(u) || (peng > 0 && pen === 0 && !/setor\s+tunai/i.test(u))) {
+                    bankBal -= peng;
+                } else if (/pergeseran\s+uang/i.test(u) || (pen > 0 && peng === 0 && !/setor\s+tunai/i.test(u))) {
+                    tunaiBal += pen;
+                } else if (/setor\s+tunai/i.test(u)) {
+                    if (peng > 0) tunaiBal -= peng;
+                    if (pen > 0) bankBal += pen;
+                }
+                return;
+            }
+
+            if (rt === 'terima_dana' || rt === 'penerimaan_dana' || rt === 'bunga_bank') {
+                bankBal += (pen - peng);
+                terimaBaru += pen;
+                pengBelanja += peng;
+                if (pen > 0 || peng > 0) txCount++;
+                return;
+            }
+
+            if (/^BPU/i.test(bnu)) {
+                tunaiBal += (pen - peng);
+            } else if (pen > 0 || peng > 0) {
+                bankBal += (pen - peng);
+            }
+            terimaBaru += pen;
+            pengBelanja += peng;
+            if (pen > 0 || peng > 0) txCount++;
+        });
+
+        const netPajakIn = Math.max(0, pajakIn - pajakOut);
+        const netPajakOut = Math.max(0, pajakOut - pajakIn);
+        const totalPenerimaan = openTotal + janSaldoAwal + terimaBaru + netPajakIn;
+        const totalPengeluaran = pengBelanja + netPajakOut;
+        const saldoBuku = totalPenerimaan - totalPengeluaran;
+
+        const denoms = decomposeCashDenominations(tunaiBal);
+        const subKertas = denoms.subKertas;
+        const subLogam = denoms.subLogam;
+        const subBankPajak = bankBal + pajakBal;
+        const saldoKasB = subKertas + subLogam + subBankPajak;
+        const perbedaanAB = saldoBuku - saldoKasB;
+
+        const lastBkuRow = mRows.length > 0 ? mRows[mRows.length - 1] : null;
+        const bkuClose = lastBkuRow ? Math.round(Number(lastBkuRow.saldo) || 0) : (bankBal + tunaiBal + pajakBal);
+        const tglTutupAutoIso = _formatEndOfMonthIso(yrNum, m);
+        const tglTutupLaluIso = _formatEndOfMonthIso(yrNum, m - 1);
+        const tglTutupIso = (mk === selBulan && /^\d{4}-\d{2}-\d{2}$/.test(customDateIso))
+            ? customDateIso
+            : tglTutupAutoIso;
+
+        byMonth[mk] = {
+            mk,
+            monthIdx: m - 1,
+            monthName: NAMA_BULAN[m - 1],
+            bankOpen, bankClose: bankBal,
+            tunaiOpen, tunaiClose: tunaiBal,
+            pajakOpen, pajakClose: pajakBal,
+            openTotal,
+            terimaBaru,
+            totalPenerimaan,
+            totalPengeluaran,
+            saldoBuku,
+            denoms,
+            subKertas,
+            subLogam,
+            subBankPajak,
+            saldoKasB,
+            perbedaanAB,
+            bkuClose,
+            txCount,
+            tglTutupAutoIso,
+            tglTutupIso,
+            tglTutupLaluIso,
+            baKalimatPembuka: _formatBaKasOpeningSentence(tglTutupIso)
+        };
+    }
+    return byMonth;
+}
+
+function computeBukuPembantuAndBaKasData() {
+    const cfg = ensurePajakState();
+    const yr = typeof getBkuAnnualYear === 'function' ? getBkuAnnualYear() : (appState.school?.tahun || '2026');
+    const yrNum = parseInt(yr, 10) || 2026;
+    const jenisBuku = ['register', 'bakas', 'pengaduan', 'kritik'].includes(cfg.buku_jenisBuku)
+        ? cfg.buku_jenisBuku
+        : 'register';
+    const sumberDana = ['BOS REGULER', 'SILPA REGULER', 'BOS KINERJA'].includes(cfg.buku_sumberDana)
+        ? cfg.buku_sumberDana
+        : 'BOS REGULER';
+
+    const ledgerAll = (appState.bkuLedger || []).filter(r => String(r.bulanKey || '').startsWith(yr + '-'));
+    const workedMonths = [];
+    for (let m = 1; m <= 12; m++) {
+        const mk = `${yr}-${String(m).padStart(2, '0')}`;
+        if (ledgerAll.some(r => r.bulanKey === mk)) workedMonths.push(mk);
+    }
+
+    const defaultMonth = workedMonths.length > 0 ? workedMonths[workedMonths.length - 1] : `${yr}-01`;
+    let selBulan = String(cfg.buku_bulan || '').trim();
+    if (!new RegExp(`^${yr}-(0[1-9]|1[0-2])$`).test(selBulan)) {
+        selBulan = defaultMonth;
+    }
+
+    const customDateIso = String(cfg.buku_tglTutupCustom || '').trim();
+    const activeLedger = sumberDana === 'BOS REGULER'
+        ? ledgerAll
+        : (sumberDana === 'SILPA REGULER'
+            ? ledgerAll.filter(r => /silpa/i.test(`${r.sumberDana || ''} ${r.uraian || ''}`))
+            : ledgerAll.filter(r => /kinerja/i.test(`${r.sumberDana || ''} ${r.uraian || ''}`)));
+
+    const byMonth = _computeMonthlyKasMap(activeLedger, yr, yrNum, selBulan, customDateIso);
+    const byMonthBosReguler = sumberDana === 'BOS REGULER'
+        ? byMonth
+        : _computeMonthlyKasMap(ledgerAll, yr, yrNum, selBulan, customDateIso);
+    const byMonthSilpa = sumberDana === 'SILPA REGULER'
+        ? byMonth
+        : _computeMonthlyKasMap(
+            ledgerAll.filter(r => /silpa/i.test(`${r.sumberDana || ''} ${r.uraian || ''}`)),
+            yr, yrNum, selBulan, customDateIso
+        );
+
+    return { yr, yrNum, jenisBuku, sumberDana, selBulan, workedMonths, byMonth, byMonthBosReguler, byMonthSilpa, cfg };
+}
+
+function buildBukuPembantuOrBaKasDocHtml(extraClass = '', forcedJenis = '') {
     const data = computeBukuPembantuAndBaKasData();
-    const { yr, jenisBuku, selBulan, byMonth, cfg } = data;
+    const { yr, jenisBuku, sumberDana, selBulan, byMonth, cfg } = data;
+    const activeJenis = ['register', 'bakas', 'pengaduan', 'kritik'].includes(forcedJenis) ? forcedJenis : jenisBuku;
+    const mObj = byMonth[selBulan] || byMonth[`${yr}-01`];
     const sc = appState.school || {};
     const ks = getKepalaSekolahForPrint();
     const bend = getBendaharaForPrint();
-    const rawKec = String(sc.kecamatan || 'Cikalongwetan').trim();
-    const rawKab = String(sc.kota || 'Bandung Barat').trim();
-    const namaBank = cfg.buku_namaBank || 'BANK BJB';
-    const bdr = 'border:1px solid #000; padding:3.5px 5px; vertical-align:top;';
+    const sekolahUp = String(sc.sekolah || 'SD NEGERI CIPTAGUMATI').trim().toUpperCase();
+    const kecUp = String(sc.kecamatan || 'CIKALONGWETAN').replace(/^kecamatan\s+/i, '').trim().toUpperCase();
+    const kotaClean = String(sc.kota || 'Bandung Barat').replace(/^(?:kabupaten|kab\.?)\s+/i, '').trim();
+    const bulanUp = mObj.monthName.toUpperCase();
+    const tglTutupId = fmtDateId(mObj.tglTutupIso);
+    const tglTutupLaluId = fmtDateId(mObj.tglTutupLaluIso);
+    const skKepsekRaw = String(cfg.buku_skKepsek || '').trim();
+    const skBendRaw = String(cfg.buku_skBendahara || '').trim();
+    const pejabatWilayah = _formatPejabatSkWilayah(sc.kota || 'Bandung Barat');
+    const jenjangLong = _resolveJenjangLongName(sc.sekolah, cfg.jenjang);
 
-    // 4. BERITA ACARA PEMERIKSAAN KAS BULANAN (PORTRAIT)
-    if (jenisBuku === 'bakas') {
-        const mObj = byMonth[selBulan] || byMonth[`${yr}-01`];
-        const mIdx = mObj.monthIdx;
-        const lastDay = new Date(parseInt(yr, 10) || 2026, mIdx + 1, 0);
-        const hariStr = NAMA_HARI[lastDay.getDay()] || 'Senin';
-        const tglTutupIso = `${selBulan}-${String(lastDay.getDate()).padStart(2, '0')}`;
-        const noBa = (cfg.buku_nomorBa || '').trim() || `421.2/BA-KAS/${ROMAWI_BULAN[mIdx]}/${yr}`;
-        const saldoKasTunai = mObj.tunaiClose;
-        const saldoBank = mObj.bankClose;
-        const totalKas = saldoKasTunai + saldoBank;
-        const saldoBku = mObj.bkuClose;
-        const selisih = Math.abs(saldoBku - totalKas);
-        const denoms = decomposeCashDenominations(saldoKasTunai);
+    // 1. REGISTER PENUTUPAN KAS (PORTRAIT)
+    if (activeJenis === 'register') {
+        const kertasRows = mObj.denoms.kertas.map((d, idx) => `
+            <tr>
+                <td style="width:24px; padding:2px 2px; vertical-align:middle;">${idx === 0 ? '1.' : ''}</td>
+                <td style="width:142px; padding:2px 4px;">Lembaran uang kertas</td>
+                <td style="width:94px; padding:2px 4px; text-align:right; white-space:nowrap;">Rp ${fmtRp(d.nom, false)},-</td>
+                <td style="width:46px; padding:2px 6px; text-align:right;">${d.qty}</td>
+                <td style="width:92px; padding:2px 4px;">Lembar</td>
+                <td style="width:28px; padding:2px 2px; text-align:right;">Rp</td>
+                <td style="width:108px; padding:2px 4px; text-align:right; white-space:nowrap;">${fmtRp(d.sub, false)}</td>
+            </tr>`).join('');
 
-        const kertasRows = denoms.kertas.map(d =>
-            `<tr><td style="padding:1.5px 4px;">Uang kertas pecahan Rp ${fmtRp(d.nom, false)}</td><td style="width:75px; text-align:right;">${d.qty} Lembar</td><td style="width:24px; text-align:center;">= Rp</td><td style="width:95px; text-align:right;">${fmtRp(d.sub, false)}</td></tr>`
-        ).join('');
-        const logamRows = denoms.logam.map(d =>
-            `<tr><td style="padding:1.5px 4px;">Uang logam pecahan Rp ${fmtRp(d.nom, false)}</td><td style="text-align:right;">${d.qty} Keping</td><td style="text-align:center;">= Rp</td><td style="text-align:right;">${fmtRp(d.sub, false)}</td></tr>`
-        ).join('');
+        const logamRows = mObj.denoms.logam.map((d, idx) => `
+            <tr>
+                <td style="padding:2px 2px; vertical-align:middle;">${idx === 0 ? '2.' : ''}</td>
+                <td style="padding:2px 4px;">Keping uang logam</td>
+                <td style="padding:2px 4px; text-align:right; white-space:nowrap;">Rp ${fmtRp(d.nom, false)},-</td>
+                <td style="padding:2px 6px; text-align:right;">${d.qty}</td>
+                <td style="padding:2px 4px;">Keping</td>
+                <td style="padding:2px 2px; text-align:right;">Rp</td>
+                <td style="padding:2px 4px; text-align:right; white-space:nowrap;">${fmtRp(d.sub, false)}</td>
+            </tr>`).join('');
+
+        const penjelasanHtml = mObj.perbedaanAB === 0
+            ? `<span style="display:inline-block; width:100%; border-bottom:1px dotted #000;">&nbsp;</span>`
+            : `<span>disebabkan tidak ada pecahan uang Rp ${fmtRp(Math.abs(mObj.perbedaanAB), false)} rupiah pada saat transaksi.</span>`;
 
         return `
-        <div class="doc-page is-portrait ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; font-size:9.2pt; color:#000; line-height:1.4;">
-            ${buildKopHtml()}
-            <div style="text-align:center; margin:8px 0 10px;">
-                <div style="font-weight:bold; font-size:11pt; text-decoration:underline;">BERITA ACARA PEMERIKSAAN KAS</div>
-                <div style="font-size:9pt; font-weight:bold;">Nomor : ${esc(noBa)}</div>
+        <div class="doc-page is-portrait ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; font-size:9.3pt; color:#000; line-height:1.38; padding:14mm 16mm;">
+            <div style="text-align:center; font-weight:bold; font-size:10.8pt; line-height:1.4; margin-bottom:12px;">
+                <div>REGISTER PENUTUPAN KAS</div>
+                <div>${esc(sumberDana)}</div>
+                <div>PERIODE : BULAN ${esc(bulanUp)} ${esc(yr)}</div>
             </div>
-            <p style="text-align:justify; margin-bottom:8px;">Pada hari ini <strong>${esc(hariStr)}</strong> tanggal <strong>${esc(fmtDateId(tglTutupIso))}</strong>, yang bertanda tangan di bawah ini:</p>
-            <table style="border-collapse:collapse; margin-left:14px; margin-bottom:8px; font-size:9pt;">
-                <tr><td style="width:120px; padding:1px 4px;">Nama</td><td>: <strong>${esc(ks.nama)}</strong></td></tr>
-                <tr><td style="padding:1px 4px;">NIP</td><td>: ${esc(ks.nip)}</td></tr>
-                <tr><td style="padding:1px 4px;">Jabatan</td><td>: Kepala ${esc(sc.sekolah)}</td></tr>
-            </table>
-            <p style="text-align:justify; margin-bottom:8px;">Sesuai dengan ketentuan pengelolaan Dana BOSP, telah melakukan pemeriksaan kas setempat pada Bendahara BOSP <strong>${esc(bend.nama)}</strong> (${esc(fmtNip(bend.nip))}). Berdasarkan hasil pemeriksaan bukti-bukti penerimaan dan pengeluaran Bulan <strong>${esc(mObj.monthName)} ${esc(yr)}</strong>, kedapatan posisi kas sebagai berikut:</p>
-            <div style="font-weight:bold; margin-bottom:3px;">I. Hasil Pemeriksaan Fisik Kas &amp; Rekening Bank:</div>
-            <div style="margin-left:10px; margin-bottom:4px; font-weight:bold; font-size:8.8pt;">A. Uang Kertas dan Uang Logam (Kas Tunai):</div>
-            <table style="width:94%; margin-left:18px; border-collapse:collapse; font-size:8.6pt; margin-bottom:6px;">
-                ${kertasRows}${logamRows}
-                <tr style="font-weight:bold; border-top:1px solid #000;"><td colspan="2" style="padding:3px 4px;">Sub Jumlah Uang Tunai di Brankas</td><td style="text-align:center;">= Rp</td><td style="text-align:right;">${fmtRp(saldoKasTunai, false)}</td></tr>
-            </table>
-            <table style="width:96%; margin-left:10px; border-collapse:collapse; font-size:9pt; margin-bottom:8px;">
-                <tr><td style="padding:2px 4px; font-weight:bold;">B. Saldo Rekening Koran / Buku Bank (${esc(namaBank)}${sc.rekeningSekolah ? ' - Rek. ' + esc(sc.rekeningSekolah) : ''})</td><td style="width:24px; text-align:center; font-weight:bold;">= Rp</td><td style="width:95px; text-align:right; font-weight:bold;">${fmtRp(saldoBank, false)}</td></tr>
-                <tr style="border-top:1.5px solid #000; background:#f8fafc;"><td style="padding:4px; font-weight:bold;">JUMLAH KAS HASIL PEMERIKSAAN (A + B)</td><td style="text-align:center; font-weight:bold;">= Rp</td><td style="text-align:right; font-weight:bold;">${fmtRp(totalKas, false)}</td></tr>
-                <tr><td style="padding:4px; font-weight:bold;">II. Saldo Menurut Buku Kas Umum (BKU) Bulan ${esc(mObj.monthName)} ${esc(yr)}</td><td style="text-align:center; font-weight:bold;">= Rp</td><td style="text-align:right; font-weight:bold;">${fmtRp(saldoBku, false)}</td></tr>
-                <tr style="border-top:1.5px solid #000; border-bottom:1.5px double #000;"><td style="padding:4px; font-weight:bold;">III. Perbedaan / Selisih Kas (Antara Fisik Kas &amp; Saldo BKU)</td><td style="text-align:center; font-weight:bold;">= Rp</td><td style="text-align:right; font-weight:bold;">${fmtRp(selisih, false)} (${selisih === 0 ? 'NIHIL' : 'SELISIH'})</td></tr>
-            </table>
-            <p style="font-size:8.7pt; margin-bottom:12px;">Penjelasan Selisih Kas : <strong>${selisih === 0 ? 'NIHIL (Saldo Buku Kas Umum sesuai 100% dengan jumlah Saldo Bank dan Kas Tunai).' : 'Periksa mutasi kas/bank.'}</strong></p>
-            <table style="width:100%; border-collapse:collapse; margin-top:10px; font-size:9pt; text-align:center;">
+
+            <table style="width:100%; border-collapse:collapse; font-size:9.2pt; margin-bottom:10px;">
                 <tr>
-                    <td style="width:50%; vertical-align:top;"><div>&nbsp;</div><div>Yang Diperiksa,</div><div style="font-weight:bold;">Bendahara BOSP</div><div style="height:52px;"></div><div style="font-weight:bold; text-decoration:underline;">${esc(bend.nama)}</div><div>${esc(fmtNip(bend.nip))}</div></td>
-                    <td style="width:50%; vertical-align:top;"><div>${esc(rawKec)}, ${esc(fmtDateId(tglTutupIso))}</div><div>Yang Memeriksa,</div><div style="font-weight:bold;">Kepala ${esc(sc.sekolah)}</div><div style="height:52px;"></div><div style="font-weight:bold; text-decoration:underline;">${esc(ks.nama)}</div><div>${esc(fmtNip(ks.nip))}</div></td>
+                    <td style="width:230px; padding:2.5px 4px;">Tanggal Penutupan Kas</td>
+                    <td style="width:14px; text-align:center;">:</td>
+                    <td colspan="3" style="padding:2.5px 4px;">${esc(tglTutupId)}</td>
+                </tr>
+                <tr>
+                    <td style="padding:2.5px 4px;">Nama Penutup Kas (Pemegang kas)</td>
+                    <td style="text-align:center;">:</td>
+                    <td colspan="3" style="padding:2.5px 4px; font-weight:bold;">${esc(bend.nama)}</td>
+                </tr>
+                <tr>
+                    <td style="padding:2.5px 4px;">Tanggal penutupan Kas yang lalu</td>
+                    <td style="text-align:center;">:</td>
+                    <td colspan="3" style="padding:2.5px 4px;">${esc(tglTutupLaluId)}</td>
+                </tr>
+                <tr>
+                    <td style="padding:2.5px 4px;">Jumlah Total Penerimaan (D)</td>
+                    <td style="text-align:center;">:</td>
+                    <td style="width:28px; padding:2.5px 2px 2.5px 4px;">Rp</td>
+                    <td style="width:130px; padding:2.5px 4px; text-align:right; white-space:nowrap;">${fmtRp(mObj.totalPenerimaan, false)},-</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td style="padding:2.5px 4px;">Jumlah Total Pengeluaran (K)</td>
+                    <td style="text-align:center;">:</td>
+                    <td style="padding:2.5px 2px 2.5px 4px;">Rp</td>
+                    <td style="padding:2.5px 4px; text-align:right; white-space:nowrap;">${fmtRp(mObj.totalPengeluaran, false)},-</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td style="padding:2.5px 4px; font-weight:bold;">Saldo Buku (A = D - K)</td>
+                    <td style="text-align:center; font-weight:bold;">:</td>
+                    <td style="padding:2.5px 2px 2.5px 4px; font-weight:bold; border-top:1px solid #000;">Rp</td>
+                    <td style="padding:2.5px 4px; text-align:right; font-weight:bold; border-top:1px solid #000; white-space:nowrap;">${fmtRp(mObj.saldoBuku, false)},-</td>
+                    <td></td>
+                </tr>
+                <tr>
+                    <td style="padding:2.5px 4px; font-weight:bold;">Saldo Kas ( B )</td>
+                    <td style="text-align:center; font-weight:bold;">:</td>
+                    <td style="padding:2.5px 2px 2.5px 4px; font-weight:bold;">Rp</td>
+                    <td style="padding:2.5px 4px; text-align:right; font-weight:bold; white-space:nowrap;">${fmtRp(mObj.saldoKasB, false)},-</td>
+                    <td></td>
+                </tr>
+            </table>
+
+            <div style="margin:6px 0 4px 24px; font-size:9.2pt;">Saldo Kas B terdiri dari :</div>
+
+            <table style="width:100%; border-collapse:collapse; font-size:9pt;">
+                ${kertasRows}
+                <tr style="font-weight:bold;">
+                    <td colspan="4" style="padding:3px 4px;"></td>
+                    <td style="padding:3px 4px;">Sub Jumlah (1)</td>
+                    <td style="padding:3px 2px; text-align:right; border-top:1px solid #000;">Rp</td>
+                    <td style="padding:3px 4px; text-align:right; border-top:1px solid #000; white-space:nowrap;">${fmtRp(mObj.subKertas, false)}</td>
+                </tr>
+                <tr><td colspan="7" style="height:6px;"></td></tr>
+                ${logamRows}
+                <tr style="font-weight:bold;">
+                    <td colspan="4" style="padding:3px 4px;"></td>
+                    <td style="padding:3px 4px;">Sub Jumlah (2)</td>
+                    <td style="padding:3px 2px; text-align:right; border-top:1px solid #000;">Rp</td>
+                    <td style="padding:3px 4px; text-align:right; border-top:1px solid #000; white-space:nowrap;">${fmtRp(mObj.subLogam, false)}</td>
+                </tr>
+                <tr><td colspan="7" style="height:7px;"></td></tr>
+                <tr>
+                    <td style="padding:3px 2px;">3.</td>
+                    <td colspan="3" style="padding:3px 4px;">Saldo Bank, Surat Berharga, dll.</td>
+                    <td style="padding:3px 4px; font-weight:bold;">Sub Jumlah (3)</td>
+                    <td style="padding:3px 2px; text-align:right; font-weight:bold;">Rp</td>
+                    <td style="padding:3px 4px; text-align:right; font-weight:bold; white-space:nowrap;">${fmtRp(mObj.subBankPajak, false)}</td>
+                </tr>
+                <tr><td colspan="7" style="height:6px;"></td></tr>
+                <tr style="font-weight:bold;">
+                    <td colspan="4" style="padding:3.5px 4px;"></td>
+                    <td style="padding:3.5px 4px;">Jumlah ( 1 + 2 + 3 )</td>
+                    <td style="padding:3.5px 2px; text-align:right; border-top:1px solid #000; border-bottom:3px double #000;">Rp</td>
+                    <td style="padding:3.5px 4px; text-align:right; border-top:1px solid #000; border-bottom:3px double #000; white-space:nowrap;">${fmtRp(mObj.saldoKasB, false)}</td>
+                </tr>
+                <tr><td colspan="7" style="height:6px;"></td></tr>
+                <tr style="font-weight:bold;">
+                    <td></td>
+                    <td colspan="4" style="padding:3px 4px;">Perbedaan (A - B)</td>
+                    <td style="padding:3px 2px; text-align:right;">Rp</td>
+                    <td style="padding:3px 4px; text-align:right; white-space:nowrap;">${fmtRp(mObj.perbedaanAB, false)}</td>
+                </tr>
+            </table>
+
+            <table style="width:100%; border-collapse:collapse; font-size:9pt; margin-top:8px;">
+                <tr>
+                    <td style="width:24px;"></td>
+                    <td style="width:142px; padding:3px 4px; vertical-align:top;">Penjelasan Perbedaan</td>
+                    <td style="width:12px; padding:3px 2px; vertical-align:top;">:</td>
+                    <td style="padding:3px 4px; vertical-align:top;">${penjelasanHtml}</td>
+                </tr>
+            </table>
+
+            <table style="width:100%; border-collapse:collapse; margin-top:22px; font-size:9.2pt;">
+                <tr>
+                    <td style="width:52%; padding-left:24px; vertical-align:top;">
+                        <div>&nbsp;</div>
+                        <div>Yang diperiksa,</div>
+                        <div>Bendahara/Pemegang Kas,</div>
+                        <div style="height:64px;"></div>
+                        <div style="font-weight:bold; text-decoration:underline;">${esc(bend.nama)}</div>
+                        <div>${esc(bend.nip)}</div>
+                    </td>
+                    <td style="width:48%; padding-left:18px; vertical-align:top;">
+                        <div>Tanggal : ${esc(tglTutupId)}</div>
+                        <div>Yang memeriksa,</div>
+                        <div>Kepala Sekolah,</div>
+                        <div style="height:64px;"></div>
+                        <div style="font-weight:bold; text-decoration:underline;">${esc(ks.nama)}</div>
+                        <div>${esc(ks.nip)}</div>
+                    </td>
                 </tr>
             </table>
         </div>`;
     }
 
-    // 1..3: BUKU PEMBANTU BANK / KAS TUNAI / PAJAK (LANDSCAPE)
-    const monthsToInclude = selBulan === 'all'
-        ? Object.keys(byMonth).filter(mk => data.workedMonths.includes(mk))
-        : [selBulan];
-    const firstM = byMonth[monthsToInclude[0]] || byMonth[`${yr}-01`];
-    const lastM = byMonth[monthsToInclude[monthsToInclude.length - 1]] || firstM;
-    const periodeLabel = selBulan === 'all'
-        ? `JANUARI s/d ${lastM.monthName.toUpperCase()} TAHUN ${yr}`
-        : `BULAN : ${firstM.monthName.toUpperCase()} TAHUN ${yr}`;
+    // 2. BERITA ACARA PEMERIKSAAN KAS (PORTRAIT)
+    if (activeJenis === 'bakas') {
+        const skKepsekClean = skKepsekRaw ? (skKepsekRaw.endsWith('.') ? skKepsekRaw : skKepsekRaw + '.') : '';
+        const skKepsekHtml = skKepsekClean
+            ? `<strong>${esc(skKepsekClean)}</strong>`
+            : `<span style="display:inline-block; min-width:250px; border-bottom:1px dotted #000;">&nbsp;</span>.`;
+        const skBendHtml = skBendRaw
+            ? `<strong>${esc(skBendRaw)}</strong>`
+            : `<span style="display:inline-block; min-width:200px; border-bottom:1px dotted #000;">&nbsp;</span>`;
 
-    const docTitle = jenisBuku === 'tunai'
-        ? 'BUKU PEMBANTU KAS TUNAI'
-        : (jenisBuku === 'pajak' ? 'BUKU PEMBANTU PAJAK' : 'BUKU PEMBANTU BANK');
+        return `
+        <div class="doc-page is-portrait ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; font-size:9.6pt; color:#000; line-height:1.5; padding:16mm 18mm;">
+            <div style="text-align:center; font-weight:bold; font-size:11pt; line-height:1.42; margin-bottom:18px;">
+                <div>BERITA ACARA PEMERIKSAAN KAS</div>
+                <div>${esc(sumberDana)}</div>
+                <div>PERIODE : BULAN ${esc(bulanUp)} ${esc(yr)}</div>
+            </div>
 
-    const openBal = jenisBuku === 'tunai' ? firstM.tunaiOpen : (jenisBuku === 'pajak' ? firstM.pajakOpen : firstM.bankOpen);
-    const entries = [];
-    monthsToInclude.forEach(mk => {
-        const mo = byMonth[mk];
-        if (!mo) return;
-        const arr = jenisBuku === 'tunai' ? mo.tunaiEntries : (jenisBuku === 'pajak' ? mo.pajakEntries : mo.bankEntries);
-        arr.forEach(e => entries.push(e));
-    });
+            <p style="text-align:justify; margin:0 0 12px;">
+                ${esc(mObj.baKalimatPembuka)} ${skKepsekHtml}
+            </p>
 
-    const totDebit = openBal + entries.reduce((s, e) => s + (e.penerimaan || 0), 0);
-    const totKredit = entries.reduce((s, e) => s + (e.pengeluaran || 0), 0);
-    const endBal = openBal + entries.reduce((s, e) => s + (e.penerimaan || 0) - (e.pengeluaran || 0), 0);
+            <table style="width:100%; border-collapse:collapse; margin:0 0 12px 24px; font-size:9.5pt;">
+                <tr>
+                    <td style="width:110px; padding:2px 4px;">Nama</td>
+                    <td style="width:14px;">:</td>
+                    <td style="font-weight:bold;">${esc(ks.nama)}</td>
+                </tr>
+                <tr>
+                    <td style="padding:2px 4px;">Jabatan</td>
+                    <td>:</td>
+                    <td>Kepala Sekolah</td>
+                </tr>
+            </table>
 
-    const openRowHtml = `
-        <tr style="background:#f8fafc; font-weight:bold;">
-            <td style="${bdr} text-align:center;">01-${String(firstM.monthIdx + 1).padStart(2, '0')}-${esc(yr)}</td>
-            <td style="${bdr} text-align:center;">-</td>
-            <td style="${bdr} text-align:center;">-</td>
-            <td style="${bdr} text-align:center;">-</td>
-            <td style="${bdr}">Saldo Awal ${selBulan === 'all' ? 'Tahun ' + esc(yr) : 'Bulan ' + esc(firstM.monthName) + ' ' + esc(yr)}</td>
-            <td style="${bdr} text-align:right;">${fmtRp(openBal, false)}</td>
-            <td style="${bdr} text-align:right;">0</td>
-            <td style="${bdr} text-align:right;">${fmtRp(openBal, false)}</td>
-        </tr>`;
+            <p style="margin:0 0 10px;">melakukan pemeriksaan kas kepada:</p>
 
-    const rowsHtml = entries.length > 0
-        ? entries.map(e => `
-        <tr>
-            <td style="${bdr} text-align:center; white-space:nowrap;">${esc(fmtTanggalDash(e.tanggal))}</td>
-            <td style="${bdr} text-align:center; font-size:7.6pt;">${esc(e.kodeKegiatan || '-')}</td>
-            <td style="${bdr} text-align:center; font-size:7.6pt;">${esc(e.kodeRekening || '-')}</td>
-            <td style="${bdr} text-align:center; font-weight:bold;">${esc(e.noBukti || '-')}</td>
-            <td style="${bdr}">${esc(e.uraian)}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap;">${fmtRp(e.penerimaan || 0, false)}</td>
-            <td style="${bdr} text-align:right; white-space:nowrap;">${fmtRp(e.pengeluaran || 0, false)}</td>
-            <td style="${bdr} text-align:right; font-weight:bold; white-space:nowrap;">${fmtRp(e.saldo || 0, false)}</td>
-        </tr>`).join('')
-        : `<tr><td colspan="8" style="${bdr} text-align:center; font-style:italic; color:#475569;">Tidak ada transaksi mutasi pada periode ini (NIHIL).</td></tr>`;
+            <table style="width:100%; border-collapse:collapse; margin:0 0 12px 24px; font-size:9.5pt;">
+                <tr>
+                    <td style="width:110px; padding:2px 4px;">Nama</td>
+                    <td style="width:14px;">:</td>
+                    <td style="font-weight:bold;">${esc(bend.nama)}</td>
+                </tr>
+                <tr>
+                    <td style="padding:2px 4px;">Jabatan</td>
+                    <td>:</td>
+                    <td>Bendahara</td>
+                </tr>
+            </table>
 
+            <p style="text-align:justify; margin:0 0 12px;">
+                yang berdasarkan Surat Keputusan ${esc(pejabatWilayah)} Nomor : ${skBendHtml} ditunjuk sebagai Bendahara Bantuan Operasional Sekolah Tingkat ${esc(jenjangLong)} Tahun Anggaran ${esc(yr)}.
+            </p>
+
+            <p style="text-align:justify; margin:0 0 10px;">
+                Berdasarkan pemeriksaan kas serta bukti-bukti dalam pengurusan itu, kami menemui kenyataan sebagai berikut:
+            </p>
+
+            <p style="margin:0 0 6px;">Jumlah uang yang dihitung dihadapan Bendahara/Pemegang Kas adalah :</p>
+
+            <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-bottom:18px;">
+                <tr>
+                    <td style="width:28px; padding:3px 4px;">a)</td>
+                    <td style="padding:3px 4px;">Uang kertas bank, uang logam</td>
+                    <td style="width:32px; padding:3px 2px; text-align:right;">Rp</td>
+                    <td style="width:130px; padding:3px 4px; text-align:right; white-space:nowrap;">${fmtRp(mObj.subKertas + mObj.subLogam, false)}</td>
+                </tr>
+                <tr>
+                    <td style="padding:3px 4px;">b)</td>
+                    <td style="padding:3px 4px;">Saldo Bank</td>
+                    <td style="padding:3px 2px; text-align:right;">Rp</td>
+                    <td style="padding:3px 4px; text-align:right; white-space:nowrap;">${fmtRp(mObj.bankClose, false)}</td>
+                </tr>
+                <tr>
+                    <td style="padding:3px 4px;">c)</td>
+                    <td style="padding:3px 4px;">Surat berharga, dll.</td>
+                    <td style="padding:3px 2px; text-align:right;">Rp</td>
+                    <td style="padding:3px 4px; text-align:right; white-space:nowrap;">${fmtRp(mObj.pajakClose, false)}</td>
+                </tr>
+                <tr style="font-weight:bold;">
+                    <td></td>
+                    <td style="padding:4px 4px; text-align:right; padding-right:24px;">Jumlah</td>
+                    <td style="padding:4px 2px; text-align:right; border-top:1px solid #000;">Rp</td>
+                    <td style="padding:4px 4px; text-align:right; border-top:1px solid #000; white-space:nowrap;">${fmtRp(mObj.saldoKasB, false)}</td>
+                </tr>
+                <tr><td colspan="4" style="height:10px;"></td></tr>
+                <tr>
+                    <td colspan="2" style="padding:3.5px 4px;">Saldo uang menurut Kas Umum</td>
+                    <td style="padding:3.5px 2px; text-align:right;">Rp</td>
+                    <td style="padding:3.5px 4px; text-align:right; white-space:nowrap;">${fmtRp(mObj.saldoBuku, false)}</td>
+                </tr>
+                <tr style="font-weight:bold;">
+                    <td colspan="2" style="padding:4px 4px;">Perbedaan antara saldo Kas dan saldo Buku</td>
+                    <td style="padding:4px 2px; text-align:right; border-top:1px solid #000; border-bottom:3px double #000;">Rp</td>
+                    <td style="padding:4px 4px; text-align:right; border-top:1px solid #000; border-bottom:3px double #000; white-space:nowrap;">${fmtRp(mObj.perbedaanAB, false)}</td>
+                </tr>
+            </table>
+
+            <table style="width:100%; border-collapse:collapse; margin-top:26px; font-size:9.5pt;">
+                <tr>
+                    <td style="width:52%; padding-left:20px; vertical-align:top;">
+                        <div>&nbsp;</div>
+                        <div>Bendahara/Pemegang Kas,</div>
+                        <div style="height:68px;"></div>
+                        <div style="font-weight:bold; text-decoration:underline;">${esc(bend.nama)}</div>
+                        <div>${esc(bend.nip)}</div>
+                    </td>
+                    <td style="width:48%; padding-left:18px; vertical-align:top;">
+                        <div>Tanggal : ${esc(tglTutupId)}</div>
+                        <div>Kepala Sekolah,</div>
+                        <div style="height:68px;"></div>
+                        <div style="font-weight:bold; text-decoration:underline;">${esc(ks.nama)}</div>
+                        <div>${esc(ks.nip)}</div>
+                    </td>
+                </tr>
+            </table>
+        </div>`;
+    }
+
+    const dottedFullRows = (count, heightPx = 17) => Array.from({ length: count }, () =>
+        `<tr><td></td><td colspan="3" style="height:${heightPx}px; border-bottom:1px dotted #000;">&nbsp;</td></tr>`
+    ).join('');
+    const showCapNihil = cfg.buku_capNihil !== false;
+    const buildNihilOverlaySvg = (vbHeight, yBottom, textY, deg) => showCapNihil ? `
+        <svg viewBox="0 0 600 ${vbHeight}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible;">
+            <line x1="18" y1="${yBottom}" x2="546" y2="20" stroke="#d96b1f" stroke-width="1.8" />
+            <g transform="translate(262, ${textY}) rotate(${deg})">
+                <text x="0" y="0" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="500" letter-spacing="18" fill="#000000">NIHIL</text>
+            </g>
+        </svg>` : '';
+
+    // 3. LEMBAR PENCATATAN PENGADUAN MASYARAKAT (PORTRAIT)
+    if (activeJenis === 'pengaduan') {
+        return `
+        <div class="doc-page is-portrait ${extraClass}" style="font-family:'Times New Roman', Times, serif; font-size:9.3pt; color:#000; line-height:1.35; padding:12mm 16mm;">
+            <div style="text-align:center; font-size:10.3pt; line-height:1.4; padding-bottom:6px; border-bottom:1.5px solid #000; margin-bottom:12px;">
+                <div>LEMBAR PENCATATAN PENGADUAN MASYARAKAT</div>
+                <div>DANA ${esc(sumberDana)} TAHUN ANGGARAN ${esc(yr)}</div>
+                <div style="font-weight:bold;">${esc(sekolahUp)} KECAMATAN ${esc(kecUp)}</div>
+                <div>PERIODE : BULAN ${esc(bulanUp)} TAHUN ${esc(yr)}</div>
+            </div>
+
+            <div style="position:relative;">
+            <table style="width:100%; border-collapse:collapse; font-size:9.2pt;">
+                <tr>
+                    <td style="width:22px; padding:2px 2px;">1</td>
+                    <td colspan="3" style="padding:2px 2px;">Identitas Pengadu</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td style="width:168px; padding:2px 2px 2px 10px;">a. Nama</td>
+                    <td style="width:12px; padding:2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td style="padding:2px 2px 2px 10px;">b. Alamat</td>
+                    <td style="padding:2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td style="height:17px; border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td style="padding:3px 2px 2px;">2</td>
+                    <td style="padding:3px 2px 2px;">Tanggal Terima Pengaduan</td>
+                    <td style="padding:3px 2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td style="padding:3px 2px 2px;">3</td>
+                    <td colspan="3" style="padding:3px 2px 2px;">Lokasi Kejadian</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td style="padding:2px 2px 2px 10px;">a. RT/RW/Dusun</td>
+                    <td style="padding:2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td style="padding:2px 2px 2px 10px;">b. Kelurahan</td>
+                    <td style="padding:2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td style="padding:2px 2px 2px 10px;">c. Kabupaten/Kota</td>
+                    <td style="padding:2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td style="padding:2px 2px 2px 10px;">d. Provinsi</td>
+                    <td style="padding:2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td style="padding:4px 2px 1px;">4</td>
+                    <td colspan="3" style="padding:4px 2px 1px;">Uraian Pengaduan:</td>
+                </tr>
+                ${dottedFullRows(4, 16)}
+                <tr>
+                    <td style="padding:4px 2px 2px;">5</td>
+                    <td style="padding:4px 2px 2px;">Tanggal Penyelidikan Dilakukan</td>
+                    <td style="padding:4px 2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td style="padding:3px 2px 2px;">6</td>
+                    <td style="padding:3px 2px 2px;">Penyelidik</td>
+                    <td style="padding:3px 2px 2px;">:</td>
+                    <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+                </tr>
+                <tr>
+                    <td style="padding:4px 2px 1px;">7</td>
+                    <td colspan="3" style="padding:4px 2px 1px;">Temuan:</td>
+                </tr>
+                ${dottedFullRows(4, 16)}
+                <tr>
+                    <td style="padding:4px 2px 1px;">8</td>
+                    <td colspan="3" style="padding:4px 2px 1px;">Keputusan/Rekomendasi:</td>
+                </tr>
+                ${dottedFullRows(3, 16)}
+                <tr>
+                    <td style="padding:4px 2px 1px;">9</td>
+                    <td colspan="3" style="padding:4px 2px 1px;">Pelaksanaan Keputusan</td>
+                </tr>
+                ${dottedFullRows(3, 16)}
+                <tr>
+                    <td style="padding:4px 2px 1px;">10</td>
+                    <td colspan="3" style="padding:4px 2px 1px;">Tanggal pemberitahuan kepada Pengadu tentang keputusan/dan pelaksanaan keputusan :</td>
+                </tr>
+                ${dottedFullRows(1, 16)}
+                <tr>
+                    <td style="padding:4px 2px 1px;">11</td>
+                    <td colspan="3" style="padding:4px 2px 1px;">Dokumen yang diterima:</td>
+                </tr>
+                ${dottedFullRows(3, 16)}
+            </table>
+            ${buildNihilOverlaySvg(660, 646, 316, -49.8)}
+            </div>
+
+            <table style="width:100%; border-collapse:collapse; margin-top:16px; font-size:9.3pt;">
+                <tr>
+                    <td style="width:58%;"></td>
+                    <td style="width:42%; vertical-align:top;">
+                        <div>${esc(kotaClean)}, ${esc(tglTutupId)}</div>
+                        <div>MELAPORKAN:</div>
+                        <div>Kepala Sekolah,</div>
+                        <div style="height:56px;"></div>
+                        <div style="font-weight:bold; text-decoration:underline;">${esc(ks.nama)}</div>
+                        <div>${esc(ks.nip)}</div>
+                    </td>
+                </tr>
+            </table>
+        </div>`;
+    }
+
+    // 4. LEMBAR PENCATATAN PERTANYAAN/KRITIK/SARAN (PORTRAIT)
     return `
-    <div class="doc-page is-landscape ${extraClass}" style="font-family:Arial, Helvetica, sans-serif; font-size:8.3pt; color:#000; padding:10mm 12mm;">
-        <div style="text-align:center; font-weight:bold; font-size:10.5pt; line-height:1.35; margin-bottom:8px;">
-            <div>${esc(docTitle)}</div>
-            <div>${esc(periodeLabel)}</div>
+    <div class="doc-page is-portrait ${extraClass}" style="font-family:'Times New Roman', Times, serif; font-size:9.6pt; color:#000; line-height:1.42; padding:14mm 16mm;">
+        <div style="text-align:center; font-size:10.5pt; line-height:1.42; padding-bottom:6px; border-bottom:1.5px solid #000; margin-bottom:14px;">
+            <div>LEMBAR PENCATATAN PERTANYAAN/KRITIK/SARAN</div>
+            <div>DANA ${esc(sumberDana)} TAHUN ANGGARAN ${esc(yr)}</div>
+            <div style="font-weight:bold;">${esc(sekolahUp)} KECAMATAN ${esc(kecUp)}</div>
+            <div style="font-weight:bold;">PERIODE : BULAN ${esc(bulanUp)} TAHUN ${esc(yr)}</div>
         </div>
-        <table style="border-collapse:collapse; font-size:8.2pt; margin-bottom:8px; line-height:1.35;">
-            <tr><td style="width:110px;">NPSN</td><td>: ${esc(sc.npsn || '20207517')}</td></tr>
-            <tr><td>Nama Sekolah</td><td>: <strong>${esc(sc.sekolah || 'SD NEGERI CIPTAGUMATI')}</strong></td></tr>
-            <tr><td>Kecamatan / Kab.</td><td>: Kec. ${esc(rawKec)} / Kab. ${esc(rawKab)}</td></tr>
-            <tr><td>Sumber Dana</td><td>: ${esc(sc.sumberDana || 'BOSP Reguler')}${jenisBuku === 'bank' ? ' (' + esc(namaBank) + ')' : ''}</td></tr>
-        </table>
-        <table style="width:100%; border-collapse:collapse; font-size:8pt;">
-            <thead>
-                <tr style="background:#f1f5f9; font-weight:bold; text-align:center;">
-                    <th style="${bdr} width:8.5%;">Tanggal</th>
-                    <th style="${bdr} width:8.5%;">Kode Kegiatan</th>
-                    <th style="${bdr} width:10.5%;">Kode Rekening</th>
-                    <th style="${bdr} width:7.5%;">No. Bukti</th>
-                    <th style="${bdr} width:38%;">Uraian</th>
-                    <th style="${bdr} width:9%;">Penerimaan (Debit)</th>
-                    <th style="${bdr} width:9%;">Pengeluaran (Kredit)</th>
-                    <th style="${bdr} width:9%;">Saldo</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${openRowHtml}
-                ${rowsHtml}
-                <tr style="background:#f8fafc; font-weight:bold;">
-                    <td colspan="5" style="${bdr} text-align:right;">JUMLAH PENUTUPAN (${esc(periodeLabel)})</td>
-                    <td style="${bdr} text-align:right;">${fmtRp(totDebit, false)}</td>
-                    <td style="${bdr} text-align:right;">${fmtRp(totKredit, false)}</td>
-                    <td style="${bdr} text-align:right;">${fmtRp(endBal, false)}</td>
-                </tr>
-            </tbody>
-        </table>
-        <table style="width:100%; border-collapse:collapse; margin-top:14px; font-size:8.6pt;">
+
+        <div style="position:relative;">
+        <table style="width:100%; border-collapse:collapse; font-size:9.5pt;">
             <tr>
-                <td style="width:55%; padding-left:50px; vertical-align:top;">
-                    <div>Mengetahui,</div>
-                    <div style="font-weight:bold;">Kepala Sekolah</div>
-                    <div style="height:48px;"></div>
+                <td style="width:22px; padding:3px 2px;">1</td>
+                <td colspan="3" style="padding:3px 2px;">Identitas Penanya/Pemberi Saran</td>
+            </tr>
+            <tr>
+                <td></td>
+                <td style="width:210px; padding:3px 2px 3px 10px;">a. Nama</td>
+                <td style="width:12px; padding:3px 2px;">:</td>
+                <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+            </tr>
+            <tr>
+                <td></td>
+                <td style="padding:3px 2px 3px 10px;">b. Alamat</td>
+                <td style="padding:3px 2px;">:</td>
+                <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+            </tr>
+            <tr>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td style="height:20px; border-bottom:1px dotted #000;">&nbsp;</td>
+            </tr>
+            <tr>
+                <td style="padding:5px 2px 3px;">2</td>
+                <td style="padding:5px 2px 3px;">Tanggal Penerimaan Pertanyaan/Saran</td>
+                <td style="padding:5px 2px 3px;">:</td>
+                <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+            </tr>
+            <tr>
+                <td style="padding:6px 2px 2px;">3</td>
+                <td colspan="3" style="padding:6px 2px 2px;">Uraian Pertanyaan/Saran:</td>
+            </tr>
+            ${dottedFullRows(9, 20)}
+            <tr>
+                <td style="padding:6px 2px 3px;">4</td>
+                <td style="padding:6px 2px 3px;">Penerima Pertanyaan/Saran</td>
+                <td style="padding:6px 2px 3px;">:</td>
+                <td style="border-bottom:1px dotted #000;">&nbsp;</td>
+            </tr>
+            <tr>
+                <td style="padding:6px 2px 2px;">5</td>
+                <td colspan="3" style="padding:6px 2px 2px;">Tindak Lanjut Saran:</td>
+            </tr>
+            ${dottedFullRows(7, 20)}
+        </table>
+        ${buildNihilOverlaySvg(580, 566, 276, -46.0)}
+        </div>
+
+        <table style="width:100%; border-collapse:collapse; margin-top:20px; font-size:9.5pt;">
+            <tr>
+                <td style="width:58%;"></td>
+                <td style="width:42%; vertical-align:top;">
+                    <div>${esc(kotaClean)}, ${esc(tglTutupId)}</div>
+                    <div>MELAPORKAN:</div>
+                    <div>Kepala Sekolah,</div>
+                    <div style="height:60px;"></div>
                     <div style="font-weight:bold; text-decoration:underline;">${esc(ks.nama)}</div>
-                    <div>${esc(fmtNip(ks.nip))}</div>
-                </td>
-                <td style="width:45%; padding-left:50px; vertical-align:top;">
-                    <div>${esc(rawKec)}, ${esc(fmtDateId(lastM.lastDate))}</div>
-                    <div style="font-weight:bold;">Bendahara BOSP</div>
-                    <div style="height:48px;"></div>
-                    <div style="font-weight:bold; text-decoration:underline;">${esc(bend.nama)}</div>
-                    <div>${esc(fmtNip(bend.nip))}</div>
+                    <div>${esc(ks.nip)}</div>
                 </td>
             </tr>
         </table>
@@ -1017,63 +1408,67 @@ function buildBukuPembantuOrBaKasDocHtml(extraClass = '') {
 
 function renderBukuPembantuView() {
     const data = computeBukuPembantuAndBaKasData();
-    const { yr, jenisBuku, selBulan, workedMonths, byMonth, cfg } = data;
+    const { yr, jenisBuku, sumberDana, selBulan, workedMonths, byMonth, cfg } = data;
 
-    ['bank', 'tunai', 'pajak', 'bakas'].forEach(k => {
+    ['register', 'bakas', 'pengaduan', 'kritik'].forEach(k => {
         const b = document.getElementById('buku-sub-' + k);
         if (!b) return;
         b.className = k === jenisBuku
-            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#0d5da6] text-white cursor-pointer transition shadow-2xs'
-            : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white cursor-pointer transition';
+            ? 'h-8 px-3 rounded-lg text-xs font-semibold bg-[#0d5da6] text-white cursor-pointer transition'
+            : 'h-8 px-3 rounded-lg text-xs font-medium text-slate-700 hover:bg-white cursor-pointer transition';
     });
+
+    const sdEl = document.getElementById('buku-sumber-dana');
+    if (sdEl && sdEl.value !== sumberDana) sdEl.value = sumberDana;
 
     const selEl = document.getElementById('buku-pembantu-bulan');
     if (selEl) {
         const opts = [];
-        if (jenisBuku !== 'bakas') {
-            opts.push(`<option value="all" ${selBulan === 'all' ? 'selected' : ''}>1 Tahun Penuh (Jan s/d Des ${esc(yr)})</option>`);
-        }
         for (let m = 1; m <= 12; m++) {
             const mk = `${yr}-${String(m).padStart(2, '0')}`;
             const has = workedMonths.includes(mk);
-            opts.push(`<option value="${esc(mk)}" ${selBulan === mk ? 'selected' : ''}>${esc(NAMA_BULAN[m - 1])} ${esc(yr)}${has ? ' (Ada Transaksi)' : ' (Nihil)'}</option>`);
+            opts.push(`<option value="${esc(mk)}" ${selBulan === mk ? 'selected' : ''}>${esc(NAMA_BULAN[m - 1])} ${esc(yr)}${has ? ' (Ada Transaksi BKU)' : ' (Nihil)'}</option>`);
         }
         selEl.innerHTML = opts.join('');
     }
-    const inpNoBa = document.getElementById('buku-ba-nomor');
-    if (inpNoBa && document.activeElement !== inpNoBa) inpNoBa.value = cfg.buku_nomorBa || '';
-    const inpBank = document.getElementById('buku-nama-bank');
-    if (inpBank && document.activeElement !== inpBank) inpBank.value = cfg.buku_namaBank || 'BANK BJB';
 
-    const refMk = selBulan === 'all' ? (workedMonths[workedMonths.length - 1] || `${yr}-01`) : selBulan;
-    const mObj = byMonth[refMk] || byMonth[`${yr}-01`];
-    const selisih = Math.abs(mObj.bkuClose - (mObj.bankClose + mObj.tunaiClose));
+    const inpSkKs = document.getElementById('buku-sk-kepsek');
+    if (inpSkKs && document.activeElement !== inpSkKs) inpSkKs.value = cfg.buku_skKepsek || '';
+    const inpSkBend = document.getElementById('buku-sk-bendahara');
+    if (inpSkBend && document.activeElement !== inpSkBend) inpSkBend.value = cfg.buku_skBendahara || '';
+    const inpTglCustom = document.getElementById('buku-tgl-tutup-custom');
+    if (inpTglCustom && document.activeElement !== inpTglCustom) inpTglCustom.value = cfg.buku_tglTutupCustom || '';
+    const chkNihil = document.getElementById('buku-cap-nihil');
+    if (chkNihil) chkNihil.checked = cfg.buku_capNihil !== false;
+
+    const mObj = byMonth[selBulan] || byMonth[`${yr}-01`];
+    const isKlop = mObj.perbedaanAB === 0 && Math.abs(mObj.saldoBuku - mObj.bkuClose) === 0;
     const cardsEl = document.getElementById('buku-pembantu-summary-cards');
     if (cardsEl) {
         cardsEl.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
-                <div class="text-[11px] font-bold text-indigo-900">Saldo Buku Pembantu Bank (${esc(mObj.monthName)})</div>
-                <div class="text-base font-extrabold text-indigo-800 mt-0.5">${fmtRp(mObj.bankClose)}</div>
-                <div class="text-[10px] text-indigo-700">${mObj.bankEntries.length} mutasi bank bulan ini</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5">
+                <div class="text-[11px] font-semibold text-slate-500">Total Penerimaan (D) — ${esc(mObj.monthName)}</div>
+                <div class="text-base font-bold text-slate-900 tabular-nums mt-0.5">${fmtRp(mObj.totalPenerimaan)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Saldo lalu ${fmtRp(mObj.openTotal)} • Baru ${fmtRp(mObj.terimaBaru)}</div>
             </div>
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
-                <div class="text-[11px] font-bold text-emerald-900">Saldo Buku Kas Tunai (${esc(mObj.monthName)})</div>
-                <div class="text-base font-extrabold text-emerald-800 mt-0.5">${fmtRp(mObj.tunaiClose)}</div>
-                <div class="text-[10px] text-emerald-700">${mObj.tunaiEntries.length} transaksi tunai (Tarik Tunai / BPU)</div>
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5">
+                <div class="text-[11px] font-semibold text-slate-500">Total Pengeluaran (K) — ${esc(mObj.monthName)}</div>
+                <div class="text-base font-bold text-slate-900 tabular-nums mt-0.5">${fmtRp(mObj.totalPengeluaran)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Tutup kas: ${esc(fmtDateId(mObj.tglTutupIso))}</div>
             </div>
-            <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-                <div class="text-[11px] font-bold text-amber-900">Saldo Buku Pembantu Pajak</div>
-                <div class="text-base font-extrabold text-amber-800 mt-0.5">${mObj.pajakClose === 0 ? 'Rp 0 (LUNAS)' : fmtRp(mObj.pajakClose)}</div>
-                <div class="text-[10px] text-amber-700">${mObj.pajakEntries.length} baris pungut/setor pajak</div>
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5">
+                <div class="text-[11px] font-semibold text-slate-500">Saldo Kas (B) • Bank &amp; Tunai</div>
+                <div class="text-base font-bold text-slate-900 tabular-nums mt-0.5">${fmtRp(mObj.saldoKasB)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Bank ${fmtRp(mObj.bankClose)} • Tunai ${fmtRp(mObj.tunaiClose)}</div>
             </div>
-            <div class="rounded-xl border-2 border-[#0d5da6] bg-blue-50/70 p-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold text-[#0d5da6]">Rekonsiliasi BKU vs Bank+Tunai</span>
-                    <span class="px-1.5 py-0.5 rounded-full ${selisih === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'} text-[9px] font-extrabold">${selisih === 0 ? '100% KLOP' : 'SELISIH'}</span>
+            <div class="rounded-xl border border-slate-200 bg-white p-3.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-slate-500 truncate">Saldo BKU (A)</span>
+                    <span class="px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap ${isKlop ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'} text-[10px] font-bold">${isKlop ? '100% KLOP' : 'CEK SELISIH'}</span>
                 </div>
-                <div class="text-base font-extrabold text-slate-900 mt-0.5">${fmtRp(mObj.bkuClose)}</div>
-                <div class="text-[10px] text-slate-600">Selisih Pemeriksaan Kas: ${fmtRp(selisih)}</div>
+                <div class="text-base font-bold text-slate-900 tabular-nums mt-0.5">${fmtRp(mObj.saldoBuku)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Perbedaan (A - B): ${fmtRp(mObj.perbedaanAB)}</div>
             </div>
         </div>`;
     }
@@ -1084,8 +1479,22 @@ function renderBukuPembantuView() {
 
 function printBukuPembantuDoc() {
     const { yr, jenisBuku, selBulan } = computeBukuPembantuAndBaKasData();
-    const orient = jenisBuku === 'bakas' ? 'portrait' : 'landscape';
-    executePrintDirect(buildBukuPembantuOrBaKasDocHtml(), orient, `Buku_Pembantu_${jenisBuku.toUpperCase()}_${selBulan}_${yr}`);
+    const labelMap = {
+        register: 'Register_Penutupan_Kas',
+        bakas: 'BA_Pemeriksaan_Kas',
+        pengaduan: 'Lbr_Pengaduan_Masyarakat',
+        kritik: 'Lbr_Kritik_Saran'
+    };
+    const title = `${labelMap[jenisBuku] || 'Register_Kas'}_${selBulan}_${yr}`;
+    executePrintDirect(buildBukuPembantuOrBaKasDocHtml(), 'portrait', title);
+}
+
+function printPaketRegisterKas4Doc() {
+    const { yr, selBulan } = computeBukuPembantuAndBaKasData();
+    const htmlAll = ['register', 'bakas', 'pengaduan', 'kritik']
+        .map(k => buildBukuPembantuOrBaKasDocHtml('', k))
+        .join('');
+    executePrintDirect(htmlAll, 'portrait', `Paket_4_Dokumen_Kas_${selBulan}_${yr}`);
 }
 
 async function exportBukuPembantuToExcel() {
@@ -1095,102 +1504,362 @@ async function exportBukuPembantuToExcel() {
     }
     try {
         const data = computeBukuPembantuAndBaKasData();
-        const { yr, jenisBuku, selBulan, byMonth, workedMonths } = data;
+        const { yr, sumberDana, selBulan, byMonth, byMonthBosReguler, byMonthSilpa, cfg } = data;
+        const mObj = byMonth[selBulan] || byMonth[`${yr}-01`];
         const sc = appState.school || {};
         const ks = getKepalaSekolahForPrint();
         const bend = getBendaharaForPrint();
+        const ksNipClean = _stripNipPrefix(ks.nip);
+        const bendNipClean = _stripNipPrefix(bend.nip);
+        const sekolahUp = String(sc.sekolah || 'SD NEGERI CIPTAGUMATI').trim().toUpperCase();
+        const kecUp = String(sc.kecamatan || 'CIKALONGWETAN').replace(/^kecamatan\s+/i, '').trim().toUpperCase();
+        const kotaClean = String(sc.kota || 'Bandung Barat').replace(/^(?:kabupaten|kab\.?)\s+/i, '').trim();
+        const pejabatWilayah = _formatPejabatSkWilayah(sc.kota || 'Bandung Barat');
+        const jenjangLong = _resolveJenjangLongName(sc.sekolah, cfg.jenjang);
+        const skKepsek = String(cfg.buku_skKepsek || '').trim() || '.............................................................';
+        const skBend = String(cfg.buku_skBendahara || '').trim() || '.............................................................';
         const paperCode = typeof getExcelPaperCode === 'function' ? getExcelPaperCode() : 9;
         const thin = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+        const topThin = { top: { style: 'thin' } };
+        const topThinBottomDouble = { top: { style: 'thin' }, bottom: { style: 'double' } };
+        const rpFmt = '"Rp"#,##0;"Rp"(#,##0);"Rp"0';
         const wb = new ExcelJS.Workbook();
 
-        // Buat 4 Sheet sekaligus dalam 1 Workbook (Bank, Kas Tunai, Pajak, BA Kas) agar siap audit!
-        const monthsScope = selBulan === 'all' ? workedMonths : [selBulan];
-        const addLedgerSheet = (tabName, titleStr, keyOpen, keyEntries) => {
-            const ws = wb.addWorksheet(tabName, {
-                views: [{ showGridLines: true }],
-                pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
-            });
-            ws.columns = [{ width: 13 }, { width: 13 }, { width: 16 }, { width: 11 }, { width: 48 }, { width: 16 }, { width: 16 }, { width: 16 }];
-            const firstM = byMonth[monthsScope[0]] || byMonth[`${yr}-01`];
-            ws.mergeCells(1, 1, 1, 8); ws.getCell(1, 1).value = titleStr;
-            ws.mergeCells(2, 1, 2, 8); ws.getCell(2, 1).value = `${(sc.sekolah || 'SDN CIPTAGUMATI').toUpperCase()} — PERIODE ${selBulan === 'all' ? 'TAHUN ' + yr : firstM.monthName.toUpperCase() + ' ' + yr}`;
-            [1, 2].forEach(r => { ws.getCell(r, 1).font = { name: 'Arial', size: 11, bold: true }; ws.getCell(r, 1).alignment = { horizontal: 'center' }; });
-
-            const hdrs = ['Tanggal', 'Kode Kegiatan', 'Kode Rekening', 'No. Bukti', 'Uraian', 'Penerimaan (Debit)', 'Pengeluaran (Kredit)', 'Saldo'];
-            hdrs.forEach((h, i) => {
-                const c = ws.getCell(4, i + 1);
-                c.value = h; c.font = { name: 'Arial', size: 9.5, bold: true }; c.border = thin;
-                c.alignment = { horizontal: 'center', vertical: 'middle' };
-            });
-
-            let rn = 5;
-            const openVal = firstM[keyOpen] || 0;
-            [`01-${String(firstM.monthIdx + 1).padStart(2, '0')}-${yr}`, '-', '-', '-', 'Saldo Awal Periode', openVal, 0, openVal].forEach((v, i) => {
-                const c = ws.getCell(rn, i + 1);
-                c.value = v; c.font = { name: 'Arial', size: 9, bold: true }; c.border = thin;
-                if (i >= 5) c.numFmt = '#,##0';
-            });
-            rn++;
-            monthsScope.forEach(mk => {
-                (byMonth[mk]?.[keyEntries] || []).forEach(e => {
-                    [fmtTanggalDash(e.tanggal), e.kodeKegiatan || '-', e.kodeRekening || '-', e.noBukti || '-', e.uraian, e.penerimaan || 0, e.pengeluaran || 0, e.saldo || 0].forEach((v, i) => {
-                        const c = ws.getCell(rn, i + 1);
-                        c.value = v; c.font = { name: 'Arial', size: 9 }; c.border = thin;
-                        if (i >= 5) c.numFmt = '#,##0';
-                    });
-                    rn++;
-                });
-            });
-            ws.mergeCells(rn, 1, rn, 5);
-            ws.getCell(rn, 1).value = 'JUMLAH PENUTUPAN';
-            ws.getCell(rn, 6).value = { formula: `SUM(F5:F${rn - 1})` };
-            ws.getCell(rn, 7).value = { formula: `SUM(G5:G${rn - 1})` };
-            ws.getCell(rn, 8).value = { formula: `F${rn}-G${rn}` };
-            for (let col = 1; col <= 8; col++) {
-                const c = ws.getCell(rn, col);
-                c.font = { name: 'Arial', size: 9.5, bold: true }; c.border = thin;
-                if (col >= 6) c.numFmt = '#,##0';
-            }
-            ws.getCell(rn + 3, 2).value = 'Kepala Sekolah'; ws.getCell(rn + 7, 2).value = ks.nama; ws.getCell(rn + 8, 2).value = ks.nip;
-            ws.getCell(rn + 3, 6).value = 'Bendahara BOSP'; ws.getCell(rn + 7, 6).value = bend.nama; ws.getCell(rn + 8, 6).value = bend.nip;
-        };
-
-        addLedgerSheet('BUKU_BANK', 'BUKU PEMBANTU BANK', 'bankOpen', 'bankEntries');
-        addLedgerSheet('BUKU_KAS_TUNAI', 'BUKU PEMBANTU KAS TUNAI', 'tunaiOpen', 'tunaiEntries');
-        addLedgerSheet('BUKU_PAJAK', 'BUKU PEMBANTU PAJAK', 'pajakOpen', 'pajakEntries');
-
-        const refMk = selBulan === 'all' ? (workedMonths[workedMonths.length - 1] || `${yr}-01`) : selBulan;
-        const mBa = byMonth[refMk] || byMonth[`${yr}-01`];
-        const wsBa = wb.addWorksheet('BA_PEMERIKSAAN_KAS', { pageSetup: { paperSize: paperCode, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
-        wsBa.columns = [{ width: 44 }, { width: 16 }, { width: 8 }, { width: 20 }];
-        wsBa.mergeCells('A1:D1'); wsBa.getCell('A1').value = `BERITA ACARA PEMERIKSAAN KAS — ${mBa.monthName.toUpperCase()} ${yr}`;
-        wsBa.getCell('A1').font = { name: 'Arial', size: 11, bold: true }; wsBa.getCell('A1').alignment = { horizontal: 'center' };
-        const baRows = [
-            ['A. Saldo Kas Tunai di Brankas', '', '= Rp', mBa.tunaiClose],
-            ['B. Saldo Rekening Koran / Buku Bank', '', '= Rp', mBa.bankClose],
-            ['JUMLAH KAS HASIL PEMERIKSAAN (A + B)', '', '= Rp', mBa.tunaiClose + mBa.bankClose],
-            ['Saldo Menurut Buku Kas Umum (BKU)', '', '= Rp', mBa.bkuClose],
-            ['Selisih Pemeriksaan Kas (NIHIL)', '', '= Rp', Math.abs(mBa.bkuClose - (mBa.tunaiClose + mBa.bankClose))]
-        ];
-        baRows.forEach((r, idx) => {
-            const rn = 4 + idx;
-            r.forEach((v, ci) => {
-                const c = wsBa.getCell(rn, ci + 1);
-                c.value = v; c.font = { name: 'Arial', size: 10, bold: idx >= 2 }; c.border = thin;
-                if (ci === 3) c.numFmt = '#,##0';
-            });
+        // SHEET 1: Data (12 bulan BOS REGULER + 12 bulan SILPA REGULER)
+        const wsData = wb.addWorksheet('Data', {
+            views: [{ state: 'frozen', ySplit: 8 }],
+            pageSetup: { paperSize: paperCode, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
         });
+        wsData.columns = [
+            { width: 5 }, { width: 13 }, { width: 18 }, { width: 18 },
+            { width: 16 }, { width: 16 }, { width: 16 }, { width: 14 },
+            { width: 13 }, { width: 16 }, { width: 24 }, { width: 22 },
+            { width: 32 }, { width: 24 }, { width: 22 }, { width: 32 }, { width: 64 }
+        ];
+        wsData.getCell('A2').value = 'DATA SEKOLAH'; wsData.getCell('A2').font = { name: 'Arial', size: 10, bold: true };
+        wsData.getCell('A3').value = 'NPSN'; wsData.mergeCells('C3:D3'); wsData.getCell('C3').value = String(sc.npsn || '-');
+        wsData.getCell('A4').value = 'SEKOLAH'; wsData.mergeCells('C4:D4'); wsData.getCell('C4').value = sekolahUp;
+        wsData.getCell('A5').value = 'KECAMATAN'; wsData.mergeCells('C5:D5'); wsData.getCell('C5').value = kecUp;
+        [3, 4, 5].forEach(r => {
+            wsData.getCell(r, 1).font = { name: 'Arial', size: 9.5, bold: true };
+            wsData.getCell(r, 3).font = { name: 'Arial', size: 9.5, bold: true };
+        });
+
+        const dataHeaders = [
+            'No', 'Bulan', 'Tanggal Penutupan Bulan lalu', 'Tanggal Penutupan Bulan berjalan',
+            'Jumlah Penerimaan', 'Jumlah Pengeluaran', 'Saldo Bank', 'Saldo Kas', 'Saldo Pajak',
+            'Jumlah Saldo Kas', 'Nama Kepsek', 'NIP Kepsek', 'No. SK & Tanggal KS',
+            'Nama Bendahara', 'NIP', 'No. SK & Tanggal Bendahara', 'Berita Acara'
+        ];
+        const writeDataTable = (titleRow, titleText, mapSource) => {
+            wsData.getCell(titleRow, 1).value = titleText;
+            wsData.getCell(titleRow, 1).font = { name: 'Arial', size: 10, bold: true };
+            const hdrRow = titleRow + 1;
+            dataHeaders.forEach((h, i) => {
+                const c = wsData.getCell(hdrRow, i + 1);
+                c.value = h;
+                c.font = { name: 'Arial', size: 9, bold: true };
+                c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+                c.border = thin;
+            });
+            for (let m = 1; m <= 12; m++) {
+                const mk = `${yr}-${String(m).padStart(2, '0')}`;
+                const mo = mapSource[mk];
+                const rn = hdrRow + m;
+                const vals = [
+                    m, mo.monthName.toUpperCase(), fmtDateId(mo.tglTutupLaluIso), fmtDateId(mo.tglTutupIso),
+                    mo.totalPenerimaan, mo.totalPengeluaran, mo.bankClose, mo.tunaiClose, mo.pajakClose,
+                    { formula: `G${rn}+H${rn}+I${rn}` },
+                    ks.nama, ksNipClean, skKepsek, bend.nama, bendNipClean, skBend, mo.baKalimatPembuka
+                ];
+                vals.forEach((v, i) => {
+                    const c = wsData.getCell(rn, i + 1);
+                    c.value = v;
+                    c.font = { name: 'Arial', size: 9 };
+                    c.border = thin;
+                    if (i === 0) c.alignment = { horizontal: 'center' };
+                    if (i >= 4 && i <= 9) { c.numFmt = '#,##0'; c.alignment = { horizontal: 'right' }; }
+                });
+            }
+        };
+        writeDataTable(7, 'DATA SALDO BOS REGULER', byMonthBosReguler);
+        writeDataTable(22, 'DATA SALDO SILPA BOS REGULER', byMonthSilpa);
+
+        // SHEET 2: Register Kas
+        const wsReg = wb.addWorksheet('Register Kas', {
+            pageSetup: { paperSize: paperCode, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
+        });
+        wsReg.columns = [
+            { width: 3 }, { width: 5 }, { width: 22 }, { width: 15 },
+            { width: 4 }, { width: 8 }, { width: 16 }, { width: 20 }
+        ];
+        wsReg.mergeCells('B2:H2'); wsReg.getCell('B2').value = 'REGISTER PENUTUPAN KAS';
+        wsReg.mergeCells('B3:H3'); wsReg.getCell('B3').value = sumberDana;
+        wsReg.mergeCells('B4:H4'); wsReg.getCell('B4').value = `PERIODE : BULAN ${mObj.monthName.toUpperCase()} ${yr}`;
+        [2, 3, 4].forEach(r => { wsReg.getCell(r, 2).font = { name: 'Arial', size: 11, bold: true }; wsReg.getCell(r, 2).alignment = { horizontal: 'center' }; });
+
+        const metaRows = [
+            [6, 'Tanggal Penutupan Kas', fmtDateId(mObj.tglTutupIso), false],
+            [7, 'Nama Penutup Kas (Pemegang kas)', bend.nama, false],
+            [8, 'Tanggal penutupan Kas yang lalu', fmtDateId(mObj.tglTutupLaluIso), false],
+            [9, 'Jumlah Total Penerimaan (D)', mObj.totalPenerimaan, true],
+            [10, 'Jumlah Total Pengeluaran (K)', mObj.totalPengeluaran, true],
+            [11, 'Saldo Buku (A = D - K)', { formula: 'F9-F10' }, true],
+            [12, 'Saldo Kas ( B )', { formula: 'H22+H28+H30' }, true]
+        ];
+        metaRows.forEach(([rn, lbl, val, isRp]) => {
+            wsReg.mergeCells(rn, 2, rn, 4);
+            wsReg.getCell(rn, 2).value = lbl;
+            wsReg.getCell(rn, 2).font = { name: 'Arial', size: 9.5, bold: rn >= 11 };
+            wsReg.getCell(rn, 5).value = ':';
+            wsReg.getCell(rn, 5).alignment = { horizontal: 'center' };
+            wsReg.mergeCells(rn, 6, rn, 8);
+            const vc = wsReg.getCell(rn, 6);
+            vc.value = val;
+            vc.font = { name: 'Arial', size: 9.5, bold: rn >= 11 || rn === 7 };
+            if (isRp) { vc.numFmt = rpFmt; vc.alignment = { horizontal: 'right' }; }
+        });
+
+        wsReg.getCell('C14').value = 'Saldo Kas B terdiri dari :'; wsReg.getCell('C14').font = { name: 'Arial', size: 9.5 };
+        mObj.denoms.kertas.forEach((d, idx) => {
+            const rn = 15 + idx;
+            if (idx === 0) wsReg.getCell(rn, 2).value = '1.';
+            wsReg.getCell(rn, 3).value = 'Lembaran uang kertas';
+            wsReg.getCell(rn, 4).value = d.nom; wsReg.getCell(rn, 4).numFmt = rpFmt; wsReg.getCell(rn, 4).alignment = { horizontal: 'right' };
+            wsReg.mergeCells(rn, 5, rn, 6);
+            wsReg.getCell(rn, 5).value = d.qty; wsReg.getCell(rn, 5).numFmt = '#,##0'; wsReg.getCell(rn, 5).alignment = { horizontal: 'right' };
+            wsReg.getCell(rn, 7).value = 'Lembar';
+            wsReg.getCell(rn, 8).value = { formula: `D${rn}*E${rn}` }; wsReg.getCell(rn, 8).numFmt = rpFmt; wsReg.getCell(rn, 8).alignment = { horizontal: 'right' };
+            for (let c = 2; c <= 8; c++) wsReg.getCell(rn, c).font = { name: 'Arial', size: 9.5 };
+        });
+        wsReg.getCell('G22').value = 'Sub Jumlah (1)'; wsReg.getCell('G22').font = { name: 'Arial', size: 9.5, bold: true };
+        wsReg.getCell('H22').value = { formula: 'SUM(H15:H21)' }; wsReg.getCell('H22').numFmt = rpFmt; wsReg.getCell('H22').font = { name: 'Arial', size: 9.5, bold: true }; wsReg.getCell('H22').border = topThin;
+
+        mObj.denoms.logam.forEach((d, idx) => {
+            const rn = 24 + idx;
+            if (idx === 0) wsReg.getCell(rn, 2).value = '2.';
+            wsReg.getCell(rn, 3).value = 'Keping uang logam';
+            wsReg.getCell(rn, 4).value = d.nom; wsReg.getCell(rn, 4).numFmt = rpFmt; wsReg.getCell(rn, 4).alignment = { horizontal: 'right' };
+            wsReg.mergeCells(rn, 5, rn, 6);
+            wsReg.getCell(rn, 5).value = d.qty; wsReg.getCell(rn, 5).numFmt = '#,##0'; wsReg.getCell(rn, 5).alignment = { horizontal: 'right' };
+            wsReg.getCell(rn, 7).value = 'Keping';
+            wsReg.getCell(rn, 8).value = { formula: `D${rn}*E${rn}` }; wsReg.getCell(rn, 8).numFmt = rpFmt; wsReg.getCell(rn, 8).alignment = { horizontal: 'right' };
+            for (let c = 2; c <= 8; c++) wsReg.getCell(rn, c).font = { name: 'Arial', size: 9.5 };
+        });
+        wsReg.getCell('G28').value = 'Sub Jumlah (2)'; wsReg.getCell('G28').font = { name: 'Arial', size: 9.5, bold: true };
+        wsReg.getCell('H28').value = { formula: 'SUM(H24:H27)' }; wsReg.getCell('H28').numFmt = rpFmt; wsReg.getCell('H28').font = { name: 'Arial', size: 9.5, bold: true }; wsReg.getCell('H28').border = topThin;
+
+        wsReg.getCell('B30').value = '3.'; wsReg.mergeCells('C30:F30'); wsReg.getCell('C30').value = 'Saldo Bank, Surat Berharga, dll.';
+        wsReg.getCell('G30').value = 'Sub Jumlah (3)'; wsReg.getCell('G30').font = { name: 'Arial', size: 9.5, bold: true };
+        wsReg.getCell('H30').value = mObj.subBankPajak; wsReg.getCell('H30').numFmt = rpFmt; wsReg.getCell('H30').font = { name: 'Arial', size: 9.5, bold: true };
+
+        wsReg.getCell('G32').value = 'Jumlah ( 1 + 2 + 3 )'; wsReg.getCell('G32').font = { name: 'Arial', size: 9.5, bold: true };
+        wsReg.getCell('H32').value = { formula: 'SUM(H22,H28,H30)' }; wsReg.getCell('H32').numFmt = rpFmt; wsReg.getCell('H32').font = { name: 'Arial', size: 9.5, bold: true }; wsReg.getCell('H32').border = topThinBottomDouble;
+
+        wsReg.mergeCells('C34:G34'); wsReg.getCell('C34').value = 'Perbedaan (A - B)'; wsReg.getCell('C34').font = { name: 'Arial', size: 9.5, bold: true };
+        wsReg.getCell('H34').value = { formula: 'F11-F12' }; wsReg.getCell('H34').numFmt = rpFmt; wsReg.getCell('H34').font = { name: 'Arial', size: 9.5, bold: true };
+
+        wsReg.getCell('C36').value = 'Penjelasan Perbedaan'; wsReg.mergeCells('D36:H36');
+        wsReg.getCell('D36').value = { formula: 'IF(H34=0,": ...............................................................................................................",": disebabkan tidak ada pecahan uang Rp "&TEXT(ABS(H34),"#,##0")&" rupiah pada saat transaksi.")' };
+
+        wsReg.getCell('G38').value = 'Tanggal :'; wsReg.getCell('H38').value = fmtDateId(mObj.tglTutupIso);
+        wsReg.getCell('C39').value = 'Yang diperiksa,'; wsReg.getCell('H39').value = 'Yang memeriksa,';
+        wsReg.getCell('C40').value = 'Bendahara/Pemegang Kas,'; wsReg.getCell('H40').value = 'Kepala Sekolah,';
+        wsReg.getCell('C45').value = bend.nama; wsReg.getCell('C45').font = { name: 'Arial', size: 9.5, bold: true, underline: true };
+        wsReg.getCell('C46').value = bend.nip;
+        wsReg.getCell('H45').value = ks.nama; wsReg.getCell('H45').font = { name: 'Arial', size: 9.5, bold: true, underline: true };
+        wsReg.getCell('H46').value = ks.nip;
+
+        // SHEET 3: BA_Pemeriksaan Kas
+        const wsBa = wb.addWorksheet('BA_Pemeriksaan Kas', {
+            pageSetup: { paperSize: paperCode, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
+        });
+        wsBa.columns = [{ width: 3 }, { width: 5 }, { width: 18 }, { width: 36 }, { width: 22 }];
+        wsBa.mergeCells('B2:E2'); wsBa.getCell('B2').value = 'BERITA ACARA PEMERIKSAAN KAS';
+        wsBa.mergeCells('B3:E3'); wsBa.getCell('B3').value = sumberDana;
+        wsBa.mergeCells('B4:E4'); wsBa.getCell('B4').value = `PERIODE : BULAN ${mObj.monthName.toUpperCase()} ${yr}`;
+        [2, 3, 4].forEach(r => { wsBa.getCell(r, 2).font = { name: 'Arial', size: 11, bold: true }; wsBa.getCell(r, 2).alignment = { horizontal: 'center' }; });
+
+        wsBa.mergeCells('B6:E7');
+        wsBa.getCell('B6').value = `${mObj.baKalimatPembuka} ${skKepsek}`;
+        wsBa.getCell('B6').alignment = { wrapText: true, vertical: 'top' };
+        wsBa.getRow(6).height = 24; wsBa.getRow(7).height = 20;
+
+        wsBa.getCell('C9').value = 'Nama'; wsBa.mergeCells('D9:E9'); wsBa.getCell('D9').value = `: ${ks.nama}`; wsBa.getCell('D9').font = { name: 'Arial', size: 10, bold: true };
+        wsBa.getCell('C10').value = 'Jabatan'; wsBa.mergeCells('D10:E10'); wsBa.getCell('D10').value = ': Kepala Sekolah';
+        wsBa.mergeCells('B12:E12'); wsBa.getCell('B12').value = 'melakukan pemeriksaan kas kepada:';
+        wsBa.getCell('C14').value = 'Nama'; wsBa.mergeCells('D14:E14'); wsBa.getCell('D14').value = `: ${bend.nama}`; wsBa.getCell('D14').font = { name: 'Arial', size: 10, bold: true };
+        wsBa.getCell('C15').value = 'Jabatan'; wsBa.mergeCells('D15:E15'); wsBa.getCell('D15').value = ': Bendahara';
+
+        wsBa.mergeCells('B17:E18');
+        wsBa.getCell('B17').value = `yang berdasarkan Surat Keputusan ${pejabatWilayah} Nomor : ${skBend} ditunjuk sebagai Bendahara Bantuan Operasional Sekolah Tingkat ${jenjangLong} Tahun Anggaran ${yr}.`;
+        wsBa.getCell('B17').alignment = { wrapText: true, vertical: 'top' };
+        wsBa.getRow(17).height = 22; wsBa.getRow(18).height = 22;
+
+        wsBa.mergeCells('B20:E20'); wsBa.getCell('B20').value = 'Berdasarkan pemeriksaan kas serta bukti-bukti dalam pengurusan itu, kami menemui kenyataan sebagai berikut:';
+        wsBa.mergeCells('B22:E22'); wsBa.getCell('B22').value = 'Jumlah uang yang dihitung dihadapan Bendahara/Pemegang Kas adalah :';
+
+        wsBa.getCell('B23').value = 'a)'; wsBa.mergeCells('C23:D23'); wsBa.getCell('C23').value = 'Uang kertas bank, uang logam'; wsBa.getCell('E23').value = mObj.subKertas + mObj.subLogam;
+        wsBa.getCell('B24').value = 'b)'; wsBa.mergeCells('C24:D24'); wsBa.getCell('C24').value = 'Saldo Bank'; wsBa.getCell('E24').value = mObj.bankClose;
+        wsBa.getCell('B25').value = 'c)'; wsBa.mergeCells('C25:D25'); wsBa.getCell('C25').value = 'Surat berharga, dll.'; wsBa.getCell('E25').value = mObj.pajakClose;
+        wsBa.getCell('D26').value = 'Jumlah'; wsBa.getCell('D26').alignment = { horizontal: 'right' }; wsBa.getCell('D26').font = { name: 'Arial', size: 10, bold: true };
+        wsBa.getCell('E26').value = { formula: 'SUM(E23:E25)' }; wsBa.getCell('E26').font = { name: 'Arial', size: 10, bold: true }; wsBa.getCell('E26').border = topThin;
+        wsBa.mergeCells('B28:D28'); wsBa.getCell('B28').value = 'Saldo uang menurut Kas Umum'; wsBa.getCell('E28').value = mObj.saldoBuku;
+        wsBa.mergeCells('B29:D29'); wsBa.getCell('B29').value = 'Perbedaan antara saldo Kas dan saldo Buku'; wsBa.getCell('B29').font = { name: 'Arial', size: 10, bold: true };
+        wsBa.getCell('E29').value = { formula: 'E28-E26' }; wsBa.getCell('E29').font = { name: 'Arial', size: 10, bold: true }; wsBa.getCell('E29').border = topThinBottomDouble;
+        [23, 24, 25, 26, 28, 29].forEach(r => { wsBa.getCell(r, 5).numFmt = rpFmt; wsBa.getCell(r, 5).alignment = { horizontal: 'right' }; });
+
+        wsBa.getCell('E31').value = `Tanggal : ${fmtDateId(mObj.tglTutupIso)}`;
+        wsBa.getCell('C32').value = 'Bendahara/Pemegang Kas,'; wsBa.getCell('E32').value = 'Kepala Sekolah,';
+        wsBa.getCell('C37').value = bend.nama; wsBa.getCell('C37').font = { name: 'Arial', size: 10, bold: true, underline: true };
+        wsBa.getCell('C38').value = bend.nip;
+        wsBa.getCell('E37').value = ks.nama; wsBa.getCell('E37').font = { name: 'Arial', size: 10, bold: true, underline: true };
+        wsBa.getCell('E38').value = ks.nip;
+
+        // SHEET 4: Lbr. Pengaduan Masyarakat
+        const wsPng = wb.addWorksheet('Lbr. Pengaduan Masyarakat', {
+            pageSetup: { paperSize: paperCode, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
+        });
+        wsPng.columns = [{ width: 5 }, { width: 32 }, { width: 42 }, { width: 26 }];
+        const dotsShort = ': ............................................................................................................';
+        const dotsLong = '..........................................................................................................................................................';
+        [
+            'LEMBAR PENCATATAN PENGADUAN MASYARAKAT',
+            `DANA ${sumberDana} TAHUN ANGGARAN ${yr}`,
+            `${sekolahUp} KECAMATAN ${kecUp}`,
+            `PERIODE : BULAN ${mObj.monthName.toUpperCase()} TAHUN ${yr}`
+        ].forEach((txt, idx) => {
+            const rn = 2 + idx;
+            wsPng.mergeCells(rn, 1, rn, 4);
+            wsPng.getCell(rn, 1).value = txt;
+            wsPng.getCell(rn, 1).font = { name: 'Arial', size: 10, bold: true };
+            wsPng.getCell(rn, 1).alignment = { horizontal: 'center' };
+        });
+        const pngRows = [
+            ['1', 'Identitas Pengadu', ''],
+            ['', 'a. Nama', dotsShort],
+            ['', 'b. Alamat', dotsShort],
+            ['', '', '  ............................................................................................................'],
+            ['2', 'Tanggal Terima Pengaduan', dotsShort],
+            ['3', 'Lokasi Kejadian', ''],
+            ['', 'a. RT/RW/Dusun', dotsShort],
+            ['', 'b. Kelurahan', dotsShort],
+            ['', 'c. Kabupaten/Kota', dotsShort],
+            ['', 'd. Provinsi', dotsShort],
+            ['4', 'Uraian Pengaduan:', ''],
+            ['', dotsLong, ''], ['', dotsLong, ''], ['', dotsLong, ''], ['', dotsLong, ''],
+            ['5', 'Tanggal Penyelidikan Dilakukan', dotsShort],
+            ['6', 'Penyelidik', dotsShort],
+            ['7', 'Temuan:', ''],
+            ['', dotsLong, ''], ['', dotsLong, ''], ['', dotsLong, ''], ['', dotsLong, ''],
+            ['8', 'Keputusan/Rekomendasi:', ''],
+            ['', dotsLong, ''], ['', dotsLong, ''], ['', dotsLong, ''],
+            ['9', 'Pelaksanaan Keputusan', ''],
+            ['', dotsLong, ''], ['', dotsLong, ''], ['', dotsLong, ''],
+            ['10', 'Tanggal pemberitahuan kepada Pengadu tentang keputusan/dan pelaksanaan keputusan :', ''],
+            ['', dotsLong, ''],
+            ['11', 'Dokumen yang diterima:', ''],
+            ['', dotsLong, ''], ['', dotsLong, ''], ['', dotsLong, '']
+        ];
+        pngRows.forEach((row, idx) => {
+            const rn = 7 + idx;
+            if (row[0]) wsPng.getCell(rn, 1).value = row[0];
+            if (row[1]) wsPng.getCell(rn, 2).value = row[1];
+            if (row[2]) { wsPng.mergeCells(rn, 3, rn, 4); wsPng.getCell(rn, 3).value = row[2]; }
+            wsPng.getRow(rn).font = { name: 'Arial', size: 9.5 };
+        });
+        wsPng.getCell('D44').value = `${kotaClean}, ${fmtDateId(mObj.tglTutupIso)}`;
+        wsPng.getCell('D45').value = 'MELAPORKAN:'; wsPng.getCell('D45').font = { name: 'Arial', size: 9.5, bold: true };
+        wsPng.getCell('D46').value = 'Kepala Sekolah,';
+        wsPng.getCell('D51').value = ks.nama; wsPng.getCell('D51').font = { name: 'Arial', size: 9.5, bold: true, underline: true };
+        wsPng.getCell('D52').value = ks.nip;
+
+        // SHEET 5: Lbr. Kritik-Saran
+        const wsKrt = wb.addWorksheet('Lbr. Kritik-Saran', {
+            pageSetup: { paperSize: paperCode, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 }
+        });
+        wsKrt.columns = [{ width: 5 }, { width: 34 }, { width: 40 }, { width: 26 }];
+        [
+            'LEMBAR PENCATATAN PERTANYAAN/KRITIK/SARAN',
+            `DANA ${sumberDana} TAHUN ANGGARAN ${yr}`,
+            `${sekolahUp} KECAMATAN ${kecUp}`,
+            `PERIODE : BULAN ${mObj.monthName.toUpperCase()} TAHUN ${yr}`
+        ].forEach((txt, idx) => {
+            const rn = 2 + idx;
+            wsKrt.mergeCells(rn, 1, rn, 4);
+            wsKrt.getCell(rn, 1).value = txt;
+            wsKrt.getCell(rn, 1).font = { name: 'Arial', size: 10, bold: true };
+            wsKrt.getCell(rn, 1).alignment = { horizontal: 'center' };
+        });
+        const krtRows = [
+            ['1', 'Identitas Penanya/Pemberi Saran', ''],
+            ['', 'a. Nama', dotsShort],
+            ['', 'b. Alamat', dotsShort],
+            ['', '', '  ............................................................................................................'],
+            ['2', 'Tanggal Penerimaan Pertanyaan/Saran', dotsShort],
+            ['3', 'Uraian Pertanyaan/Saran:', ''],
+            ...Array.from({ length: 9 }, () => ['', dotsLong, '']),
+            ['4', 'Penerima Pertanyaan/Saran', dotsShort],
+            ['5', 'Tindak Lanjut Saran:', ''],
+            ...Array.from({ length: 7 }, () => ['', dotsLong, ''])
+        ];
+        krtRows.forEach((row, idx) => {
+            const rn = 7 + idx;
+            if (row[0]) wsKrt.getCell(rn, 1).value = row[0];
+            if (row[1]) wsKrt.getCell(rn, 2).value = row[1];
+            if (row[2]) { wsKrt.mergeCells(rn, 3, rn, 4); wsKrt.getCell(rn, 3).value = row[2]; }
+            wsKrt.getRow(rn).font = { name: 'Arial', size: 9.5 };
+        });
+        wsKrt.getCell('D34').value = `${kotaClean}, ${fmtDateId(mObj.tglTutupIso)}`;
+        wsKrt.getCell('D35').value = 'MELAPORKAN:'; wsKrt.getCell('D35').font = { name: 'Arial', size: 9.5, bold: true };
+        wsKrt.getCell('D36').value = 'Kepala Sekolah,';
+        wsKrt.getCell('D41').value = ks.nama; wsKrt.getCell('D41').font = { name: 'Arial', size: 9.5, bold: true, underline: true };
+        wsKrt.getCell('D42').value = ks.nip;
+
+        // Sisipkan garis diagonal + tulisan "N I H I L" pada Sheet 4 & Sheet 5 bila cap NIHIL aktif
+        if (cfg.buku_capNihil !== false && typeof document !== 'undefined') {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 720;
+                canvas.height = 720;
+                const ctx2d = canvas.getContext('2d');
+                if (ctx2d) {
+                    ctx2d.clearRect(0, 0, 720, 720);
+                    ctx2d.strokeStyle = '#d96b1f';
+                    ctx2d.lineWidth = 2.4;
+                    ctx2d.beginPath();
+                    ctx2d.moveTo(24, 696);
+                    ctx2d.lineTo(668, 24);
+                    ctx2d.stroke();
+                    ctx2d.save();
+                    ctx2d.translate(318, 336);
+                    ctx2d.rotate(-Math.atan2(672, 644));
+                    ctx2d.fillStyle = '#000000';
+                    ctx2d.font = '500 68px Arial, Helvetica, sans-serif';
+                    ctx2d.textAlign = 'center';
+                    ctx2d.textBaseline = 'alphabetic';
+                    const spaced = 'N  I  H  I  L';
+                    ctx2d.fillText(spaced, 0, 0);
+                    ctx2d.restore();
+                    const base64Png = canvas.toDataURL('image/png');
+                    const imgId = wb.addImage({ base64: base64Png, extension: 'png' });
+                    wsPng.addImage(imgId, { tl: { col: 0.25, row: 7.2 }, ext: { width: 520, height: 560 } });
+                    wsKrt.addImage(imgId, { tl: { col: 0.25, row: 7.2 }, ext: { width: 520, height: 470 } });
+                }
+            } catch (_e) { /* abaikan bila canvas tidak tersedia */ }
+        }
 
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Buku_Pembantu_&_BA_Kas_${selBulan}_${yr}.xlsx`;
+        a.download = `Register_BA_Kas_Pengaduan_Kritik_${selBulan}_${yr}.xlsx`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
-        toast('Workbook Excel 4 Sheet (Buku Bank, Kas Tunai, Pajak & BA Kas) berhasil diunduh!', 'success');
+        toast('Workbook Excel 5 Sheet (Data, Register Kas, BA Pemeriksaan Kas, Pengaduan & Kritik-Saran) berhasil diunduh!', 'success');
     } catch (err) {
-        toast('Gagal mengekspor Excel Buku Pembantu: ' + err.message, 'error');
+        toast('Gagal mengekspor Excel Register & BA Kas: ' + err.message, 'error');
     }
 }
